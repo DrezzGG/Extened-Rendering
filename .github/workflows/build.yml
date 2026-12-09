@@ -23,20 +23,26 @@ jobs:
         with:
           ndk-version: r27c
 
+      - name: Download AML SDK
+        run: |
+          mkdir -p .deps
+          git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .deps/AndroidModLoader
+          test -d .deps/AndroidModLoader/template_of_mod/mod
+          cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
+
       - name: Verify source files
         run: |
           test -f Android.mk
           test -f Application.mk
+          test -f main.cpp
           test -f egl_hook.cpp
-          test -f renderer_config.cpp
-          test -d mod
           test -f mod/amlmod.h
           test -f mod/logger.h
+          test -f mod/logger.cpp
 
       - name: Build libraries
         run: |
           mkdir -p output
-
           $ANDROID_NDK_HOME/ndk-build \
             NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=Android.mk \
