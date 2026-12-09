@@ -10,6 +10,9 @@ SDECL_HOOK(EGLContext, EglCreateContext,
     const EGLint* attributes)
 {
     int clientVersion = 1;
+    bool versionFound = false;
+
+    logger->Info("[RenderExt32] EGL_CREATE_CONTEXT_ENTER");
 
     if (attributes)
     {
@@ -20,14 +23,16 @@ SDECL_HOOK(EGLContext, EglCreateContext,
             if (attr[0] == EGL_CONTEXT_CLIENT_VERSION)
             {
                 clientVersion = attr[1];
+                versionFound = true;
                 break;
             }
         }
     }
 
     logger->Info(
-        "EGL requested OpenGL ES version: %d",
-        clientVersion
+        "[RenderExt32] EGL requested client version: %d (%s)",
+        clientVersion,
+        versionFound ? "explicit" : "default/not specified"
     );
 
     EGLContext result = EglCreateContext(
@@ -37,21 +42,34 @@ SDECL_HOOK(EGLContext, EglCreateContext,
         attributes
     );
 
-    logger->Info(
-        "EGL context result: %s",
-        result != EGL_NO_CONTEXT ? "SUCCESS" : "FAILED"
-    );
+    if (result != EGL_NO_CONTEXT)
+    {
+        logger->Info(
+            "[RenderExt32] EGL_CONTEXT_RESULT=SUCCESS"
+        );
+    }
+    else
+    {
+        EGLint errorCode = eglGetError();
+
+        logger->Error(
+            "[RenderExt32] EGL_CONTEXT_RESULT=FAILED, error=0x%04X",
+            errorCode
+        );
+    }
 
     return result;
 }
 
 void InstallEGLCreateContextHook()
 {
+    logger->Info("[RenderExt32] Requesting eglCreateContext hook");
+
     void* handle = aml->GetLibHandle("libEGL.so");
 
     if (!handle)
     {
-        logger->Error("libEGL.so handle not found");
+        logger->Error("[RenderExt32] libEGL.so handle not found");
         return;
     }
 
@@ -60,6 +78,10 @@ void InstallEGLCreateContextHook()
         handle,
         "eglCreateContext"
     );
+
+    logger->Info("[RenderExt32] eglCreateContext hook request completed");
+}
+   );
 
     logger->Info("EGL diagnostic hook installation requested");
 }
