@@ -46,6 +46,22 @@ SDECL_HOOK(
 
     if (attributes)
     {
+
+#include <mod/amlmod.h>
+#include <mod/logger.h>
+
+#include <EGL/egl.h>
+
+SDECL_HOOK(EGLContext, EglCreateContext,
+    EGLDisplay display,
+    EGLConfig config,
+    EGLContext shared,
+    const EGLint* attributes)
+{
+    int clientVersion = 1;
+
+    if (attributes)
+    {
         for (const EGLint* attr = attributes;
              attr[0] != EGL_NONE;
              attr += 2)
@@ -79,6 +95,25 @@ SDECL_HOOK(
 }
 
 void InstallEGLCreateContextHook()
+{
+    void* eglHandle = aml->GetLibHandle("libEGL.so");
+
+    if (!eglHandle)
+    {
+        logger->Error("libEGL.so handle not found");
+        return;
+    }
+
+    HOOKSYM(
+        EglCreateContext,
+        eglHandle,
+        "eglCreateContext"
+    );
+
+    logger->Info("EGL diagnostic hook installation requested");
+}
+
+xtHook()
 {
     eglHandle = aml->GetLibHandle("libEGL.so");
 
