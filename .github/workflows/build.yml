@@ -35,11 +35,12 @@ jobs:
         run: |
           ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk
 
+
       - name: Verify
-        run: test -s libs/armeabi-v7a/libRenderExt32.so
+        run: test -s libs/armeabi-v7a/libOpengl_3.2.so
 
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: RenderExt32-ARM32
-          path: libs/armeabi-v7a/libRenderExt32.so
+          name: Opengl-3.2-ARM32
+          path: libs/armeabi-v7a/libOpengl_3.2.so
