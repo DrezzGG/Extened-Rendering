@@ -1,220 +1,75 @@
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
+#include <isautils.h>
 #include <aml-psdk/game_sa/Events.h>
-
-#include <stdint.h>
-#include <time.h>
 
 MYMOD(net.drezz.fastloading32, FastLoading32, 0.1.0, DrezzGG)
 
-enum ProfileMode
-{
-    PROFILE_NONE = 0,
-    PROFILE_NEW_GAME,
-    PROFILE_LOAD_GAME
+BEGIN_DEPLIST()
+    ADD_DEPENDENCY_VER(net.rusjj.gtasa.utils, 1.6)
+END_DEPLIST()
+
+static ISAUtils* pSAUtils = nullptr;
+static int g_fastOption = 0;
+
+static const char* FAST_OPTIONS[] = {
+    "Auto",
+    "Agresif",
+    "Extreme",
+    "Normal",
+    "Off"
 };
 
-static ProfileMode g_mode = PROFILE_NONE;
-
-static uint64_t g_loadStart = 0;
-static uint64_t g_stageStart = 0;
-static uint64_t g_streamStart = 0;
-
-static uint64_t g_streamTotal = 0;
-static uint64_t g_streamMax = 0;
-
-static unsigned int g_streamCount = 0;
-static unsigned int g_requestCount = 0;
-static unsigned int g_convertCount = 0;
-
-static uint64_t NowNs()
+static void OnFastOptionChanged(
+    int oldValue,
+    int newValue,
+    void* data
+)
 {
-    timespec ts{};
-
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-
-    return (uint64_t)ts.tv_sec * 1000000000ULL
-         + (uint64_t)ts.tv_nsec;
-}
-
-static uint64_t ToMs(uint64_t ns)
-{
-    return ns / 1000000ULL;
-}
-
-static void ResetProfiler(ProfileMode mode, const char* name)
-{
-    g_mode = mode;
-
-    g_loadStart = NowNs();
-
-    g_streamStart = 0;
-    g_streamTotal = 0;
-    g_streamMax = 0;
-
-    g_streamCount = 0;
-    g_requestCount = 0;
-    g_convertCount = 0;
-
-    logger->Info("===== %s START =====", name);
-}
-
-static void LogSummary(const char* name)
-{
-    if (g_mode == PROFILE_NONE)
+    if (newValue < 0 || newValue > 4)
         return;
 
-    uint64_t total = ToMs(NowNs() - g_loadStart);
-
-    logger->Info("===== %s RESULT =====", name);
+    g_fastOption = newValue;
 
     logger->Info(
-        "Total: %llu ms",
-        (unsigned long long)total
-    );
-
-    logger->Info("Streaming calls: %u", g_streamCount);
-
-    logger->Info(
-        "Streaming total: %llu ms",
-        (unsigned long long)ToMs(g_streamTotal)
-    );
-
-    logger->Info(
-        "Streaming max: %llu ms",
-        (unsigned long long)ToMs(g_streamMax)
-    );
-
-    logger->Info("Model requests: %u", g_requestCount);
-    logger->Info("Model conversions: %u", g_convertCount);
-
-    g_mode = PROFILE_NONE;
-    g_streamStart = 0;
-}
-
-// NEW GAME
-
-static void Stage1Before()
-{
-    if (g_mode == PROFILE_LOAD_GAME)
-        return;
-
-    ResetProfiler(PROFILE_NEW_GAME, "NEW GAME");
-
-    g_stageStart = NowNs();
-}
-
-static void Stage1After()
-{
-    if (g_mode != PROFILE_NEW_GAME)
-        return;
-
-    logger->Info(
-        "Init1: %llu ms",
-        (unsigned long long)ToMs(NowNs() - g_stageStart)
+        "FastOption changed: %d",
+        g_fastOption
     );
 }
 
-static void Stage2Before()
-{
-    if (g_mode != PROFILE_NEW_GAME)
-        return;
+// NEW GAME HOOKS
 
-    g_stageStart = NowNs();
+static void OnNewGameBefore()
+{
+    logger->Info("New Game loading started");
 }
 
-static void Stage2After()
+static void OnNewGameAfter()
 {
-    if (g_mode != PROFILE_NEW_GAME)
-        return;
+    logger->Info("New Game loading stage finished");
+}
 
+// LOAD GAME HOOKS
+
+static void OnLoadGameBefore(bool& wrongVersion)
+{
+    logger->Info("Load Game loading started");
+}
+
+static void OnLoadGameAfter(bool& wrongVersion)
+{
     logger->Info(
-        "Init2: %llu ms",
-        (unsigned long long)ToMs(NowNs() - g_stageStart)
-    );
-}
-
-static void Stage3Before()
-{
-    if (g_mode != PROFILE_NEW_GAME)
-        return;
-
-    g_stageStart = NowNs();
-}
-
-static void Stage3After()
-{
-    if (g_mode != PROFILE_NEW_GAME)
-        return;
-
-    logger->Info(
-        "Init3: %llu ms",
-        (unsigned long long)ToMs(NowNs() - g_stageStart)
-    );
-
-    LogSummary("NEW GAME");
-}
-
-// LOAD GAME
-
-static void LoadBefore(bool& wrongVersion)
-{
-    ResetProfiler(PROFILE_LOAD_GAME, "LOAD GAME");
-}
-
-static void LoadAfter(bool& wrongVersion)
-{
-    if (g_mode != PROFILE_LOAD_GAME)
-        return;
-
-    logger->Info(
-        "Wrong version: %d",
+        "Load Game loading finished. WrongVersion: %d",
         wrongVersion ? 1 : 0
     );
-
-    LogSummary("LOAD GAME");
 }
 
-// STREAMING
+// STREAMING HOOK
 
-static void StreamingBefore()
+static void OnStreamingUpdate()
 {
-    if (g_mode == PROFILE_NONE)
-        return;
-
-    g_streamStart = NowNs();
-}
-
-static void StreamingAfter()
-{
-    if (g_mode == PROFILE_NONE || g_streamStart == 0)
-        return;
-
-    uint64_t elapsed = NowNs() - g_streamStart;
-
-    g_streamTotal += elapsed;
-
-    if (elapsed > g_streamMax)
-        g_streamMax = elapsed;
-
-    ++g_streamCount;
-
-    g_streamStart = 0;
-}
-
-// MODEL EVENTS
-
-static void ModelRequested(int modelId, int flags)
-{
-    if (g_mode != PROFILE_NONE)
-        ++g_requestCount;
-}
-
-static void ModelConverted(int modelId, int channel)
-{
-    if (g_mode != PROFILE_NONE)
-        ++g_convertCount;
+    // Streaming hook reserved for optimization.
 }
 
 // PLUGIN LOAD
@@ -223,25 +78,37 @@ ON_MOD_LOAD()
 {
     logger->SetTag("FastLoading32");
 
-    logger->Info("FastLoading32 profiler loaded");
+    logger->Info("FastLoading32 loaded");
 
-    Events::initGameStage1Event.before += Stage1Before;
-    Events::initGameStage1Event.after += Stage1After;
+    pSAUtils = (ISAUtils*)GetInterface("SAUtils");
 
-    Events::initGameStage2Event.before += Stage2Before;
-    Events::initGameStage2Event.after += Stage2After;
+    if (!pSAUtils)
+    {
+        logger->Error("SAUtils interface unavailable");
+        return;
+    }
 
-    Events::initGameStage3Event.before += Stage3Before;
-    Events::initGameStage3Event.after += Stage3After;
+    eTypeOfSettings tab =
+        pSAUtils->AddSettingsTab("FastLoading32");
 
-    Events::loadGameEvent.before += LoadBefore;
-    Events::loadGameEvent.after += LoadAfter;
+    pSAUtils->AddClickableItem(
+        tab,
+        "FastOption",
+        0,
+        0,
+        4,
+        FAST_OPTIONS,
+        OnFastOptionChanged
+    );
 
-    Events::streamingUpdateEvent.before += StreamingBefore;
-    Events::streamingUpdateEvent.after += StreamingAfter;
+    Events::initGameStage1Event.before += OnNewGameBefore;
+    Events::initGameStage3Event.after += OnNewGameAfter;
 
-    Events::requestModelEvent += ModelRequested;
-    Events::convertModelEvent += ModelConverted;
+    Events::loadGameEvent.before += OnLoadGameBefore;
+    Events::loadGameEvent.after += OnLoadGameAfter;
 
-    logger->Info("Native loading profiler hooks registered");
+    Events::streamingUpdateEvent += OnStreamingUpdate;
+
+    logger->Info("FastOption menu registered");
+    logger->Info("Native loading hooks registered");
 }
