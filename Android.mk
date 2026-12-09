@@ -8,7 +8,8 @@ LOCAL_MODULE := RenderExt32
 LOCAL_SRC_FILES := \
     main.cpp \
     renderer_config.cpp \
-    mod/logger.cpp
+    mod/logger.cpp \
+    mod/config.cpp
 
 LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden
 
