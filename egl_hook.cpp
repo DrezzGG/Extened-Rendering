@@ -81,7 +81,3 @@ void InstallEGLCreateContextHook()
 
     logger->Info("[RenderExt32] eglCreateContext hook request completed");
 }
-   );
-
-    logger->Info("EGL diagnostic hook installation requested");
-}
