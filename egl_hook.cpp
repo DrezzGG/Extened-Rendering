@@ -16,8 +16,7 @@
 
 #define EGL32_MAX_ATTRS 64
 
-static int g_overlay = 0;
-static char g_versionText[128] = "RenderingApi : GL Unknown";
+static char g_lastVersion[128] = {0};
 
 SDECL_HOOK(
     EGLContext,
@@ -97,51 +96,21 @@ SDECL_HOOK(
     {
         const GLubyte* version = glGetString(GL_VERSION);
 
-        if (version)
+        if (version && strcmp(
+            g_lastVersion, (const char*)version
+        ) != 0)
         {
-            int major = 0;
-            int minor = 0;
+            snprintf(
+                g_lastVersion,
+                sizeof(g_lastVersion),
+                "%s",
+                (const char*)version
+            );
 
-            if (sscanf(
-                (const char*)version,
-                "OpenGL ES %d.%d",
-                &major,
-                &minor
-            ) == 2)
-            {
-                snprintf(
-                    g_versionText,
-                    sizeof(g_versionText),
-                    "RenderingApi : GL %d.%d",
-                    major,
-                    minor
-                );
-            }
-            else
-            {
-                snprintf(
-                    g_versionText,
-                    sizeof(g_versionText),
-                    "RenderingApi : %s",
-                    version
-                );
-            }
-
-            logger->Info("[Opengl_3.2] Actual GL: %s", version);
-
-            if (!g_overlay)
-            {
-                g_overlay = aml->AddOverlayText(
-                    g_versionText, 0.03f, 0.04f
-                );
-
-                if (g_overlay)
-                    aml->ShowOverlay(g_overlay);
-            }
-            else
-            {
-                aml->SetOverlayText(g_overlay, g_versionText);
-            }
+            logger->Info(
+                "[Opengl_3.2] Actual Rendering API: %s",
+                g_lastVersion
+            );
         }
     }
 
