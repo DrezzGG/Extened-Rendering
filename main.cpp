@@ -45,12 +45,12 @@ static void LogStreamingMemory()
     logger->Info("============================");
 }
 
-static void OnNewGameBefore(const char* path)
+static void OnNewGameBefore()
 {
     logger->Info("New Game loading started");
 }
 
-static void OnNewGameAfter(const char* path)
+static void OnNewGameAfter()
 {
     logger->Info("New Game loading finished");
     LogStreamingMemory();
@@ -70,7 +70,7 @@ static void OnLoadGameAfter(bool& wrongVersion)
 
 static void OnStreamingUpdate()
 {
-    // Diagnostic only. No streaming operation is changed.
+    // Diagnostic only.
 }
 
 ON_MOD_LOAD()
