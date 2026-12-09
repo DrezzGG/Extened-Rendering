@@ -62,66 +62,40 @@ static void OnFastOptionChanged(
     int newValue,
     void* data)
 {
-    if (newValue < 0 || newValue > 4)
-        return;
 
-    g_fastOption = newValue;
+#include <mod/amlmod.h>
+#include <mod/logger.h>
 
-    logger->Info("FastOption: %s", FAST_OPTIONS[newValue]);
-}
+#include "renderer_config.h"
 
-static void OnNewGameBefore()
+MYMOD(
+    net.drezz.renderext32,
+    RenderExt32,
+    0.1.0,
+    DrezzGG
+)
+
+static void InitializeRenderExt()
 {
-    g_loadingStart = GetTimeSeconds();
-    WriteLog("New Game started", -1.0);
-}
+    logger->SetTag("RenderExt32");
 
-static void OnNewGameAfter()
-{
-    double elapsed = GetTimeSeconds() - g_loadingStart;
-    WriteLog("New Game finished", elapsed);
-}
+    logger->Info("Extended Rendering loaded");
+    logger->Info(
+        "Selected API: %s",
+        GetRenderAPIName(GetRenderAPI())
+    );
 
-static void OnLoadGameBefore(bool& wrongVersion)
-{
-    g_loadingStart = GetTimeSeconds();
-    WriteLog("Load Game started", -1.0);
-}
-
-static void OnLoadGameAfter(bool& wrongVersion)
-{
-    double elapsed = GetTimeSeconds() - g_loadingStart;
-    WriteLog("Load Game finished", elapsed);
+    logger->Info(
+        "Renderer backend switching is not implemented yet"
+    );
 }
 
 ON_MOD_LOAD()
 {
-    logger->SetTag("FastLoading32");
-    logger->Info("FastLoading32 loaded");
+    InitializeRenderExt();
+}
 
-    pSAUtils = (ISAUtils*)GetInterface("SAUtils");
-
-    if (!pSAUtils)
-    {
-        logger->Error("SAUtils interface unavailable");
-        return;
-    }
-
-    eTypeOfSettings tab =
-        pSAUtils->AddSettingsTab("FastLoading32");
-
-    pSAUtils->AddClickableItem(
-        tab,
-        "FastOption",
-        0,
-        0,
-        4,
-        FAST_OPTIONS,
-        OnFastOptionChanged
-    );
-
-    Events::initGameStage1Event.before += OnNewGameBefore;
-    Events::initGameStage3Event.after += OnNewGameAfter;
+e3Event.after += OnNewGameAfter;
 
     Events::loadGameEvent.before += OnLoadGameBefore;
     Events::loadGameEvent.after += OnLoadGameAfter;
