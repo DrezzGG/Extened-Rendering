@@ -24,6 +24,27 @@ static EGLContext EGLAPIENTRY HookEglCreateContext(
     int clientVersion = 1;
 
     if (attributes)
+
+#include <mod/amlmod.h>
+#include <mod/logger.h>
+
+#include <EGL/egl.h>
+#include <stdint.h>
+
+static void* eglHandle = nullptr;
+
+SDECL_HOOK(
+    EGLContext,
+    EglCreateContext,
+    EGLDisplay display,
+    EGLConfig config,
+    EGLContext shared,
+    const EGLint* attributes
+)
+{
+    int clientVersion = 1;
+
+    if (attributes)
     {
         for (const EGLint* attr = attributes;
              attr[0] != EGL_NONE;
@@ -38,11 +59,11 @@ static EGLContext EGLAPIENTRY HookEglCreateContext(
     }
 
     logger->Info(
-        "EGL context requested: OpenGL ES %d",
+        "EGL requested OpenGL ES version: %d",
         clientVersion
     );
 
-    EGLContext result = originalEglCreateContext(
+    EGLContext result = EglCreateContext(
         display,
         config,
         shared,
@@ -50,7 +71,7 @@ static EGLContext EGLAPIENTRY HookEglCreateContext(
     );
 
     logger->Info(
-        "EGL context creation: %s",
+        "EGL context result: %s",
         result != EGL_NO_CONTEXT ? "SUCCESS" : "FAILED"
     );
 
@@ -59,15 +80,15 @@ static EGLContext EGLAPIENTRY HookEglCreateContext(
 
 void InstallEGLCreateContextHook()
 {
-    eglHandle = dlopen("libEGL.so", RTLD_NOW);
+    eglHandle = aml->GetLibHandle("libEGL.so");
 
     if (!eglHandle)
     {
-        logger->Error("Cannot load libEGL.so");
+        logger->Error("libEGL.so handle not found");
         return;
     }
 
-    void* symbol = dlsym(
+    uintptr_t symbol = aml->GetSym(
         eglHandle,
         "eglCreateContext"
     );
@@ -78,15 +99,16 @@ void InstallEGLCreateContextHook()
         return;
     }
 
-    bool installed = aml->Hook(
-        symbol,
-        reinterpret_cast<void*>(HookEglCreateContext),
-        reinterpret_cast<void**>(&originalEglCreateContext)
-    );
-
-    if (!installed)
+    if (!HOOK(EglCreateContext, symbol))
     {
         logger->Error("EGL hook installation failed");
+        return;
+    }
+
+    logger->Info("Native EGL diagnostic hook installed");
+}
+
+ installation failed");
         return;
     }
 
