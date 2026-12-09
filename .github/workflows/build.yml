@@ -1,5 +1,5 @@
 
-name: Build RenderExt32
+name: Build OpenGL 3.2 ARM32 and ARM64
 
 on:
   workflow_dispatch:
@@ -31,16 +31,23 @@ jobs:
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .deps/AndroidModLoader
           cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
 
-      - name: Build
+      - name: Build ARM32 and ARM64
         run: |
-          ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk
+          ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk APP_APPLICATION_MK=Application.mk
 
+          mkdir -p output
 
-      - name: Verify
-        run: test -s libs/armeabi-v7a/libOpengl_3.2.so
+          cp libs/armeabi-v7a/libOpengl_3.2.so output/LibOpenGL3.2_32.so
+          cp libs/arm64-v8a/libOpengl_3.2.so output/LibOpenGL3.2_64.so
 
-      - name: Upload
+      - name: Verify libraries
+        run: |
+          test -s output/LibOpenGL3.2_32.so
+          test -s output/LibOpenGL3.2_64.so
+          file output/*.so
+
+      - name: Upload libraries
         uses: actions/upload-artifact@v4
         with:
-          name: Opengl-3.2-ARM32
-          path: libs/armeabi-v7a/libOpengl_3.2.so
+          name: OpenGL-3.2-ARM32-ARM64
+          path: output/*.so
