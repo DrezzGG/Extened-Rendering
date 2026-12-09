@@ -39,5 +39,4 @@ jobs:
         with:
           name: FastLoading32-ARM32
           path: libs/armeabi-v7a/libFastLoading32.so
-          if-no-files-found
-          : error
+          if-no-files-found: error
