@@ -8,6 +8,13 @@
 #include <stdio.h>
 
 MYMODCFGNAME(
+#include <mod/amlmod.h>
+#include <mod/logger.h>
+#include <mod/config.h>
+
+#include "renderer_config.h"
+
+MYMODCFGNAME(
     net.drezz.renderext32,
     Extended Rendering,
     0.1.0,
@@ -28,17 +35,53 @@ static void LoadRenderSettings()
         CONFIG_SECTION
     );
 
-    if (savedAPI < 0 || savedAPI > 8)
+    if (savedAPI < 0 || savedAPI > 3)
     {
         savedAPI = RENDER_API_DEFAULT;
-        logger->Error("Invalid GraphicsAPI setting. Using Auto.");
+        logger->Error("Invalid GraphicsAPI. Using OpenGL ES 2.0.");
     }
 
     SetRenderAPI(static_cast<RenderAPI>(savedAPI));
 
     logger->Info(
-        "Loaded Graphics API: %s",
+        "Selected renderer: %s",
         GetRenderAPIName(GetRenderAPI())
+    );
+}
+
+void SaveRenderAPISetting(int api)
+{
+    if (api < 0 || api > 3)
+        return;
+
+    cfg->Bind(
+        "GraphicsAPI",
+        RENDER_API_DEFAULT,
+        CONFIG_SECTION
+    )->SetInt(api);
+
+    cfg->ClearLast();
+    cfg->Save();
+
+    SetRenderAPI(static_cast<RenderAPI>(api));
+
+    logger->Info(
+        "Renderer saved: %s",
+        GetRenderAPIName(GetRenderAPI())
+    );
+
+    logger->Info("Restart GTA SA to apply renderer.");
+}
+
+ON_MOD_LOAD()
+{
+    logger->SetTag("RenderExt32");
+
+    logger->Info("Extended Rendering loaded");
+
+    LoadRenderSettings();
+}
+PI())
     );
 }
 
