@@ -25,41 +25,35 @@ static void LoadRenderSettings()
 
     int savedAPI = cfg->GetInt(
         "GraphicsAPI",
-        RENDER_API_DEFAULT,
-        CONFIG_SECTION
-    );
 
-    if (savedAPI < 0 || savedAPI > 3)
-    {
-        savedAPI = RENDER_API_DEFAULT;
+#include <mod/amlmod.h>
+#include <mod/logger.h>
 
-        logger->Error(
-            "Invalid GraphicsAPI. Using OpenGL ES 2.0."
-        );
-    }
+void InstallEGLCreateContextHook();
 
-    SetRenderAPI(
-        static_cast<RenderAPI>(savedAPI)
+MYMOD(
+    net.drezz.opengles32,
+    Opengl_3.2,
+    0.1.0,
+    DrezzGG
+)
+
+ON_MOD_LOAD()
+{
+    logger->SetTag("Opengl_3.2");
+
+    logger->Info(
+        "[Opengl_3.2] Native OpenGL ES 3.2 module loaded"
     );
 
     logger->Info(
-        "Selected renderer: %s",
-        GetRenderAPIName(GetRenderAPI())
+        "[Opengl_3.2] Installing EGL context hook"
     );
+
+    InstallEGLCreateContextHook();
 }
 
-void SaveRenderAPISetting(int api)
-{
-    if (api < 0 || api > 3)
-    {
-        logger->Error("Invalid renderer value: %d", api);
-        return;
-    }
-
-    cfg->Bind(
-        "GraphicsAPI",
-        RENDER_API_DEFAULT,
-        CONFIG_SECTION
+ON
     )->SetInt(api);
 
     cfg->ClearLast();
