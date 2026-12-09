@@ -1,72 +1,49 @@
 
-name: Build FastLoading32
+name: Build RenderExt32
 
 on:
   workflow_dispatch:
   push:
-    branches: [ main ]
+    branches:
+      - main
 
 permissions:
   contents: read
-
-concurrency:
-  group: fastloading32-build
-  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout project
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Install Android NDK
+      - name: Setup Android NDK
         uses: nttld/setup-ndk@v1
         with:
           ndk-version: r27c
           add-to-path: true
 
-      - name: Fetch AML SDK dependencies
+      - name: Fetch AML dependencies
         run: |
           mkdir -p .deps
-
-          git clone --depth 1 \
-            https://github.com/AndroidModLoader/aml-psdk.git \
-            .deps/aml-psdk
-
-          git clone --depth 1 \
-            https://github.com/RusJJ/AndroidModLoader.git \
-            .deps/AndroidModLoader
-
-          git clone --depth 1 \
-            https://github.com/AndroidModLoader/SAUtils.git \
-            .deps/SAUtils
-
+          git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git .deps/aml-psdk
+          git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .deps/AndroidModLoader
           cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
 
-      - name: Verify dependencies
-        run: |
-          test -f .deps/aml-psdk/README.md
-          test -f .deps/SAUtils/isautils.h
-          test -f mod/amlmod.h
-          test -f mod/logger.cpp
-
-      - name: Build ARM32 plugin
+      - name: Build ARM32
         run: |
           ndk-build \
             NDK_PROJECT_PATH=. \
             APP_BUILD_SCRIPT=Android.mk \
-            NDK_APPLICATION_MK=Application.mk \
-            V=1
+            NDK_APPLICATION_MK=Application.mk
 
-      - name: Verify output
+      - name: Verify library
         run: |
-          test -s libs/armeabi-v7a/libFastLoading32.so
+          test -s libs/armeabi-v7a/libRenderExt32.so
 
-      - name: Upload plugin
+      - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: FastLoading32-ARM32
-          path: libs/armeabi-v7a/libFastLoading32.so
-          if-no-files-found: error
+          name: RenderExt32-ARM32
+          path: libs/armeabi-v7a/libRenderExt32.so
