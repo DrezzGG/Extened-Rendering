@@ -2,74 +2,132 @@
 #include <mod/amlmod.h>
 #include <mod/logger.h>
 #include <EGL/egl.h>
+#include <cstring>
 
-SDECL_HOOK(EGLContext, EglCreateContext,
+#ifndef EGL_CONTEXT_MAJOR_VERSION_KHR
+#define EGL_CONTEXT_MAJOR_VERSION_KHR 0x3098
+#endif
+
+#ifndef EGL_CONTEXT_MINOR_VERSION_KHR
+#define EGL_CONTEXT_MINOR_VERSION_KHR 0x30FB
+#endif
+
+#define EGL32_MAX_ATTRS 64
+
+SDECL_HOOK(
+    EGLContext,
+    EglCreateContext,
     EGLDisplay display,
     EGLConfig config,
     EGLContext shared,
-    const EGLint* attributes)
+    const EGLint* attributes
+)
 {
-    int clientVersion = 1;
-    bool versionFound = false;
+    logger->Info(
+        "[Opengl_3.2] Intercepted eglCreateContext"
+    );
 
-    logger->Info("[RenderExt32] EGL_CREATE_CONTEXT_ENTER");
+    const char* extensions =
+        eglQueryString(display, EGL_EXTENSIONS);
+
+    bool supported =
+        extensions &&
+        strstr(extensions, "EGL_KHR_create_context");
+
+    if (!supported)
+    {
+        logger->Error(
+            "[Opengl_3.2] EGL_KHR_create_context unavailable"
+        );
+
+        return EglCreateContext(
+            display, config, shared, attributes
+        );
+    }
+
+    EGLint requested[EGL32_MAX_ATTRS];
+    int index = 0;
 
     if (attributes)
     {
-        for (const EGLint* attr = attributes;
-             attr[0] != EGL_NONE;
-             attr += 2)
+        for (int i = 0;
+             attributes[i] != EGL_NONE &&
+             i < EGL32_MAX_ATTRS - 4;
+             i += 2)
         {
-            if (attr[0] == EGL_CONTEXT_CLIENT_VERSION)
+            EGLint key = attributes[i];
+
+            if (key == EGL_CONTEXT_CLIENT_VERSION ||
+                key == EGL_CONTEXT_MINOR_VERSION_KHR)
             {
-                clientVersion = attr[1];
-                versionFound = true;
-                break;
+                continue;
             }
+
+            requested[index++] = key;
+            requested[index++] = attributes[i + 1];
         }
     }
 
+    requested[index++] = EGL_CONTEXT_MAJOR_VERSION_KHR;
+    requested[index++] = 3;
+
+    requested[index++] = EGL_CONTEXT_MINOR_VERSION_KHR;
+    requested[index++] = 2;
+
+    requested[index] = EGL_NONE;
+
     logger->Info(
-        "[RenderExt32] EGL requested client version: %d (%s)",
-        clientVersion,
-        versionFound ? "explicit" : "default/not specified"
+        "[Opengl_3.2] Requesting OpenGL ES 3.2"
     );
 
-    EGLContext result = EglCreateContext(
+    EGLContext context = EglCreateContext(
+        display,
+        config,
+        shared,
+        requested
+    );
+
+    if (context != EGL_NO_CONTEXT)
+    {
+        logger->Info(
+            "[Opengl_3.2] EGL_CONTEXT_3_2_CREATED"
+        );
+
+        return context;
+    }
+
+    EGLint error = eglGetError();
+
+    logger->Error(
+        "[Opengl_3.2] ES 3.2 request failed: 0x%04X",
+        error
+    );
+
+    logger->Info(
+        "[Opengl_3.2] Falling back to original game context"
+    );
+
+    return EglCreateContext(
         display,
         config,
         shared,
         attributes
     );
-
-    if (result != EGL_NO_CONTEXT)
-    {
-        logger->Info(
-            "[RenderExt32] EGL_CONTEXT_RESULT=SUCCESS"
-        );
-    }
-    else
-    {
-        EGLint errorCode = eglGetError();
-
-        logger->Error(
-            "[RenderExt32] EGL_CONTEXT_RESULT=FAILED, error=0x%04X",
-            errorCode
-        );
-    }
-
-    return result;
 }
 
 void InstallEGLCreateContextHook()
 {
-    logger->Info("[RenderExt32] Requesting eglCreateContext hook");
+    logger->Info(
+        "[Opengl_3.2] Installing eglCreateContext hook"
+    );
 
     void* handle = aml->GetLibHandle("libEGL.so");
 
     if (!handle)
     {
-        logger->Error("[RenderExt32] libEGL.so handle not found");
+        logger->Error(
+            "[Opengl_3.2] libEGL.so not found"
+        );
         return;
     }
 
@@ -79,5 +137,7 @@ void InstallEGLCreateContextHook()
         "eglCreateContext"
     );
 
-    logger->Info("[RenderExt32] eglCreateContext hook request completed");
+    logger->Info(
+        "[Opengl_3.2] EGL hook installed"
+    );
 }
