@@ -18,29 +18,25 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Setup Android NDK
+      - name: Setup NDK
         uses: nttld/setup-ndk@v1
         with:
           ndk-version: r27c
           add-to-path: true
 
-      - name: Fetch AML dependencies
+      - name: Fetch AML SDK
         run: |
           mkdir -p .deps
           git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git .deps/aml-psdk
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .deps/AndroidModLoader
           cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
 
-      - name: Build ARM32
+      - name: Build
         run: |
-          ndk-build \
-            NDK_PROJECT_PATH=. \
-            APP_BUILD_SCRIPT=Android.mk \
-            NDK_APPLICATION_MK=Application.mk
+          ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk
 
-      - name: Verify library
-        run: |
-          test -s libs/armeabi-v7a/libRenderExt32.so
+      - name: Verify
+        run: test -s libs/armeabi-v7a/libRenderExt32.so
 
       - name: Upload
         uses: actions/upload-artifact@v4
