@@ -1,3 +1,4 @@
+
 name: Build FastLoading32
 
 on:
@@ -8,9 +9,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: fastloading32-build
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout project
         uses: actions/checkout@v4
@@ -24,15 +30,39 @@ jobs:
       - name: Fetch AML SDK dependencies
         run: |
           mkdir -p .deps
-          git clone --depth 1 https://github.com/AndroidModLoader/aml-psdk.git .deps/aml-psdk
-          git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .deps/AndroidModLoader
+
+          git clone --depth 1 \
+            https://github.com/AndroidModLoader/aml-psdk.git \
+            .deps/aml-psdk
+
+          git clone --depth 1 \
+            https://github.com/RusJJ/AndroidModLoader.git \
+            .deps/AndroidModLoader
+
+          git clone --depth 1 \
+            https://github.com/AndroidModLoader/SAUtils.git \
+            .deps/SAUtils
+
           cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
 
+      - name: Verify dependencies
+        run: |
+          test -f .deps/aml-psdk/README.md
+          test -f .deps/SAUtils/isautils.h
+          test -f mod/amlmod.h
+          test -f mod/logger.cpp
+
       - name: Build ARM32 plugin
-        run: ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk V=1
+        run: |
+          ndk-build \
+            NDK_PROJECT_PATH=. \
+            APP_BUILD_SCRIPT=Android.mk \
+            NDK_APPLICATION_MK=Application.mk \
+            V=1
 
       - name: Verify output
-        run: test -s libs/armeabi-v7a/libFastLoading32.so
+        run: |
+          test -s libs/armeabi-v7a/libFastLoading32.so
 
       - name: Upload plugin
         uses: actions/upload-artifact@v4
