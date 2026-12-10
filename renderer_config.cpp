@@ -173,3 +173,39 @@ const char* GetRenderAPIName(RenderAPI api)
 
 bool IsFSRConfigured() { return g_fsrEnabled; }
 float GetFSRScale() { return g_fsrScale; }
+
+void WriteRendererDiagnostic(const char* stage, const char* version,
+    const char* renderer, const char* vendor, bool contextCreated, bool fallback)
+{
+    char path[1200] = {};
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path)))
+    {
+        logger->Error("[BetterRendering] Cannot resolve diagnostic log path");
+        return;
+    }
+
+    FILE* file = fopen(path, "w");
+    if (!file)
+    {
+        logger->Error("[BetterRendering] Cannot create Rendering.log: %s (errno=%d)", path, errno);
+        return;
+    }
+
+    void* gameLib = aml ? aml->GetLibHandle("libGTASA.so") : NULL;
+    void* eglLib = aml ? aml->GetLibHandle("libEGL.so") : NULL;
+    fprintf(file, "Better Rendering diagnostic\\n");
+    fprintf(file, "Stage: %s\\n", stage ? stage : "UNKNOWN");
+    fprintf(file, "Plugin: loaded\\n");
+    fprintf(file, "libGTASA.so: %s\\n", gameLib ? "FOUND" : "NOT FOUND");
+    fprintf(file, "libEGL.so: %s\\n", eglLib ? "FOUND" : "NOT FOUND");
+    fprintf(file, "EGL context: %s\\n", contextCreated ? "CREATED" : "NOT CONFIRMED");
+    fprintf(file, "Fallback: %s\\n", fallback ? "YES" : "NO");
+    fprintf(file, "GL version: %s\\n", version ? version : "NOT AVAILABLE YET");
+    fprintf(file, "GL renderer: %s\\n", renderer ? renderer : "NOT AVAILABLE YET");
+    fprintf(file, "GL vendor: %s\\n", vendor ? vendor : "NOT AVAILABLE YET");
+    fprintf(file, "FSR configured: %s\\n", g_fsrEnabled ? "YES (configuration only)" : "NO");
+    fprintf(file, "FSR scale: %.2f\\n", g_fsrScale);
+    fprintf(file, "Note: FSR is not active until a render-pass integration is implemented.\\n");
+    fclose(file);
+    logger->Info("[BetterRendering] Diagnostic log written: %s", path);
+}
