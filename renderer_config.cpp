@@ -153,22 +153,77 @@ bool SaveRendererConfig()
     if (!GetRendererFilePath("configs/renderer.ini", path, sizeof(path)))
         return false;
 
-    FILE* file = fopen(path, "w");
+    // Preserve unrelated and future settings instead of wiping the INI on save.
+    char tempPath[1240] = {};
+    int tempLength = snprintf(tempPath, sizeof(tempPath), "%s.tmp", path);
+    if (tempLength <= 0 || (size_t)tempLength >= sizeof(tempPath))
+        return false;
+
+    FILE* oldFile = fopen(path, "r");
+    FILE* file = fopen(tempPath, "w");
     if (!file)
     {
-        logger->Error("[BetterRendering] Config write failed: %s (errno=%d)", path, errno);
+        if (oldFile) fclose(oldFile);
+        logger->Error("[GLES3.2] Config temp write failed: %s (errno=%d)", tempPath, errno);
         return false;
     }
 
-    fprintf(file,
-        "; Better Rendering configuration\n"
-        "[Graphics]\n"
-        "RenderingAPI=%d\n"
-        "FSR=%d\n"
-        "FSRScale=%.2f\n",
-        (int)g_renderAPI, g_fsrEnabled ? 1 : 0, g_fsrScale);
-    fclose(file);
-    logger->Info("[BetterRendering] Config saved: %s", path);
+    bool hasRenderingAPI = false;
+    bool hasFSR = false;
+    bool hasFSRScale = false;
+    char line[512];
+
+    if (oldFile)
+    {
+        while (fgets(line, sizeof(line), oldFile))
+        {
+            char key[64] = {};
+            if (sscanf(line, " %63[^=]=", key) == 1)
+            {
+                if (strcmp(key, "RenderingAPI") == 0)
+                {
+                    fprintf(file, "RenderingAPI=%d\\n", (int)g_renderAPI);
+                    hasRenderingAPI = true;
+                    continue;
+                }
+                if (strcmp(key, "FSR") == 0)
+                {
+                    fprintf(file, "FSR=%d\\n", g_fsrEnabled ? 1 : 0);
+                    hasFSR = true;
+                    continue;
+                }
+                if (strcmp(key, "FSRScale") == 0)
+                {
+                    fprintf(file, "FSRScale=%.2f\\n", g_fsrScale);
+                    hasFSRScale = true;
+                    continue;
+                }
+            }
+            fputs(line, file);
+        }
+        fclose(oldFile);
+    }
+
+    if (!hasRenderingAPI || !hasFSR || !hasFSRScale)
+    {
+        fseek(file, 0, SEEK_END);
+        fprintf(file, "\\n[Graphics]\\n");
+        if (!hasRenderingAPI) fprintf(file, "RenderingAPI=%d\\n", (int)g_renderAPI);
+        if (!hasFSR) fprintf(file, "FSR=%d\\n", g_fsrEnabled ? 1 : 0);
+        if (!hasFSRScale) fprintf(file, "FSRScale=%.2f\\n", g_fsrScale);
+    }
+
+    bool writeOk = fflush(file) == 0;
+    if (fclose(file) != 0) writeOk = false;
+    if (!writeOk || rename(tempPath, path) != 0)
+    {
+        int savedErrno = errno;
+        unlink(tempPath);
+        logger->Error("[GLES3.2] Config save failed: %s (errno=%d)", path, savedErrno);
+        return false;
+    }
+
+    logger->Info("[GLES3.2] Config saved without removing other keys: %s", path);
     return true;
 }
 
