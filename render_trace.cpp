@@ -615,6 +615,23 @@ void InstallRenderTraceHooks(void* glHandle)
     logger->Info("[GLES3.2] Render trace hooks requested: FBO, viewport, texture units, clear/scissor, draws and allocations");
 }
 
+static void LogGameSymbol(const char* label, uintptr_t address)
+{
+    if (!address) {
+        logger->Error("[AML FSR] libGTASA symbol %s: NOT FOUND", label);
+        return;
+    }
+    Dl_info info = {};
+    if (dladdr((void*)address, &info) != 0 && info.dli_fname && info.dli_fbase) {
+        const uintptr_t base = (uintptr_t)info.dli_fbase;
+        logger->Info("[AML FSR] libGTASA symbol %s: %s + 0x%X (absolute=%p)",
+            label, info.dli_fname, (unsigned int)(address - base), (void*)address);
+    } else {
+        logger->Info("[AML FSR] libGTASA symbol %s: absolute=%p (module base unavailable)",
+            label, (void*)address);
+    }
+}
+
 void InstallRenderWareTraceHooks(void* gameHandle)
 {
     if (!gameHandle) {
@@ -632,10 +649,10 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     uintptr_t cameraBeginAddress = aml->GetSym(gameHandle, cameraBeginSymbol);
     uintptr_t cameraEndAddress = aml->GetSym(gameHandle, cameraEndSymbol);
 
-    logger->Info("[AML FSR] Symbol probe RQRenderTarget::Select=%p", (void*)selectAddress);
-    logger->Info("[AML FSR] Symbol probe RQRenderTarget::Viewport=%p", (void*)viewportAddress);
-    logger->Info("[AML FSR] Symbol probe _rwOpenGLCameraBeginUpdate=%p", (void*)cameraBeginAddress);
-    logger->Info("[AML FSR] Symbol probe _rwOpenGLCameraEndUpdate=%p", (void*)cameraEndAddress);
+    LogGameSymbol("RQRenderTarget::Select", selectAddress);
+    LogGameSymbol("RQRenderTarget::Viewport", viewportAddress);
+    LogGameSymbol("_rwOpenGLCameraBeginUpdate", cameraBeginAddress);
+    LogGameSymbol("_rwOpenGLCameraEndUpdate", cameraEndAddress);
 
     if (selectAddress) { HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol); }
     else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found");
