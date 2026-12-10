@@ -23,7 +23,7 @@ struct RenderbufferInfo { GLuint id; GLsizei width, height; GLenum format; bool 
 
 static TextureInfo* FindTexture(GLuint id, bool create);
 
-static TextureInfo g_textures[256] = {};
+static TextureInfo g_textures[1024] = {};
 static AttachmentInfo g_attachments[128] = {};
 static RenderbufferInfo g_renderbuffers[64] = {};
 static unsigned int g_texImageCalls = 0, g_texStorageCalls = 0;
@@ -438,7 +438,7 @@ static TextureInfo* FindTexture(GLuint id, bool create)
 {
     if (!id) return NULL;
     TextureInfo* empty = NULL;
-    for (unsigned int i=0; i<256; ++i) {
+    for (unsigned int i=0; i<1024; ++i) {
         if (g_textures[i].used && g_textures[i].id == id) return &g_textures[i];
         if (!g_textures[i].used && !empty) empty = &g_textures[i];
     }
@@ -711,15 +711,15 @@ void AppendRenderTraceDiagnostic()
     if (g_blitCalls) fprintf(f,"Last blit src: %d,%d -> %d,%d; dst: %d,%d -> %d,%d; mask=0x%X\n",
         g_lastBlitSrc[0],g_lastBlitSrc[1],g_lastBlitSrc[2],g_lastBlitSrc[3],
         g_lastBlitDst[0],g_lastBlitDst[1],g_lastBlitDst[2],g_lastBlitDst[3],(unsigned int)g_lastBlitMask);
-    fprintf(f,"Tracked texture allocations (up to 256):\n");
-    for (unsigned int i=0;i<256;++i) if(g_textures[i].used)
+    fprintf(f,"Tracked texture allocations (up to 1024):\n");
+    for (unsigned int i=0;i<1024;++i) if(g_textures[i].used)
         fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X sampleBindings=%u unitMask=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format,g_textures[i].sampleBindings,g_textures[i].sampledUnitMask);
 
     fprintf(f,"Top sampled textures (ranked by observed draw bindings):\n");
-    bool textureRankPrinted[256] = {};
-    for (unsigned int rank=0; rank<20; ++rank) {
+    bool textureRankPrinted[1024] = {};
+    for (unsigned int rank=0; rank<32; ++rank) {
         int best=-1;
-        for (unsigned int i=0; i<256; ++i) {
+        for (unsigned int i=0; i<1024; ++i) {
             if (!g_textures[i].used || textureRankPrinted[i] ||
                 g_textures[i].sampleBindings==0) continue;
             if (best<0 || g_textures[i].sampleBindings>g_textures[best].sampleBindings)
