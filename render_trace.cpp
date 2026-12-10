@@ -809,30 +809,37 @@ void AppendRenderTraceDiagnostic()
         g_renderTargetCreateCalls, g_renderTargetCreateWithDepthCalls);
     fprintf(f,"Created RQRenderTarget objects ranked by scene draw usage (up to 64):\n");
     unsigned int targetDrawCalls[64] = {};
+    unsigned int targetCameraDrawCalls[64] = {};
     bool targetPrinted[64] = {};
     for (unsigned int t = 0; t < 64; ++t) {
         if (!g_renderTargets[t].used) continue;
         for (unsigned int d = 0; d < 512; ++d) {
-            if (g_drawTargets[d].used && g_drawTargets[d].rwTarget == g_renderTargets[t].object)
+            if (g_drawTargets[d].used && g_drawTargets[d].rwTarget == g_renderTargets[t].object) {
                 targetDrawCalls[t] += g_drawTargets[d].draws;
+                if (g_drawTargets[d].camera)
+                    targetCameraDrawCalls[t] += g_drawTargets[d].draws;
+            }
         }
     }
     for (unsigned int rank = 0; rank < 64; ++rank) {
         int best = -1;
         for (unsigned int t = 0; t < 64; ++t) {
             if (!g_renderTargets[t].used || targetPrinted[t]) continue;
-            if (best < 0 || targetDrawCalls[t] > targetDrawCalls[best] ||
-                (targetDrawCalls[t] == targetDrawCalls[best] &&
+            if (best < 0 || targetCameraDrawCalls[t] > targetCameraDrawCalls[best] ||
+                (targetCameraDrawCalls[t] == targetCameraDrawCalls[best] &&
+                 targetDrawCalls[t] > targetDrawCalls[best]) ||
+                (targetCameraDrawCalls[t] == targetCameraDrawCalls[best] &&
+                 targetDrawCalls[t] == targetDrawCalls[best] &&
                  g_renderTargets[t].selectCalls > g_renderTargets[best].selectCalls))
                 best = (int)t;
         }
         if (best < 0) break;
         targetPrinted[best] = true;
         RenderTargetInfo& rt = g_renderTargets[best];
-        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p selectCalls=%u clearSelects=%u sceneDrawCalls=%u\\n",
+        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p selectCalls=%u clearSelects=%u cameraDrawCalls=%u totalDrawCalls=%u\\n",
             (void*)rt.object, rt.width, rt.height, rt.colorType,
             rt.externalDepth ? "depthTarget" : "depthType", (void*)rt.auxiliary,
-            rt.selectCalls, rt.clearSelectCalls, targetDrawCalls[best]);
+            rt.selectCalls, rt.clearSelectCalls, targetCameraDrawCalls[best], targetDrawCalls[best]);
     }
     fprintf(f,"RwCameraBeginUpdate calls: %u last camera=%p\n", g_cameraBeginCalls, (void*)g_lastCameraBegin);
     fprintf(f,"RwCameraEndUpdate calls: %u last camera=%p\n", g_cameraEndCalls, (void*)g_lastCameraEnd);
