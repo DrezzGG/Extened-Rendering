@@ -478,14 +478,21 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glGetIntegerv(GL_SCISSOR_BOX, oldScissorBox);
     glGetIntegerv(GL_UNIFORM_BUFFER_BINDING, &oldGenericUbo);
     glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 0, &oldIndexedUbo);
+    CheckPipelineStage("query GL_UNIFORM_BUFFER_BINDING");
     glGetIntegeri_v(GL_IMAGE_BINDING_NAME, 2, &oldImageName);
+    CheckPipelineStage("query GL_IMAGE_BINDING_NAME");
     glGetIntegeri_v(GL_IMAGE_BINDING_LEVEL, 2, &oldImageLevel);
+    CheckPipelineStage("query GL_IMAGE_BINDING_LEVEL");
     glGetIntegeri_v(GL_IMAGE_BINDING_LAYERED, 2, &oldImageLayered);
+    CheckPipelineStage("query GL_IMAGE_BINDING_LAYERED");
     glGetIntegeri_v(GL_IMAGE_BINDING_LAYER, 2, &oldImageLayer);
+    CheckPipelineStage("query GL_IMAGE_BINDING_LAYER");
     glGetIntegeri_v(GL_IMAGE_BINDING_ACCESS, 2, &oldImageAccess);
+    CheckPipelineStage("query GL_IMAGE_BINDING_ACCESS");
     glGetIntegeri_v(GL_IMAGE_BINDING_FORMAT, 2, &oldImageFormat);
+    CheckPipelineStage("query GL_IMAGE_BINDING_FORMAT");
     glGetIntegeri_v(GL_SAMPLER_BINDING, 1, &oldSamplerUnit1);
-    CheckPipelineStage("indexed state queries");
+    CheckPipelineStage("query GL_SAMPLER_BINDING");
 
     glActiveTexture(GL_TEXTURE1);
     // The host game may have a sampler object bound to unit 1. Sampler objects
