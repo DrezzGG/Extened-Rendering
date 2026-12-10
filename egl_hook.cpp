@@ -182,7 +182,7 @@ SDECL_HOOK(
     EGLBoolean result = EglChooseConfig(display, requested, configs,
                                         configSize, countOut);
     if (result == EGL_TRUE && *countOut > 0) {
-        WriteRenderingLog("eglChooseConfig: requested %dX MSAA; multisample EGL config selected",
+        WriteRenderingLog("eglChooseConfig: multisample EGL config selected",
                           display, EGL_NO_CONTEXT, EGL_SUCCESS,
                           "The game will create its window surface using the selected multisample config.");
         return result;
