@@ -220,7 +220,7 @@ bool FSR_Initialize()
         // after switching contexts: the same numeric names may refer to
         // unrelated objects in the new context. Abandon the old names and
         // rebuild the pipeline in the context that will process the frame.
-        logger->Warn("[FSR] EGL context changed (%p -> %p); abandoning old context objects",
+        logger->Info("[FSR] EGL context changed (%p -> %p); abandoning old context objects",
             (void*)g_initializedContext, (void*)initContext);
         g_easuProgram = g_rcasProgram = g_constantsBuffer = 0;
         g_intermediateTexture = g_outputTexture = g_outputFramebuffer = 0;
