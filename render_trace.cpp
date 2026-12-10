@@ -305,13 +305,13 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     logger->Info("[AML FSR] Symbol probe RwCameraEndUpdate=%p",
         (void*)cameraEndAddress);
 
-    if (selectAddress) HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol);
+    if (selectAddress) { HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol); }
     else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found; target trace unavailable");
 
-    if (cameraBeginAddress) HOOKSYM(RwCameraBeginUpdate, gameHandle, cameraBeginSymbol);
+    if (cameraBeginAddress) { HOOKSYM(RwCameraBeginUpdate, gameHandle, cameraBeginSymbol); }
     else logger->Info("[AML FSR] RwCameraBeginUpdate symbol absent; camera-begin trace skipped");
 
-    if (cameraEndAddress) HOOKSYM(RwCameraEndUpdate, gameHandle, cameraEndSymbol);
+    if (cameraEndAddress) { HOOKSYM(RwCameraEndUpdate, gameHandle, cameraEndSymbol); }
     else logger->Info("[AML FSR] RwCameraEndUpdate symbol absent; camera-end trace skipped");
 }
 
