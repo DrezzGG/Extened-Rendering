@@ -3,6 +3,7 @@
 #include <GLES2/gl2.h>
 #include <cstdio>
 #include <cstring>
+#include <cstdarg>
 
 static int g_fxaaLevel = 0;
 static int g_postLevel = 0;
@@ -13,6 +14,40 @@ static int g_width = 0;
 static int g_height = 0;
 static bool g_loggedInitFailure = false;
 static bool g_loggedMsaa = false;
+static bool g_logEnabled = true;
+static char g_logPath[1024] = "/sdcard/Rendering.log";
+
+static void WriteRenderLog(const char* format, ...)
+{
+    if (!g_logEnabled || !g_logPath[0]) return;
+    FILE* file = fopen(g_logPath, "a");
+    if (!file) return;
+    va_list args;
+    va_start(args, format);
+    vfprintf(file, format, args);
+    va_end(args);
+    fflush(file);
+    fclose(file);
+}
+
+void ConfigureRenderingLog(const char* root, const char* setting)
+{
+    g_logEnabled = true; // Empty means AUTO: diagnostics remain enabled.
+    if (setting && setting[0] &&
+        (strcmp(setting, "0") == 0 || strcmp(setting, "off") == 0 ||
+         strcmp(setting, "OFF") == 0 || strcmp(setting, "false") == 0 ||
+         strcmp(setting, "FALSE") == 0))
+        g_logEnabled = false;
+    if (root && root[0])
+        snprintf(g_logPath, sizeof(g_logPath), "%s/Rendering.log", root);
+    WriteRenderLog("[Log] Rendering diagnostics %s; setting='%s'\\n",
+                   g_logEnabled ? "ENABLED" : "DISABLED",
+                   setting ? setting : "");
+}
+
+bool IsRenderingLogEnabled() { return g_logEnabled; }
+const char* GetRenderingLogPath() { return g_logPath; }
+
 
 static const char* kVertexShader =
     "attribute vec2 aPosition; attribute vec2 aTexCoord; varying vec2 vUv;"
@@ -55,6 +90,14 @@ static GLuint CompileShader(GLenum type, const char* source)
     glCompileShader(shader);
     GLint ok = GL_FALSE;
     glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    GLint logLength = 0;
+    glGetShaderiv(shader, GL_INFO_LOG_LENGTH, &logLength);
+    char info[1024] = {0};
+    if (logLength > 1) glGetShaderInfoLog(shader, sizeof(info), nullptr, info);
+    const char* label = type == GL_VERTEX_SHADER ? "VERTEX" : "FRAGMENT";
+    WriteRenderLog("[Shader] %s compile: %s%s%s\\n", label,
+                   ok == GL_TRUE ? "SUCCESS" : "FAILED",
+                   info[0] ? " | " : "", info);
     if (ok != GL_TRUE) {
         glDeleteShader(shader);
         return 0;
@@ -92,6 +135,14 @@ static bool EnsureRenderer(int width, int height)
 
     GLint linked = GL_FALSE;
     glGetProgramiv(g_program, GL_LINK_STATUS, &linked);
+    GLint linkLogLength = 0;
+    glGetProgramiv(g_program, GL_INFO_LOG_LENGTH, &linkLogLength);
+    char linkInfo[1024] = {0};
+    if (linkLogLength > 1)
+        glGetProgramInfoLog(g_program, sizeof(linkInfo), nullptr, linkInfo);
+    WriteRenderLog("[Shader] Program link: %s%s%s\\n",
+                   linked == GL_TRUE ? "SUCCESS" : "FAILED",
+                   linkInfo[0] ? " | " : "", linkInfo);
     if (linked != GL_TRUE) {
         glDeleteProgram(g_program);
         g_program = 0;
@@ -115,6 +166,8 @@ static bool EnsureRenderer(int width, int height)
 
     g_width = width;
     g_height = height;
+    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u\\n",
+                   width, height, g_program, g_texture, g_vbo);
     return g_program && g_texture && g_vbo;
 }
 
@@ -126,12 +179,17 @@ void NotifyPostFxContextChanged()
     g_vbo = 0;
     g_width = 0;
     g_height = 0;
+    WriteRenderLog("[Renderer] GL context changed; GPU resources marked for recreation\\n");
 }
 
 void SetPostFxSettings(int fxaa, int postProcessing)
 {
-    g_fxaaLevel = fxaa < 0 ? 0 : (fxaa > 3 ? 3 : fxaa);
-    g_postLevel = postProcessing < 0 ? 0 : (postProcessing > 3 ? 3 : postProcessing);
+    const int nextFxaa = fxaa < 0 ? 0 : (fxaa > 3 ? 3 : fxaa);
+    const int nextPost = postProcessing < 0 ? 0 : (postProcessing > 3 ? 3 : postProcessing);
+    if (nextFxaa != g_fxaaLevel || nextPost != g_postLevel)
+        WriteRenderLog("[Settings] FXAA=%d | PostProcessing=%d\\n", nextFxaa, nextPost);
+    g_fxaaLevel = nextFxaa;
+    g_postLevel = nextPost;
 }
 
 void RenderPostProcessingFrame()
