@@ -84,7 +84,7 @@ const char* GetFSRPresetName(int preset)
 
 float GetFSRScale()
 {
-    static const float scales[FSR_PRESET_COUNT] = { 0.77f, 0.67f, 0.59f, 0.50f };
+    static const float scales[FSR_PRESET_COUNT] = { 0.85f, 0.75f, 0.67f, 0.50f };
     return scales[g_fsrPreset];
 }
 
@@ -213,7 +213,7 @@ void InitializeRendererConfig()
     // Old FSR=0/1 is intentionally not carried forward: the new menu is preset-only.
     if (legacyScale >= 0 && !hasExplicitPreset)
     {
-        const int scales[FSR_PRESET_COUNT] = { 77, 67, 59, 50 };
+        const int scales[FSR_PRESET_COUNT] = { 85, 75, 67, 50 };
         int best = 0, bestDistance = 1000;
         for (int i = 0; i < FSR_PRESET_COUNT; ++i)
         {
