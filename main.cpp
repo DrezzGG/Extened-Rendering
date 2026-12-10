@@ -2,156 +2,21 @@
 #include <mod/logger.h>
 #include <isautils.h>
 #include <cstdio>
-#include <cstdlib>
 #include <cstring>
-
+#include "renderer_config.h"
 void InstallEGLCreateContextHook();
-void ConfigureRenderingLog(const char* root, const char* setting);
-#include "post_processing.h"
-
-static ISAUtils* g_saUtils = nullptr;
-static bool g_settingsRegistered = false;
-
-static int g_fxaa = 0;
-static int g_msaa = 0;
-static int g_unlockFramerate = 1;
-static char g_logSetting[16] = "1";
-static char g_configPath[1024] = {0};
-
-static const char* kFxaaOptions[] = {"OFF", "LOW", "MEDIUM", "HIGH"};
-static const char* kMsaaOptions[] = {"OFF", "2X", "4X", "8X"};
-static const char* kToggleOptions[] = {"OFF", "ON"};
-
-static void SaveGraphicsConfig()
-{
-    if (!g_configPath[0]) return;
-    FILE* file = fopen(g_configPath, "w");
-    if (!file) {
-        logger->Error("[BetterRenderingES3.2] Cannot write drezzbetterES3_2.ini");
-        return;
-    }
-    fprintf(file, "[Graphics]\nFXAA=%d\nMSAA=%d\nUnlockFramerate=%d\n\n[Utility]\nLog=%s\n",
-            g_fxaa, g_msaa, g_unlockFramerate, g_logSetting);
-    fclose(file);
-}
-
-static void LoadGraphicsConfig()
-{
-    const char* root = aml->GetDataPath();
-    if (!root || !root[0]) {
-        logger->Error("[BetterRenderingES3.2] AML data path unavailable; using defaults");
-        return;
-    }
-
-    snprintf(g_configPath, sizeof(g_configPath), "%s/drezzbetterES3_2.ini", root);
-    FILE* file = fopen(g_configPath, "r");
-    if (!file) {
-        ConfigureRenderingLog(root, g_logSetting);
-        SaveGraphicsConfig();
-        SetFxaaLevel(g_fxaa);
-        SetMsaaLevel(g_msaa);
-        SetUnlockFramerate(g_unlockFramerate);
-        return;
-    }
-
-    char line[128];
-    while (fgets(line, sizeof(line), file)) {
-        int value = 0;
-        if (sscanf(line, "FXAA=%d", &value) == 1)
-            g_fxaa = value < 0 ? 0 : (value > 3 ? 3 : value);
-        else if (sscanf(line, "MSAA=%d", &value) == 1)
-            g_msaa = value < 0 ? 0 : (value > 3 ? 3 : value);
-        else if (sscanf(line, "UnlockFramerate=%d", &value) == 1)
-            g_unlockFramerate = value != 0 ? 1 : 0;
-        else if (strncmp(line, "Log=", 4) == 0) {
-            size_t length = strcspn(line + 4, "\r\n");
-            if (length >= sizeof(g_logSetting)) length = sizeof(g_logSetting) - 1;
-            memcpy(g_logSetting, line + 4, length);
-            g_logSetting[length] = '\0';
-        }
-    }
-    fclose(file);
-    ConfigureRenderingLog(root, g_logSetting);
-    SetFxaaLevel(g_fxaa);
-    SetMsaaLevel(g_msaa);
-    SetUnlockFramerate(g_unlockFramerate);
-    logger->Info("[BetterRenderingES3.2] Loaded config: %s", g_configPath);
-}
-
-static void OnFxaaChanged(int, int newValue, void*)
-{
-    g_fxaa = newValue < 0 ? 0 : (newValue > 3 ? 3 : newValue);
-    SetFxaaLevel(g_fxaa);
-    SaveGraphicsConfig();
-    logger->Info("[BetterRenderingES3.2] FXAA setting changed: %d", g_fxaa);
-}
-
-static void OnMsaaChanged(int, int newValue, void*)
-{
-    g_msaa = newValue < 0 ? 0 : (newValue > 3 ? 3 : newValue);
-    SetMsaaLevel(g_msaa);
-    SaveGraphicsConfig();
-    logger->Info("[BetterRenderingES3.2] MSAA setting changed: %d", g_msaa);
-}
-
-static void OnUnlockFramerateChanged(int, int newValue, void*)
-{
-    g_unlockFramerate = newValue != 0 ? 1 : 0;
-    SetUnlockFramerate(g_unlockFramerate);
-    SaveGraphicsConfig();
-    logger->Info("[BetterRenderingES3.2] Unlock Framerate: %s",
-                 g_unlockFramerate ? "ON" : "OFF");
-}
-
-static void RegisterExtendedVisualSettings()
-{
-    if (!g_saUtils || g_settingsRegistered) return;
-
-    eTypeOfSettings extendedVisualTab = g_saUtils->AddSettingsTab("Extended Visual");
-    g_saUtils->AddClickableItem(extendedVisualTab, "FXAA", g_fxaa, 0, 3,
-                                kFxaaOptions, OnFxaaChanged, nullptr);
-    g_saUtils->AddClickableItem(extendedVisualTab, "MSAA", g_msaa, 0, 3,
-                                kMsaaOptions, OnMsaaChanged, nullptr);
-    g_saUtils->AddClickableItem(extendedVisualTab, "Unlock Framerate",
-                                g_unlockFramerate, 0, 1,
-                                kToggleOptions,
-                                OnUnlockFramerateChanged, nullptr);
-
-    g_settingsRegistered = true;
-    logger->Info("[BetterRenderingES3.2] Extended Visual settings registered");
-}
-
-MYMOD(
-    net.drezz.betterrenderinges32,
-    BetterRenderingES3.2,
-    0.2.0,
-    DrezzGG
-)
-
+void ConfigureRenderingLog(const char*,const char*);
+static ISAUtils* g_utils=nullptr; static bool g_registered=false;
+static char g_log[16]="1"; static char g_path[1024]={0};
+static const char* kApi[]={"OpenGL ES 2.0 (Default)","OpenGL ES 3.0","OpenGL ES 3.1","OpenGL ES 3.2","Vulkan 1.0 (Backend unavailable)"};
+static const char* kRestart[]={"Restart Required"};
+static void SaveConfig(){if(!g_path[0])return;FILE*f=fopen(g_path,"w");if(!f){logger->Error("[Better Rendering] Config write failed");return;}fprintf(f,"[Rendering]\nAPI=%d\n\n[Utility]\nLog=%s\n",(int)GetRenderAPI(),g_log);fclose(f);}
+static void LoadConfig(){const char*r=aml->GetDataPath();if(!r||!r[0])return;snprintf(g_path,sizeof(g_path),"%s/rendering.ini",r);FILE*f=fopen(g_path,"r");if(f){char line[128];while(fgets(line,sizeof(line),f)){int v;if(sscanf(line,"API=%d",&v)==1){if(v<0||v>4)v=0;SetRenderAPI((RenderAPI)v);}else if(!strncmp(line,"Log=",4)){size_t n=strcspn(line+4,"\r\n");if(n>=sizeof(g_log))n=sizeof(g_log)-1;memcpy(g_log,line+4,n);g_log[n]=0;}}fclose(f);}ConfigureRenderingLog(r,g_log);if(!f)SaveConfig();logger->Info("[Better Rendering] Selected API: %s",GetRenderAPIName(GetRenderAPI()));}
+static void OnApi(int,int v,void*){if(v<0||v>4)return;SetRenderAPI((RenderAPI)v);SaveConfig();logger->Info("[Better Rendering] Saved %s; restart game to apply.",GetRenderAPIName(GetRenderAPI()));}
+static void RegisterSettings(){if(!g_utils||g_registered)return;eTypeOfSettings t=g_utils->AddSettingsTab("Rendering API");g_utils->AddClickableItem(t,"Graphics API",(int)GetRenderAPI(),0,4,kApi,OnApi,nullptr);g_utils->AddClickableItem(t,"Restart Requirment",0,0,0,kRestart,nullptr,nullptr);g_registered=true;}
+MYMOD(net.drezz.betterrenderingapi,BetterRenderingApi,1.0.0,DrezzGG)
 BEGIN_DEPLIST()
-    ADD_DEPENDENCY_VER(net.rusjj.gtasa.utils, 1.6)
+ ADD_DEPENDENCY_VER(net.rusjj.gtasa.utils,1.6)
 END_DEPLIST()
-
-ON_NEW_INTERFACE()
-{
-    if (name && std::strcmp(name, "SAUtils") == 0) {
-        g_saUtils = (ISAUtils*)ptr;
-        RegisterExtendedVisualSettings();
-    }
-}
-
-ON_MOD_LOAD()
-{
-    logger->SetTag("BetterRenderingES3.2");
-    logger->Info("[BetterRenderingES3.2] Native renderer module loaded");
-    LoadGraphicsConfig();
-
-    if (!g_saUtils)
-        g_saUtils = (ISAUtils*)GetInterface("SAUtils");
-
-    RegisterExtendedVisualSettings();
-    if (!g_settingsRegistered)
-        logger->Error("[BetterRenderingES3.2] SAUtils 1.6 interface unavailable");
-
-    InstallEGLCreateContextHook();
-}
+ON_NEW_INTERFACE(){if(name&&strcmp(name,"SAUtils")==0){g_utils=(ISAUtils*)ptr;RegisterSettings();}}
+ON_MOD_LOAD(){logger->SetTag("Better Rendering");LoadConfig();if(!g_utils)g_utils=(ISAUtils*)GetInterface("SAUtils");RegisterSettings();if(!g_registered)logger->Error("[Better Rendering] SAUtils interface unavailable");InstallEGLCreateContextHook();}
