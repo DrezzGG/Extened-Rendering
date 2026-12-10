@@ -285,11 +285,34 @@ void InstallRenderTraceHooks(void* glHandle)
 
 void InstallRenderWareTraceHooks(void* gameHandle)
 {
-    if (!gameHandle) return;
-    HOOKSYM(RqRenderTargetSelect, gameHandle, "_ZN14RQRenderTarget6SelectEPS_b");
-    HOOKSYM(RwCameraBeginUpdate, gameHandle, "_Z22RwCameraBeginUpdateP8RwCamera");
-    HOOKSYM(RwCameraEndUpdate, gameHandle, "_Z17RwCameraEndUpdateP8RwCamera");
-    logger->Info("[AML FSR] RenderWare target-select and camera-boundary trace hooks requested");
+    if (!gameHandle) {
+        logger->Error("[AML FSR] libGTASA handle unavailable; RenderWare trace skipped");
+        return;
+    }
+
+    const char* selectSymbol = "_ZN14RQRenderTarget6SelectEPS_b";
+    const char* cameraBeginSymbol = "_Z22RwCameraBeginUpdateP8RwCamera";
+    const char* cameraEndSymbol = "_Z17RwCameraEndUpdateP8RwCamera";
+
+    uintptr_t selectAddress = aml->GetSym(gameHandle, selectSymbol);
+    uintptr_t cameraBeginAddress = aml->GetSym(gameHandle, cameraBeginSymbol);
+    uintptr_t cameraEndAddress = aml->GetSym(gameHandle, cameraEndSymbol);
+
+    logger->Info("[AML FSR] Symbol probe RQRenderTarget::Select=%p",
+        (void*)selectAddress);
+    logger->Info("[AML FSR] Symbol probe RwCameraBeginUpdate=%p",
+        (void*)cameraBeginAddress);
+    logger->Info("[AML FSR] Symbol probe RwCameraEndUpdate=%p",
+        (void*)cameraEndAddress);
+
+    if (selectAddress) HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol);
+    else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found; target trace unavailable");
+
+    if (cameraBeginAddress) HOOKSYM(RwCameraBeginUpdate, gameHandle, cameraBeginSymbol);
+    else logger->Info("[AML FSR] RwCameraBeginUpdate symbol absent; camera-begin trace skipped");
+
+    if (cameraEndAddress) HOOKSYM(RwCameraEndUpdate, gameHandle, cameraEndSymbol);
+    else logger->Info("[AML FSR] RwCameraEndUpdate symbol absent; camera-end trace skipped");
 }
 
 void AppendRenderTraceDiagnostic()
