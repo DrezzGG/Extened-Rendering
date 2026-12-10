@@ -59,6 +59,18 @@ static uintptr_t g_currentRwTarget = 0;
 static uintptr_t g_lastRwTargetSelected = 0;
 static uintptr_t g_lastRwTargetArgument = 0;
 static bool g_lastRwTargetClear = false;
+
+struct RenderTargetInfo {
+    uintptr_t object;
+    unsigned int width, height;
+    int colorType;
+    uintptr_t auxiliary;
+    bool externalDepth;
+    bool used;
+};
+static RenderTargetInfo g_renderTargets[64] = {};
+static unsigned int g_renderTargetCreateCalls = 0;
+static unsigned int g_renderTargetCreateWithDepthCalls = 0;
 static uintptr_t g_activeCamera = 0;
 static uintptr_t g_lastCameraBegin = 0, g_lastCameraEnd = 0;
 static unsigned int g_cameraBeginCalls = 0, g_cameraEndCalls = 0;
@@ -259,6 +271,50 @@ SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const 
     RecordDrawTarget(mode, count, caller);
 }
 
+
+static void RecordRenderTargetCreate(void* object, unsigned int width,
+    unsigned int height, int colorType, uintptr_t auxiliary, bool externalDepth)
+{
+    if (!object) return;
+    RenderTargetInfo* empty = NULL;
+    for (unsigned int i = 0; i < 64; ++i) {
+        RenderTargetInfo& info = g_renderTargets[i];
+        if (info.used && info.object == (uintptr_t)object) {
+            info.width = width; info.height = height; info.colorType = colorType;
+            info.auxiliary = auxiliary; info.externalDepth = externalDepth;
+            return;
+        }
+        if (!info.used && !empty) empty = &info;
+    }
+    if (empty) {
+        empty->object = (uintptr_t)object; empty->width = width; empty->height = height;
+        empty->colorType = colorType; empty->auxiliary = auxiliary;
+        empty->externalDepth = externalDepth; empty->used = true;
+    }
+}
+
+// Both Create overloads are static factories returning the RQRenderTarget
+// object later passed as `this` to Select. Recording their dimensions lets us
+// identify the actual scene target without dereferencing unknown game memory.
+SDECL_HOOK(void*, RqRenderTargetCreate, unsigned int width, unsigned int height,
+    int colorType, int depthType)
+{
+    void* result = RqRenderTargetCreate(width, height, colorType, depthType);
+    ++g_renderTargetCreateCalls;
+    RecordRenderTargetCreate(result, width, height, colorType,
+        (uintptr_t)(unsigned int)depthType, false);
+    return result;
+}
+
+SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned int height,
+    int colorType, void* depthTarget)
+{
+    void* result = RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
+    ++g_renderTargetCreateWithDepthCalls;
+    RecordRenderTargetCreate(result, width, height, colorType,
+        (uintptr_t)depthTarget, true);
+    return result;
+}
 
 // ABI verified from the supplied ARM32 libGTASA.so disassembly.
 // RQRenderTarget::Select is a non-static method: this, target, clear.
@@ -506,6 +562,15 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     if (selectAddress) { HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol); }
     else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found");
 
+    const char* createSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType";
+    const char* createDepthSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_";
+    if (aml->GetSym(gameHandle, createSymbol))
+        HOOKSYM(RqRenderTargetCreate, gameHandle, createSymbol);
+    else logger->Info("[AML FSR] RQRenderTarget::Create(width,height,color,depthType) absent");
+    if (aml->GetSym(gameHandle, createDepthSymbol))
+        HOOKSYM(RqRenderTargetCreateWithDepth, gameHandle, createDepthSymbol);
+    else logger->Info("[AML FSR] RQRenderTarget::Create(width,height,color,depthTarget) absent");
+
     if (viewportAddress) { HOOKSYM(RqRenderTargetViewport, gameHandle, viewportSymbol); }
     else logger->Info("[AML FSR] RQRenderTarget::Viewport symbol absent");
 
@@ -529,6 +594,15 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"RQRenderTarget::Select calls: %u\n", g_rqSelectCalls);
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
     fprintf(f,"RQRenderTarget selected(this)=%p current=%p argument=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, (void*)g_lastRwTargetArgument, g_lastRwTargetClear ? "YES" : "NO");
+    fprintf(f,"RQRenderTarget Create calls: %u; Create-with-depth calls: %u\n",
+        g_renderTargetCreateCalls, g_renderTargetCreateWithDepthCalls);
+    fprintf(f,"Created RQRenderTarget objects (up to 64):\n");
+    for (unsigned int i = 0; i < 64; ++i) if (g_renderTargets[i].used) {
+        RenderTargetInfo& rt = g_renderTargets[i];
+        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p\n", (void*)rt.object,
+            rt.width, rt.height, rt.colorType, rt.externalDepth ? "depthTarget" : "depthType",
+            (void*)rt.auxiliary);
+    }
     fprintf(f,"RwCameraBeginUpdate calls: %u last camera=%p\n", g_cameraBeginCalls, (void*)g_lastCameraBegin);
     fprintf(f,"RwCameraEndUpdate calls: %u last camera=%p\n", g_cameraEndCalls, (void*)g_lastCameraEnd);
     fprintf(f,"Active camera at snapshot: %p\n", (void*)g_activeCamera);
@@ -637,6 +711,8 @@ void AppendRenderTraceDiagnostic()
     g_lastRwTargetSelected=0;
     g_lastRwTargetArgument=0;
     g_lastRwTargetClear=false;
+    g_renderTargetCreateCalls=0;
+    g_renderTargetCreateWithDepthCalls=0;
     g_activeCamera=0;
     g_lastCameraBegin=g_lastCameraEnd=0;
     g_cameraBeginCalls=g_cameraEndCalls=0;
