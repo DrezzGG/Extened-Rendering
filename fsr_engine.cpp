@@ -491,10 +491,12 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     CheckPipelineStage("query GL_IMAGE_BINDING_ACCESS");
     glGetIntegeri_v(GL_IMAGE_BINDING_FORMAT, 2, &oldImageFormat);
     CheckPipelineStage("query GL_IMAGE_BINDING_FORMAT");
-    glGetIntegeri_v(GL_SAMPLER_BINDING, 1, &oldSamplerUnit1);
-    CheckPipelineStage("query GL_SAMPLER_BINDING");
-
+    // In OpenGL ES, query the sampler bound to the active texture unit
+    // with glGetIntegerv. The indexed glGetIntegeri_v form is rejected by
+    // some GLES drivers (including PowerVR) with GL_INVALID_ENUM.
     glActiveTexture(GL_TEXTURE1);
+    glGetIntegerv(GL_SAMPLER_BINDING, &oldSamplerUnit1);
+    CheckPipelineStage("query GL_SAMPLER_BINDING on active texture unit 1");
     // The host game may have a sampler object bound to unit 1. Sampler objects
     // override texture parameters, so detach it while FSR samples its inputs.
     glBindSampler(1, 0);
