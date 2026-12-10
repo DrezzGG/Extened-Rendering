@@ -19,6 +19,6 @@ LOCAL_C_INCLUDES += \
     $(LOCAL_PATH)/.deps/AndroidModLoader/template_of_mod \
     $(LOCAL_PATH)/.deps/SAUtils
 
-LOCAL_LDLIBS := -llog -ldl -landroid -lEGL -lGLESv2
+LOCAL_LDLIBS := -llog -ldl -landroid -lEGL -lGLESv2 -lGLESv3
 
 include $(BUILD_SHARED_LIBRARY)
