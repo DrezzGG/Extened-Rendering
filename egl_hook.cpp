@@ -104,6 +104,8 @@ static GLuint g_liveFrameTexture = 0;
 static GLuint g_liveFrameFramebuffer = 0;
 static EGLint g_liveFrameWidth = 0, g_liveFrameHeight = 0;
 static EGLint g_liveLowWidth = 0, g_liveLowHeight = 0;
+typedef void (GL_APIENTRYP PFN_DREZZ_EGL_BLIT_FRAMEBUFFER)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+static PFN_DREZZ_EGL_BLIT_FRAMEBUFFER g_liveBlitFramebuffer = NULL;
 
 // One-shot presentation-boundary integration probe. It copies the completed
 // back buffer into a private low-resolution RGBA8 target, runs EASU+RCAS,
@@ -179,11 +181,16 @@ static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
         g_liveLowHeight = lowHeight;
     }
 
+    // Resolve the GLES 3 entry point dynamically for ARM32 compatibility.
+    if (!g_liveBlitFramebuffer)
+        g_liveBlitFramebuffer = (PFN_DREZZ_EGL_BLIT_FRAMEBUFFER)eglGetProcAddress("glBlitFramebuffer");
+    if (!g_liveBlitFramebuffer) return false;
+
     // Downsample the finished game frame into our private source texture.
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_liveFrameFramebuffer);
-    glBlitFramebuffer(0, 0, width, height, 0, 0, lowWidth, lowHeight,
-                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    g_liveBlitFramebuffer(0, 0, width, height, 0, 0, lowWidth, lowHeight,
+                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
     GLenum captureError = glGetError();
     if (captureError != GL_NO_ERROR)
     {
