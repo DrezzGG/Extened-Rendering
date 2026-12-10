@@ -197,7 +197,8 @@ void InitializeRendererConfig()
     char line[256];
     int legacyScale = -1;
     bool hasExplicitPreset = false;
-    while (fgets(line, sizeof(line), file))
+    bool hasExplicitScale = false;
+    while (fgets(line, sizeof(line), file)
     {
         char key[64] = {};
         char value[128] = {};
@@ -221,11 +222,16 @@ void InitializeRendererConfig()
         {
             float parsed = (float)atof(value);
             int v = parsed <= 1.0f ? (int)(parsed * 100.0f + 0.5f) : (int)(parsed + 0.5f);
-            if (v >= 50 && v <= 99) g_fsrScalePercent = v;
+            if (v >= 50 && v <= 99) { g_fsrScalePercent = v; hasExplicitScale = true; }
             legacyScale = v;
         }
     }
     fclose(file);
+
+    // Keep preset and scale synchronized when no custom scale is stored.
+    static const int presetScales[FSR_PRESET_COUNT] = { 85, 75, 67, 50 };
+    if (!hasExplicitScale)
+        g_fsrScalePercent = presetScales[g_fsrPreset];
 
     // Migrate the previous free-form scale into the closest supported preset.
     // Old FSR=0/1 is intentionally not carried forward: the new menu is preset-only.
