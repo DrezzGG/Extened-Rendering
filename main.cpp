@@ -18,6 +18,7 @@ MYMOD(
 )
 
 static ISAUtils* g_saUtils = NULL;
+static const char* AUTHOR_OPTIONS[] = { "Drezz" };
 static const char* FSR_MODE_OPTIONS[] = {
     "Off", "Ultra Quality", "Quality", "Balanced", "Performance"
 };
@@ -72,8 +73,7 @@ static void RegisterSettings()
     }
 
     eTypeOfSettings tab = g_saUtils->AddSettingsTab("FSR Setting");
-    const char* authorOptions[] = { "Drezz" };
-    g_saUtils->AddClickableItem(tab, "Author", 0, 0, 0, authorOptions, NULL);
+    g_saUtils->AddClickableItem(tab, "Author", 0, 0, 0, AUTHOR_OPTIONS, NULL);
     g_saUtils->AddClickableItem(tab, "FSR Mode", GetFSRMode(), 0, FSR_PRESET_COUNT,
         FSR_MODE_OPTIONS, OnFSRModeChanged);
     g_saUtils->AddSliderItem(tab, "Render Scale", GetFSRScalePercent(), 50, 99,
