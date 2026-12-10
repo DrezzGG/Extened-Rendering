@@ -57,7 +57,7 @@ static void RegisterSettings()
 ON_MOD_LOAD()
 {
     logger->SetTag("GLES3.2");
-    logger->Info("[GLES3.2] Plugin loaded; OpenGL ES 3.2 is the fixed project target, runtime verification pending");
+    logger->Info("[GLES3.2] Plugin loaded; ES 3.2 fixed target. AMD FSR EASU+RCAS compute engine is compiled in; game render-target hook is still pending.");
 
     InitializeRendererConfig();
     WriteRendererDiagnostic("MOD_LOAD", NULL, NULL, NULL, false, false);
