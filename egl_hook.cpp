@@ -23,8 +23,10 @@ static char g_lastVersion[128] = {0};
 
 static void SaveRenderingLog(const char* version, const char* renderer, const char* vendor)
 {
+    // A successful eglMakeCurrent proves an EGL context is actually current,
+    // even when the game created it without our eglCreateContext hook.
     WriteRendererDiagnostic("EGL_MAKE_CURRENT", version, renderer, vendor,
-        g_es32ContextCreated, g_contextFallback);
+        true, g_contextFallback);
 }
 
 SDECL_HOOK(
