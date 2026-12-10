@@ -32,7 +32,7 @@ static bool HasExt(const char* list,const char* word){
 
 static FILE* OpenLog(){
     if(!GetDiagnosticLogEnabled())return nullptr;
-    const char* root=aml->GetDataPath();
+    const char* root=aml->GetAndroidDataPath();
     if(!root||!root[0])return nullptr;
     char path[1024];
     int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
