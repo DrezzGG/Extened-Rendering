@@ -43,6 +43,8 @@ static GLuint g_lastDrawProgram = 0;
 static GLuint g_currentDrawFbo = 0, g_currentReadFbo = 0, g_currentProgram = 0;
 static GLint g_currentViewport[4] = {};
 
+static void RecordCaller(void* address);
+
 static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 {
     GLint* vp=g_currentViewport;
