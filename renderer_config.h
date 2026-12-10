@@ -17,4 +17,6 @@ void InitializeRendererConfig();
 void WriteRendererDiagnostic(const char* stage, const char* version,
     const char* renderer, const char* vendor, bool contextCreated, bool fallback);
 bool IsFSRConfigured();
+bool SetFSREnabled(bool enabled);
 float GetFSRScale();
+bool SetFSRScale(float scale);
