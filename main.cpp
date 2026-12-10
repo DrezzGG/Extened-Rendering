@@ -1,3 +1,4 @@
+#include <cstdio>
 #include <mod/amlmod.h>
 #include <mod/logger.h>
 #include <isautils.h>
