@@ -4,6 +4,7 @@
 #include <cstring>
 
 void InstallEGLCreateContextHook();
+#include "post_processing.h"
 
 static ISAUtils* g_saUtils = nullptr;
 static bool g_settingsRegistered = false;
@@ -27,6 +28,7 @@ static const char* kPostProcessingOptions[] = {
 static void OnFxaaChanged(int, int newValue, void*)
 {
     g_fxaa = newValue;
+    SetPostFxSettings(g_fxaa, g_postProcessing);
     logger->Info("[Opengl_3.2] FXAA setting changed: %d", newValue);
 }
 
@@ -39,6 +41,7 @@ static void OnMsaaChanged(int, int newValue, void*)
 static void OnPostProcessingChanged(int, int newValue, void*)
 {
     g_postProcessing = newValue;
+    SetPostFxSettings(g_fxaa, g_postProcessing);
     logger->Info("[Opengl_3.2] Post Processing setting changed: %d", newValue);
 }
 
