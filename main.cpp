@@ -10,39 +10,21 @@ void InstallEGLCreateContextHook();
 static ISAUtils* g_utils=nullptr;
 static bool g_registered=false;
 static char g_path[1024]={0};
-static char g_alt_path[1024]="/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/rendering.ini";
+static char g_log_path[1024]={0};
 
 static FILE* OpenDiagnosticLog(){
-    const char* root=aml->GetAndroidDataPath();
-    char path[1024];
-    if(root&&root[0]){
-        int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
-        if(n>0&&(size_t)n<sizeof(path)){
-            FILE* f=fopen(path,"a");
-            if(f)return f;
-        }
-    }
-    snprintf(path,sizeof(path),"%s",g_alt_path);
-    char* slash=strrchr(path,'/');
-    if(slash)strcpy(slash+1,"Rendering.log");
-    return fopen(path,"a");
+    if(!g_log_path[0])return nullptr;
+    return fopen(g_log_path,"a");
 }
 static const char* kToggle[]={"OFF","ON"};
 static const char* kPresets[]={"Performance","Balanced","Quality","Ultra Quality","Native"};
 
 static void SaveConfig(){
     if(!g_path[0]) return;
-    char destination[sizeof(g_path)];
-    snprintf(destination,sizeof(destination),"%s",g_path);
     char tmp[sizeof(g_path)+8];
-    snprintf(tmp,sizeof(tmp),"%s.tmp",destination);
+    snprintf(tmp,sizeof(tmp),"%s.tmp",g_path);
     FILE* f=fopen(tmp,"w");
-    if(!f&&strcmp(destination,g_alt_path)!=0){
-        snprintf(destination,sizeof(destination),"%s",g_alt_path);
-        snprintf(tmp,sizeof(tmp),"%s.tmp",destination);
-        f=fopen(tmp,"w");
-    }
-    if(!f){logger->Error("[GLES3.2] Cannot write config to Android/data or Android_unprotected");return;}
+    if(!f){logger->Error("[Better Rendering] Cannot write private config file");return;}
     fprintf(f,
         "# Extened Rendering settings\n"
         "[FSR]\nEnabled=%d\nPreset=%d\nSharpness=%d\n"
@@ -50,7 +32,7 @@ static void SaveConfig(){
         GetFsrEnabled()?1:0,(int)GetFsrPreset(),GetFsrSharpness(),
         GetDiagnosticLogEnabled()?"1":"0");
     bool ok=fclose(f)==0;
-    if(!ok||rename(tmp,destination)!=0){
+    if(!ok||rename(tmp,g_path)!=0){
         remove(tmp);
         logger->Error("[GLES3.2] Config save failed");
         return;
@@ -59,14 +41,25 @@ static void SaveConfig(){
 }
 
 static void LoadConfig(){
-    const char* root=aml->GetAndroidDataPath();
+    const char* root=aml->GetDataPath();
     if(root&&root[0]){
         int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",root);
+        int l=snprintf(g_log_path,sizeof(g_log_path),"%s/Rendering.log",root);
         if(n<=0||(size_t)n>=sizeof(g_path))g_path[0]=0;
+        if(l<=0||(size_t)l>=sizeof(g_log_path))g_log_path[0]=0;
     }
-    FILE* f=g_path[0]?fopen(g_path,"r"):nullptr;
-    if(!f){f=fopen(g_alt_path,"r");if(f)snprintf(g_path,sizeof(g_path),"%s",g_alt_path);}
-    if(!f){if(!g_path[0])snprintf(g_path,sizeof(g_path),"%s",g_alt_path);SaveConfig();return;}
+    if(!g_path[0]||!g_log_path[0]){
+        const char* ext=aml->GetAndroidDataPath();
+        if(ext&&ext[0]){
+            int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",ext);
+            int l=snprintf(g_log_path,sizeof(g_log_path),"%s/Rendering.log",ext);
+            if(n<=0||(size_t)n>=sizeof(g_path))g_path[0]=0;
+            if(l<=0||(size_t)l>=sizeof(g_log_path))g_log_path[0]=0;
+        }
+    }
+    if(!g_path[0]){logger->Error("[Better Rendering] AML config path unavailable");return;}
+    FILE* f=fopen(g_path,"r");
+    if(!f){SaveConfig();return;}
     char line[128];
     while(fgets(line,sizeof(line),f)){
         int v;
@@ -89,7 +82,7 @@ static void LoadConfig(){
 }
 
 static void WriteSettingDiagnostic(const char* event){
-    if(!GetDiagnosticLogEnabled()||!g_path[0])return;
+    if(!GetDiagnosticLogEnabled()||!g_log_path[0])return;
     FILE* f=OpenDiagnosticLog();
     if(!f)return;
     fprintf(f,"\n=== Rendering Setting Changed ===\nEvent: %s\nFSR enabled: %d\nPreset: %s\nRender scale target: %d%%\nSharpness: %d\n",
@@ -111,7 +104,7 @@ static void WriteStartupDiagnostic(){
 #endif
     fprintf(f,"\n=== Plugin Startup ===\nPlugin: Better Rendering\nVersion: 2.x development\nABI: %s\nRequested API: OpenGL ES 3.2\nFSR enabled: %d\nFSR preset: %s\nRender scale target: %d%%\nFSR sharpness: %d\nConfig: %s\n",
         abi,GetFsrEnabled()?1:0,GetFsrPresetName(GetFsrPreset()),
-        GetFsrRenderScalePercent(),GetFsrSharpness(),g_path);
+        GetFsrRenderScalePercent(),GetFsrSharpness(),g_path,g_log_path);
     fclose(f);
 }
 
@@ -132,12 +125,21 @@ static void OnPresetChanged(int,int value,void*){
 static void OnSharpnessChanged(int,int value,void*){
     if(SetFsrSharpness(value)){SaveConfig();WriteSettingDiagnostic("FSR sharpness changed");}
 }
+static void OnCaptureDiagnostic(int,int value,void*){
+    if(value!=1)return;
+    WriteStartupDiagnostic();
+    WriteSettingDiagnostic("Manual diagnosis capture");
+    logger->Info("[Better Rendering] Diagnostic snapshot written: %s",g_log_path[0]?g_log_path:"path unavailable");
+}
+
 static void RegisterSettings(){
     if(!g_utils||g_registered)return;
     eTypeOfSettings tab=g_utils->AddSettingsTab("Rendering Setting");
     g_utils->AddClickableItem(tab,"FSR Enable",GetFsrEnabled()?1:0,0,1,kToggle,OnFsrChanged);
     g_utils->AddClickableItem(tab,"FSR Preset",(int)GetFsrPreset(),0,4,kPresets,OnPresetChanged);
     g_utils->AddSliderItem(tab,"FSR Sharpness",GetFsrSharpness(),0,100,OnSharpnessChanged,nullptr);
+    eTypeOfSettings diag=g_utils->AddSettingsTab("Diagnosis");
+    g_utils->AddClickableItem(diag,"Capture Diagnostic Log",0,0,1,kToggle,OnCaptureDiagnostic);
     g_registered=true;
 }
 
