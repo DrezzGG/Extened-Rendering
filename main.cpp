@@ -6,6 +6,7 @@
 #include <cstring>
 
 void InstallEGLCreateContextHook();
+void ConfigureRenderingLog(const char* root, const char* setting);
 #include "post_processing.h"
 
 static ISAUtils* g_saUtils = nullptr;
@@ -13,7 +14,8 @@ static bool g_settingsRegistered = false;
 
 static int g_fxaa = 0;
 static int g_msaa = 0;
-static int g_postProcessing = 0;
+static int g_postProcessing = 1;
+static char g_logSetting[16] = {0};
 static char g_configPath[1024] = {0};
 
 static const char* kFxaaOptions[] = {"OFF", "LOW", "MEDIUM", "HIGH"};
@@ -28,8 +30,8 @@ static void SaveGraphicsConfig()
         logger->Error("[BetterRenderingES3.2] Cannot write drezzbetterES3_2.ini");
         return;
     }
-    fprintf(file, "[Graphics]\nFXAA=%d\nMSAA=%d\nPostProcessing=%d\n",
-            g_fxaa, g_msaa, g_postProcessing);
+    fprintf(file, "[Graphics]\nFXAA=%d\nMSAA=%d\nPostProcessing=%d\n\n[Utility]\nLog=%s\n",
+            g_fxaa, g_msaa, g_postProcessing, g_logSetting);
     fclose(file);
 }
 
@@ -44,7 +46,9 @@ static void LoadGraphicsConfig()
     snprintf(g_configPath, sizeof(g_configPath), "%s/drezzbetterES3_2.ini", root);
     FILE* file = fopen(g_configPath, "r");
     if (!file) {
+        ConfigureRenderingLog(root, g_logSetting);
         SaveGraphicsConfig();
+        SetPostFxSettings(g_fxaa, g_postProcessing);
         return;
     }
 
@@ -57,8 +61,15 @@ static void LoadGraphicsConfig()
             g_msaa = value < 0 ? 0 : (value > 3 ? 3 : value);
         else if (sscanf(line, "PostProcessing=%d", &value) == 1)
             g_postProcessing = value < 0 ? 0 : (value > 3 ? 3 : value);
+        else if (strncmp(line, "Log=", 4) == 0) {
+            size_t length = strcspn(line + 4, "\r\n");
+            if (length >= sizeof(g_logSetting)) length = sizeof(g_logSetting) - 1;
+            memcpy(g_logSetting, line + 4, length);
+            g_logSetting[length] = '\0';
+        }
     }
     fclose(file);
+    ConfigureRenderingLog(root, g_logSetting);
     SetPostFxSettings(g_fxaa, g_postProcessing);
     logger->Info("[BetterRenderingES3.2] Loaded config: %s", g_configPath);
 }
