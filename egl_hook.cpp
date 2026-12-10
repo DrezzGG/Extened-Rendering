@@ -4,6 +4,7 @@
 #include <GLES2/gl2.h>
 #include <cstdio>
 #include <cstring>
+#include <time.h>
 
 #ifndef EGL_CONTEXT_MAJOR_VERSION_KHR
 #define EGL_CONTEXT_MAJOR_VERSION_KHR 0x3098
@@ -23,6 +24,10 @@ static bool g_lastContextRequestedES32 = false;
 static bool g_lastContextFallback = false;
 static unsigned int g_contextCreateCount = 0;
 static unsigned int g_makeCurrentCount = 0;
+static EGLContext g_loggedContext = EGL_NO_CONTEXT;
+static char g_loggedVersion[128] = {0};
+static unsigned int g_frameCount = 0;
+static time_t g_lastFrameReport = 0;
 
 static bool HasExtensionToken(const char* list, const char* wanted)
 {
@@ -281,50 +286,90 @@ SDECL_HOOK(
     EGLContext context
 )
 {
-    EGLBoolean result =
-        EglMakeCurrent(display, draw, read, context);
-
+    EGLBoolean result = EglMakeCurrent(display, draw, read, context);
     ++g_makeCurrentCount;
 
     if (result == EGL_TRUE && context != EGL_NO_CONTEXT)
     {
         const char* version = (const char*)glGetString(GL_VERSION);
+        const bool contextChanged = context != g_loggedContext;
+        const bool versionChanged = version && strcmp(g_loggedVersion, version) != 0;
 
-        WriteRenderingLog(
-            "eglMakeCurrent: context became current",
-            display, context, eglGetError(),
-            version ? "GL strings queried after successful MakeCurrent."
-                    : "GL_VERSION unavailable after successful MakeCurrent."
-        );
+        // Avoid log spam: record only a new context or changed GL identity.
+        if (contextChanged || versionChanged)
+        {
+            g_loggedContext = context;
+            if (version)
+                snprintf(g_loggedVersion, sizeof(g_loggedVersion), "%s", version);
+            else
+                g_loggedVersion[0] = '\\0';
 
-        if (version && strstr(version, "OpenGL ES 3.2"))
-        {
-            logger->Info(
-                "[OpenGL3.2] Actual current GL context reports OpenGL ES 3.2"
-            );
-        }
-        else
-        {
-            logger->Error(
-                "[OpenGL3.2] Current GL context is not confirmed as ES 3.2: %s",
-                version ? version : "UNKNOWN"
+            WriteRenderingLog(
+                contextChanged ? "Rendering context changed" : "GL identity changed",
+                display, context, EGL_SUCCESS,
+                version ? "Active context and GL identity recorded."
+                        : "GL_VERSION unavailable."
             );
         }
     }
     else if (result != EGL_TRUE)
     {
         EGLint error = eglGetError();
+        WriteRenderingLog("eglMakeCurrent: FAILED", display, context, error,
+                          "Context/surface could not be made current.");
+        logger->Error("[OpenGL3.2] eglMakeCurrent failed: 0x%04X", error);
+    }
 
-        WriteRenderingLog(
-            "eglMakeCurrent: FAILED",
-            display, context, error,
-            "The requested context/surface could not be made current."
-        );
+    return result;
+}
 
-        logger->Error(
-            "[OpenGL3.2] eglMakeCurrent failed: 0x%04X",
-            error
-        );
+SDECL_HOOK(
+    EGLBoolean,
+    EglSwapBuffers,
+    EGLDisplay display,
+    EGLSurface surface
+)
+{
+    EGLBoolean result = EglSwapBuffers(display, surface);
+    const time_t now = time(nullptr);
+    ++g_frameCount;
+
+    if (g_lastFrameReport == 0)
+        g_lastFrameReport = now;
+
+    // Aggregate frame behavior every 10 seconds; never write one line per frame.
+    if (now - g_lastFrameReport >= 10)
+    {
+        char path[1024] = {0};
+        const char* root = aml->GetAndroidDataRootPath();
+        if (root && root[0])
+            snprintf(path, sizeof(path), "%s/Rendering.log", root);
+        else
+        {
+            root = aml->GetDataPath();
+            if (root && root[0])
+                snprintf(path, sizeof(path), "%s/Rendering.log", root);
+        }
+
+        if (path[0])
+        {
+            FILE* file = fopen(path, "a");
+            if (file)
+            {
+                const double elapsed = (double)(now - g_lastFrameReport);
+                fprintf(file, "[Runtime] Average FPS: %.2f | Frames: %u | Swap: %s",
+                        (double)g_frameCount / elapsed, g_frameCount,
+                        result == EGL_TRUE ? "OK" : "FAILED");
+                if (result != EGL_TRUE)
+                    fprintf(file, " | EGL error: 0x%04X", eglGetError());
+                fprintf(file, "\\n");
+                fflush(file);
+                fclose(file);
+            }
+        }
+
+        g_frameCount = 0;
+        g_lastFrameReport = now;
     }
 
     return result;
@@ -342,6 +387,7 @@ void InstallEGLCreateContextHook()
 
     HOOKSYM(EglCreateContext, handle, "eglCreateContext");
     HOOKSYM(EglMakeCurrent, handle, "eglMakeCurrent");
+    HOOKSYM(EglSwapBuffers, handle, "eglSwapBuffers");
 
-    logger->Info("[OpenGL3.2] EGL context diagnostic hooks installed");
+    logger->Info("[OpenGL3.2] EGL context and runtime frame diagnostic hooks installed");
 }
