@@ -1,76 +1,47 @@
-name: Build BetterRenderingES3.2 # FSR/unlock-fps compile retry
-
+name: Build Better Rendering API
 on:
   workflow_dispatch:
   push:
-    branches:
-      - main
-      - feature/graphics-settings
-      - feature/fsr-unlock-fps
-
+    branches: [main, feature/graphics-settings, feature/fsr-unlock-fps]
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
+      - uses: actions/checkout@v4
       - name: Setup Android NDK
         uses: nttld/setup-ndk@v1
         with:
           ndk-version: r27c
-
       - name: Download AML SDK
         run: |
           mkdir -p .deps
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .deps/AndroidModLoader
           test -d .deps/AndroidModLoader/template_of_mod/mod
           cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
-
       - name: Download SAUtils headers
         run: |
           git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git .deps/SAUtils
-          test -s .deps/SAUtils/sautils.h
           test -s .deps/SAUtils/isautils.h
-
-      - name: Verify source files
+      - name: Verify sources
         run: |
-          test -f Android.mk
-          test -f Application.mk
           test -f main.cpp
           test -f egl_hook.cpp
-          test -f post_processing.cpp
-          test -f mod/amlmod.h
-          test -f mod/logger.h
-          test -f mod/logger.cpp
-          test -s .deps/SAUtils/sautils.h
-          test -s .deps/SAUtils/isautils.h
-
-      - name: Build libraries
+          test -f renderer_config.cpp
+          test -f Application.mk
+      - name: Build ARM32 and ARM64
         run: |
           mkdir -p output
-          $ANDROID_NDK_HOME/ndk-build \
-            NDK_PROJECT_PATH=. \
-            APP_BUILD_SCRIPT=Android.mk \
-            NDK_APPLICATION_MK=Application.mk \
-            NDK_OUT=build/obj \
-            NDK_LIBS_OUT=build/libs
-
-          cp build/libs/armeabi-v7a/libBetterRenderingES3.2.so output/libBetterRenderingES3.2_32.so
-          cp build/libs/arm64-v8a/libBetterRenderingES3.2.so output/libBetterRenderingES3.2_64.so
-
+          $ANDROID_NDK_HOME/ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk NDK_OUT=build/obj NDK_LIBS_OUT=build/libs
+          cp build/libs/armeabi-v7a/libBetterRenderingApi.so output/libBetterRenderingApi32.so
+          cp build/libs/arm64-v8a/libBetterRenderingApi.so output/libBetterRenderingApi64.so
       - name: Verify output
         run: |
-          test -s output/libBetterRenderingES3.2_32.so
-          test -s output/libBetterRenderingES3.2_64.so
+          test -s output/libBetterRenderingApi32.so
+          test -s output/libBetterRenderingApi64.so
           file output/*.so
-
-      - name: Upload artifacts
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: BetterRenderingES3.2-ARM32-ARM64
+          name: BetterRenderingApi-ARM32-ARM64
           path: output/
