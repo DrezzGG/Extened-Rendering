@@ -28,6 +28,7 @@ struct DrawTargetInfo {
     GLuint fbo;
     GLint viewport[4];
     GLuint program;
+    uintptr_t rwTarget;
     unsigned int draws;
     GLenum lastMode;
     GLsizei lastCount;
@@ -42,6 +43,13 @@ static GLint g_lastDrawViewport[4] = {};
 static GLuint g_lastDrawProgram = 0;
 static GLuint g_currentDrawFbo = 0, g_currentReadFbo = 0, g_currentProgram = 0;
 static GLint g_currentViewport[4] = {};
+static uintptr_t g_currentRwTarget = 0;
+static uintptr_t g_lastRwTargetThis = 0;
+static uintptr_t g_lastRwTargetSelected = 0;
+static unsigned int g_rqSelectCalls = 0;
+static unsigned int g_rqViewportCalls = 0;
+static int g_rqLastViewportX = 0, g_rqLastViewportY = 0;
+static unsigned int g_rqLastViewportW = 0, g_rqLastViewportH = 0;
 
 static void RecordCaller(void* address);
 
@@ -49,6 +57,7 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 {
     GLint* vp=g_currentViewport;
     GLuint fbo=g_currentDrawFbo, program=g_currentProgram;
+    uintptr_t rwTarget=g_currentRwTarget;
     g_lastDrawFbo=fbo;
     for(int i=0;i<4;++i) g_lastDrawViewport[i]=vp[i];
     g_lastDrawProgram=(GLuint)program;
@@ -57,13 +66,13 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
         DrawTargetInfo& d=g_drawTargets[i];
         if(d.used && d.fbo==fbo && d.viewport[0]==vp[0] &&
            d.viewport[1]==vp[1] && d.viewport[2]==vp[2] && d.viewport[3]==vp[3] &&
-           d.program==(GLuint)program) {
+           d.program==(GLuint)program && d.rwTarget==rwTarget) {
             ++d.draws; d.lastMode=mode; d.lastCount=count; return;
         }
         if(!d.used && !empty) empty=&d;
     }
     if(empty) {
-        empty->used=true; empty->fbo=fbo; empty->program=program;
+        empty->used=true; empty->fbo=fbo; empty->program=program; empty->rwTarget=rwTarget;
         for(int i=0;i<4;++i) empty->viewport[i]=vp[i];
         empty->draws=1; empty->lastMode=mode; empty->lastCount=count;
         empty->firstCaller=caller;
@@ -107,6 +116,24 @@ SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const 
     RecordDrawTarget(mode, count, caller);
 }
 
+
+SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
+{
+    RqRenderTargetSelect(self, target, clear);
+    ++g_rqSelectCalls;
+    g_lastRwTargetThis = (uintptr_t)self;
+    g_lastRwTargetSelected = (uintptr_t)target;
+    g_currentRwTarget = (uintptr_t)target;
+}
+
+SDECL_HOOK(void, RqRenderTargetViewport, void* self, int x, int y, unsigned int width, unsigned int height)
+{
+    RqRenderTargetViewport(self, x, y, width, height);
+    ++g_rqViewportCalls;
+    g_lastRwTargetThis = (uintptr_t)self;
+    g_rqLastViewportX = x; g_rqLastViewportY = y;
+    g_rqLastViewportW = width; g_rqLastViewportH = height;
+}
 
 static void RecordCaller(void* address)
 {
@@ -242,6 +269,14 @@ void InstallRenderTraceHooks(void* glHandle)
     logger->Info("[GLES3.2] Texture/FBO/blit diagnostic hooks requested");
 }
 
+void InstallRenderWareTraceHooks(void* gameHandle)
+{
+    if (!gameHandle) return;
+    HOOKSYM(RqRenderTargetSelect, gameHandle, "_ZN14RQRenderTarget6SelectEPS_b");
+    HOOKSYM(RqRenderTargetViewport, gameHandle, "_ZN14RQRenderTarget8ViewportEiijj");
+    logger->Info("[AML FSR] RenderWare RQRenderTarget trace hooks requested");
+}
+
 void AppendRenderTraceDiagnostic()
 {
     char path[1200]={};
@@ -251,6 +286,11 @@ void AppendRenderTraceDiagnostic()
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFbo);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFbo);
     glGetIntegerv(GL_VIEWPORT,viewport);
+    fprintf(f,"\n[GTASA RenderWare Trace]\n");
+    fprintf(f,"RQRenderTarget::Select calls: %u\n", g_rqSelectCalls);
+    fprintf(f,"RQRenderTarget last this=%p selected=%p current=%p\n", (void*)g_lastRwTargetThis, (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget);
+    fprintf(f,"RQRenderTarget::Viewport calls: %u\n", g_rqViewportCalls);
+    fprintf(f,"RQRenderTarget last viewport: %u x %u (%d,%d)\n", g_rqLastViewportW, g_rqLastViewportH, g_rqLastViewportX, g_rqLastViewportY);
     fprintf(f,"\n[GTASA GL Resource Trace]\n");
     fprintf(f,"Draw framebuffer at sample: %d\nRead framebuffer at sample: %d\n",drawFbo,readFbo);
     fprintf(f,"Viewport at sample: %d x %d (%d,%d)\n",viewport[2],viewport[3],viewport[0],viewport[1]);
@@ -270,8 +310,8 @@ void AppendRenderTraceDiagnostic()
         const char* caller="unknown";
         if(d.firstCaller && dladdr((void*)d.firstCaller,&callerInfo)!=0 && callerInfo.dli_fname)
             caller=callerInfo.dli_fname;
-        fprintf(f,"  DRAW FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s\n",
-            d.fbo,d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.program,
+        fprintf(f,"  DRAW RW_TARGET=%p FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s\n",
+            (void*)d.rwTarget,d.fbo,d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.program,
             d.draws,(unsigned int)d.lastMode,d.lastCount,caller);
     }
     fprintf(f,"Last texture id: %u\nLast FBO id: %u\nLast renderbuffer id: %u\n",g_lastTexture,g_lastFbo,g_lastRenderbuffer);
@@ -305,6 +345,11 @@ void AppendRenderTraceDiagnostic()
     g_lastDrawFbo=g_lastDrawProgram=0;
     memset(g_lastDrawViewport,0,sizeof(g_lastDrawViewport));
     g_currentDrawFbo=g_currentReadFbo=g_currentProgram=0;
+    g_currentRwTarget=0;
+    g_lastRwTargetThis=g_lastRwTargetSelected=0;
+    g_rqSelectCalls=g_rqViewportCalls=0;
+    g_rqLastViewportX=g_rqLastViewportY=0;
+    g_rqLastViewportW=g_rqLastViewportH=0;
     memset(g_currentViewport,0,sizeof(g_currentViewport));
     g_callsFromGTASA=g_callsFromOther=g_callsUnknown=0;
 }
