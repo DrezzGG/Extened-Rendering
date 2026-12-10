@@ -17,29 +17,22 @@ MYMOD(
 )
 
 static ISAUtils* g_saUtils = NULL;
-static const char* FSR_OPTIONS[] = { "Off", "On" };
+static const char* FSR_PRESET_OPTIONS[] = {
+    "Ultra Quality (85%)",
+    "Quality (75%)",
+    "Balanced (67%)",
+    "Performance (50%)"
+};
 
-static void OnFSRChanged(int oldValue, int newValue, void* data)
+static void OnFSRPresetChanged(int oldValue, int newValue, void* data)
 {
-    if (newValue < 0 || newValue > 1)
-        return;
+    if (newValue < 0 || newValue >= FSR_PRESET_COUNT) return;
 
-    if (SetFSREnabled(newValue != 0))
-        logger->Info("[GLES3.2] FSR preference saved: %s",
-            newValue ? "On (pending render integration)" : "Off");
+    if (SetFSRPreset(newValue))
+        logger->Info("[GLES3.2] FSR preset saved: %s (%.0f%% target; render integration pending)",
+            GetFSRPresetName(newValue), GetFSRScale() * 100.0f);
     else
-        logger->Error("[GLES3.2] Failed to save FSR preference");
-}
-
-static void OnFSRScaleChanged(int oldValue, int newValue, void* data)
-{
-    if (newValue < 50 || newValue > 100)
-        return;
-
-    if (SetFSRScale((float)newValue / 100.0f))
-        logger->Info("[GLES3.2] FSR scale saved: %d%%", newValue);
-    else
-        logger->Error("[GLES3.2] Failed to save FSR scale");
+        logger->Error("[GLES3.2] Failed to save FSR preset");
 }
 
 static void RegisterSettings()
@@ -52,26 +45,19 @@ static void RegisterSettings()
     }
 
     eTypeOfSettings tab = g_saUtils->AddSettingsTab("GLES3.2");
-
     g_saUtils->AddClickableItem(
         tab, "FSR",
-        IsFSRConfigured() ? 1 : 0, 0, 1,
-        FSR_OPTIONS, OnFSRChanged
+        GetFSRPreset(), 0, FSR_PRESET_COUNT - 1,
+        FSR_PRESET_OPTIONS, OnFSRPresetChanged
     );
 
-    g_saUtils->AddSliderItem(
-        tab, "FSR Scale",
-        (int)(GetFSRScale() * 100.0f), 50, 100,
-        OnFSRScaleChanged, NULL
-    );
-
-    logger->Info("[GLES3.2] SAUtils Settings tab registered");
+    logger->Info("[GLES3.2] SAUtils FSR preset setting registered");
 }
 
 ON_MOD_LOAD()
 {
     logger->SetTag("GLES3.2");
-    logger->Info("[GLES3.2] Native OpenGL ES 3.2 module loaded; ES 3.2 is the fixed target");
+    logger->Info("[GLES3.2] Plugin loaded; OpenGL ES 3.2 is the fixed project target, runtime verification pending");
 
     InitializeRendererConfig();
     WriteRendererDiagnostic("MOD_LOAD", NULL, NULL, NULL, false, false);
