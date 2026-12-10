@@ -65,11 +65,11 @@ jobs:
             NDK_OUT=build/obj \
             NDK_LIBS_OUT=build/libs
 
-          cp build/libs/armeabi-v7a/libFsrGLES3.2.so output/libFsrGLES3.2_ARM32.so
+          cp build/libs/armeabi-v7a/libSaFsr32.so output/libSaFsr32.so
 
       - name: Verify output
         run: |
-          test -s output/libFsrGLES3.2_ARM32.so
+          test -s output/libSaFsr32.so
           file output/*.so
 
       - name: Upload artifacts
