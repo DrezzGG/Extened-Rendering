@@ -102,7 +102,7 @@ static void WriteStartupDiagnostic(){
 #else
     const char* abi="unknown";
 #endif
-    fprintf(f,"\n=== Plugin Startup ===\nPlugin: Better Rendering\nVersion: 2.x development\nABI: %s\nRequested API: OpenGL ES 3.2\nFSR enabled: %d\nFSR preset: %s\nRender scale target: %d%%\nFSR sharpness: %d\nConfig: %s\n",
+    fprintf(f,"\n=== Plugin Startup ===\nPlugin: Better Rendering\nVersion: 2.x development\nABI: %s\nRequested API: OpenGL ES 3.2\nFSR enabled: %d\nFSR preset: %s\nRender scale target: %d%%\nFSR sharpness: %d\nConfig: %s\nLog: %s\n",
         abi,GetFsrEnabled()?1:0,GetFsrPresetName(GetFsrPreset()),
         GetFsrRenderScalePercent(),GetFsrSharpness(),g_path,g_log_path);
     fclose(f);
