@@ -2,7 +2,7 @@ LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)
 
-LOCAL_MODULE := FsrGLES3.2
+LOCAL_MODULE := SaFsr32
 
 LOCAL_SRC_FILES := \
     main.cpp \
