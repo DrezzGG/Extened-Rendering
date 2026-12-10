@@ -241,8 +241,6 @@ void InitializeRendererConfig()
         // Only use legacy scale if no explicit preset key was present.
         // (A separate presence flag is handled by the initial default below.)
         g_fsrPreset = best;
-        static const int presetScales[FSR_PRESET_COUNT] = { 85, 75, 67, 50 };
-        g_fsrScalePercent = presetScales[best];
     }
     logger->Info("[AML FSR] Config loaded: mode=%d preset=%s scale=%d%% sharpness=%d%%",
         GetFSRMode(), GetFSRPresetName(g_fsrPreset), g_fsrScalePercent, g_fsrSharpnessPercent);
@@ -387,6 +385,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     fprintf(file, "FSR enabled: %s\n", g_fsrEnabled ? "YES" : "NO");
     fprintf(file, "FSR preset: %s\n", GetFSRPresetName(g_fsrPreset));
     fprintf(file, "FSR render scale target: %.0f%%\n", GetFSRScale() * 100.0f);
+    fprintf(file, "FSR RCAS sharpness: %d%%\n", g_fsrSharpnessPercent);
     fprintf(file, "FSR RCAS sharpness: %d%%\n", g_fsrSharpnessPercent);
     fprintf(file, "FSR runtime: PRESENTATION PROBE AVAILABLE; scene resolution redirection pending\n");
     fprintf(file, "OpenGL ES 3.2 runtime: %s\n", (version && strstr(version, "OpenGL ES 3.2")) ? "VERIFIED" : "NOT VERIFIED");
