@@ -27,7 +27,7 @@ static unsigned int g_viewportChanges = 0;
 static void SaveRenderingLog(const char* version, const char* renderer, const char* vendor)
 {
     WriteRendererDiagnostic("EGL_MAKE_CURRENT", version, renderer, vendor,
-        true, g_contextFallback);
+        g_es32ContextCreated, g_contextFallback);
 }
 
 SDECL_HOOK(
