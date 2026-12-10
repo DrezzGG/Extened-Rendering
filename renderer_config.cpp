@@ -303,8 +303,6 @@ bool SaveRendererConfig()
                     wroteScale = true;
                     continue;
                 }
-                /* FSR preset key already handled above. */
-                if (false)
             }
             fputs(line, file);
         }
