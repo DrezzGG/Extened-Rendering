@@ -63,6 +63,8 @@ static bool g_renderTraceInstalled = false;
 static unsigned int g_presentedFrames = 0;
 static bool g_traceSnapshotWritten = false;
 static bool g_fsrSelfTestDone = false;
+static bool g_fsrSelfTestPassed = false;
+static char g_fsrSelfTestDetails[256] = "NOT RUN";
 
 static void InstallGameGLTrace()
 {
@@ -107,31 +109,39 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
                 if (computeReady && !g_fsrSelfTestDone)
                 {
                     g_fsrSelfTestDone = true;
-                    bool selfTestPassed = FSR_RunSelfTest();
+                    g_fsrSelfTestPassed = FSR_RunSelfTest();
                     computeError = FSR_GetLastError();
+                    snprintf(g_fsrSelfTestDetails, sizeof(g_fsrSelfTestDetails), "%s",
+                        computeError ? computeError : "no details");
                     logger->Info("[AML FSR] Standalone EASU/RCAS GPU self-test: %s%s",
-                        selfTestPassed ? "PASSED" : "FAILED",
-                        selfTestPassed ? "" : (computeError ? computeError : ""));
-                    char path[1200] = {};
-                    if (GetRendererFilePath("Rendering.log", path, sizeof(path)))
-                    {
-                        FILE* file = fopen(path, "a");
-                        if (file)
-                        {
-                            fprintf(file, "\n[FSR GPU Self-Test]\n");
-                            fprintf(file, "Attempted: YES\n");
-                            fprintf(file, "Result: %s\n", selfTestPassed ? "PASSED" : "FAILED");
-                            fprintf(file, "Details: %s\n", computeError ? computeError : "none");
-                            fclose(file);
-                        }
-                    }
+                        g_fsrSelfTestPassed ? "PASSED" : "FAILED",
+                        g_fsrSelfTestPassed ? "" : (computeError ? computeError : ""));
                 }
                 InstallGameGLTrace();
             }
             else
                 logger->Error("[AML FSR] Refusing FSR initialization: runtime is not OpenGL ES 3.2");
+            // WriteRendererDiagnostic opens Rendering.log with "w", so append
+            // all runtime results only after the base diagnostic is created.
             WriteRendererDiagnostic("GL_CONTEXT_READY", version, renderer, vendor, true, false);
             AppendRuntimeCapabilities(computeAttempted, computeReady, computeError);
+            if (computeAttempted)
+            {
+                char path[1200] = {};
+                if (GetRendererFilePath("Rendering.log", path, sizeof(path)))
+                {
+                    FILE* file = fopen(path, "a");
+                    if (file)
+                    {
+                        fprintf(file, "\\n[FSR GPU Self-Test]\\n");
+                        fprintf(file, "Attempted: %s\\n", g_fsrSelfTestDone ? "YES" : "NO");
+                        fprintf(file, "Result: %s\\n", g_fsrSelfTestDone ?
+                            (g_fsrSelfTestPassed ? "PASSED" : "FAILED") : "NOT RUN");
+                        fprintf(file, "Details: %s\\n", g_fsrSelfTestDetails);
+                        fclose(file);
+                    }
+                }
+            }
         }
     }
     return result;
