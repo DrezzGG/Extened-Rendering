@@ -8,7 +8,6 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static RenderAPI g_renderAPI = RenderAPI::OPENGL_ES_2_0;
 static bool g_fsrEnabled = false;
 static float g_fsrScale = 0.75f;
 static bool g_configInitialized = false;
@@ -99,7 +98,6 @@ static void WriteDefaultConfig(FILE* file)
         "; Better Rendering configuration\n"
         "; Values are loaded at plugin startup.\n"
         "[Graphics]\n"
-        "RenderingAPI=0\n"
         "FSR=0\n"
         "FSRScale=0.75\n");
 }
@@ -140,13 +138,7 @@ void InitializeRendererConfig()
         if (sscanf(line, " %63[^=]=%127s", key, value) != 2)
             continue;
 
-        if (strcmp(key, "RenderingAPI") == 0)
-        {
-            int api = atoi(value);
-            if (api >= 0 && api <= 3)
-                g_renderAPI = static_cast<RenderAPI>(api);
-        }
-        else if (strcmp(key, "FSR") == 0)
+        if (strcmp(key, "FSR") == 0)
             g_fsrEnabled = atoi(value) != 0;
         else if (strcmp(key, "FSRScale") == 0)
         {
@@ -180,7 +172,6 @@ bool SaveRendererConfig()
         return false;
     }
 
-    bool hasRenderingAPI = false;
     bool hasFSR = false;
     bool hasFSRScale = false;
     char line[512];
@@ -192,12 +183,6 @@ bool SaveRendererConfig()
             char key[64] = {};
             if (sscanf(line, " %63[^=]=", key) == 1)
             {
-                if (strcmp(key, "RenderingAPI") == 0)
-                {
-                    fprintf(file, "RenderingAPI=%d\n", (int)g_renderAPI);
-                    hasRenderingAPI = true;
-                    continue;
-                }
                 if (strcmp(key, "FSR") == 0)
                 {
                     fprintf(file, "FSR=%d\n", g_fsrEnabled ? 1 : 0);
@@ -216,11 +201,10 @@ bool SaveRendererConfig()
         fclose(oldFile);
     }
 
-    if (!hasRenderingAPI || !hasFSR || !hasFSRScale)
+    if (!hasFSR || !hasFSRScale)
     {
         fseek(file, 0, SEEK_END);
         fprintf(file, "\n[Graphics]\n");
-        if (!hasRenderingAPI) fprintf(file, "RenderingAPI=%d\n", (int)g_renderAPI);
         if (!hasFSR) fprintf(file, "FSR=%d\n", g_fsrEnabled ? 1 : 0);
         if (!hasFSRScale) fprintf(file, "FSRScale=%.2f\n", g_fsrScale);
     }
@@ -237,28 +221,6 @@ bool SaveRendererConfig()
 
     logger->Info("[GLES3.2] Config saved without removing other keys: %s", path);
     return true;
-}
-
-RenderAPI GetRenderAPI() { return g_renderAPI; }
-
-bool SetRenderAPI(RenderAPI api)
-{
-    int value = static_cast<int>(api);
-    if (value < 0 || value > 3)
-        return false;
-    g_renderAPI = api;
-    return SaveRendererConfig();
-}
-
-const char* GetRenderAPIName(RenderAPI api)
-{
-    switch (api) {
-        case RenderAPI::OPENGL_ES_2_0: return "OpenGL ES 2.0";
-        case RenderAPI::OPENGL_ES_3_0: return "OpenGL ES 3.0";
-        case RenderAPI::OPENGL_ES_3_1: return "OpenGL ES 3.1";
-        case RenderAPI::OPENGL_ES_3_2: return "OpenGL ES 3.2";
-        default: return "Unknown";
-    }
 }
 
 bool IsFSRConfigured() { return g_fsrEnabled; }
