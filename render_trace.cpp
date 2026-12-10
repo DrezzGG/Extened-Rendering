@@ -120,14 +120,26 @@ struct RenderEvent {
     GLsizei count;
     GLbitfield clearMask;
 };
-static RenderEvent g_renderEvents[96] = {};
+// Keep state transitions and a small number of following draws instead of
+// allowing thousands of draw calls to overwrite the useful FBO/viewport history.
+static const unsigned int kRenderEventCapacity = 256;
+static RenderEvent g_renderEvents[kRenderEventCapacity] = {};
 static unsigned int g_renderEventHead = 0, g_renderEventCount = 0;
+static unsigned int g_transitionDrawBudget = 0;
 static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     GLenum mode, GLsizei count, GLbitfield clearMask)
 {
     Dl_info info = {};
     if (!caller || dladdr((void*)caller, &info) == 0 ||
         !info.dli_fname || !strstr(info.dli_fname, "libGTASA.so")) return;
+
+    if (eventType == 1 || eventType == 2 || eventType == 3)
+        g_transitionDrawBudget = 2;
+    else if (eventType == 4) {
+        if (g_transitionDrawBudget == 0) return;
+        --g_transitionDrawBudget;
+    } else return;
+
     RenderEvent& e = g_renderEvents[g_renderEventHead];
     memset(&e, 0, sizeof(e));
     if (info.dli_fbase) e.moduleOffset = caller - (uintptr_t)info.dli_fbase;
@@ -135,8 +147,8 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     memcpy(e.viewport, g_currentViewport, sizeof(e.viewport));
     e.eventType = eventType; e.mode = mode; e.count = count;
     e.clearMask = clearMask;
-    g_renderEventHead = (g_renderEventHead + 1) % 96;
-    if (g_renderEventCount < 96) ++g_renderEventCount;
+    g_renderEventHead = (g_renderEventHead + 1) % kRenderEventCapacity;
+    if (g_renderEventCount < kRenderEventCapacity) ++g_renderEventCount;
 }
 
 static uintptr_t g_lastRwTargetSelected = 0;
@@ -1133,11 +1145,11 @@ void AppendRenderTraceDiagnostic()
             fprintf(f,"\n");
         }
     }
-    fprintf(f,"\\n[GTASA Ordered Render Events - chronological ring]\\n");
-    fprintf(f,"type=1 bind-FBO, 2 viewport, 3 clear, 4 draw; offsets are module-relative.\\n");
-    const unsigned int eventStart = (g_renderEventHead + 96 - g_renderEventCount) % 96;
+    fprintf(f,"\n[GTASA Ordered Render Events - transition-focused chronological trace]\n");
+    fprintf(f,"type=1 bind-FBO, 2 viewport, 3 clear, 4 draw; each state transition retains up to 2 following draws; offsets are module-relative.\n");
+    const unsigned int eventStart = (g_renderEventHead + kRenderEventCapacity - g_renderEventCount) % kRenderEventCapacity;
     for (unsigned int n = 0; n < g_renderEventCount; ++n) {
-        const RenderEvent& e = g_renderEvents[(eventStart + n) % 96];
+        const RenderEvent& e = g_renderEvents[(eventStart + n) % kRenderEventCapacity];
         fprintf(f,"  #%u type=%u caller=libGTASA.so+0x%lx FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\\n",
             n + 1, (unsigned int)e.eventType, (unsigned long)e.moduleOffset,
             e.fbo, e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
