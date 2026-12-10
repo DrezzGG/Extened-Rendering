@@ -95,7 +95,37 @@ static GLbitfield g_lastClearMask = 0;
 static GLint g_lastScissor[4] = {};
 static GLenum g_activeTextureUnit = GL_TEXTURE0;
 static GLuint g_boundTexture2D[8] = {};
+
 static unsigned int g_drawArraysCalls = 0, g_drawElementsCalls = 0;
+
+// Chronological ring buffer of GTASA-owned render-state transitions.
+struct RenderEvent {
+    uintptr_t moduleOffset;
+    GLuint fbo, program;
+    GLint viewport[4];
+    GLenum eventType, mode;
+    GLsizei count;
+    GLbitfield clearMask;
+};
+static RenderEvent g_renderEvents[96] = {};
+static unsigned int g_renderEventHead = 0, g_renderEventCount = 0;
+static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
+    GLenum mode, GLsizei count, GLbitfield clearMask)
+{
+    Dl_info info = {};
+    if (!caller || dladdr((void*)caller, &info) == 0 ||
+        !info.dli_fname || !strstr(info.dli_fname, "libGTASA.so")) return;
+    RenderEvent& e = g_renderEvents[g_renderEventHead];
+    memset(&e, 0, sizeof(e));
+    if (info.dli_fbase) e.moduleOffset = caller - (uintptr_t)info.dli_fbase;
+    e.fbo = g_currentDrawFbo; e.program = g_currentProgram;
+    memcpy(e.viewport, g_currentViewport, sizeof(e.viewport));
+    e.eventType = eventType; e.mode = mode; e.count = count;
+    e.clearMask = clearMask;
+    g_renderEventHead = (g_renderEventHead + 1) % 96;
+    if (g_renderEventCount < 96) ++g_renderEventCount;
+}
+
 // Keep hooks installed for ABI safety, but stop expensive per-draw analysis once the one-shot trace is saved.
 static bool g_captureRenderDiagnostics = true;
 
@@ -291,6 +321,7 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     GlBindFramebuffer(target, framebuffer);
     if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
     if(target==GL_FRAMEBUFFER || target==GL_READ_FRAMEBUFFER) g_currentReadFbo=framebuffer;
+    if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) RecordRenderEvent(caller, 1, 0, 0, 0);
     FramebufferInfo* fbInfo = FindFramebuffer(framebuffer, true);
     if (fbInfo) { fbInfo->lastBindCaller = caller; ++fbInfo->bindCalls; }
     ++g_framebufferBindCalls;
@@ -305,6 +336,7 @@ SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
     GlViewport(x,y,width,height);
     g_currentViewport[0]=x; g_currentViewport[1]=y;
     g_currentViewport[2]=width; g_currentViewport[3]=height;
+    RecordRenderEvent(caller, 2, 0, 0, 0);
     ++g_viewportCalls;
     RecordRenderCallsite(caller, 2, (GLenum)g_currentDrawFbo,
         g_currentDrawFbo, g_currentViewport);
@@ -370,6 +402,7 @@ SDECL_HOOK(void, GlClear, GLbitfield mask)
         if (g_activeCameraSession) ++g_activeCameraSession->lastClears;
     }
     g_lastClearMask=mask;
+    RecordRenderEvent((uintptr_t)__builtin_return_address(0), 3, 0, 0, mask);
 }
 
 SDECL_HOOK(void, GlScissor, GLint x, GLint y, GLsizei width, GLsizei height)
@@ -396,6 +429,8 @@ SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
     ++g_drawArraysCalls;
     RecordCaller((void*)caller);
     RecordDrawTarget(mode, count, caller);
+    RecordRenderEvent(caller, 4, mode, count, 0);
+    RecordRenderEvent(caller, 4, mode, count, 0);
 }
 SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
@@ -1097,6 +1132,16 @@ void AppendRenderTraceDiagnostic()
             if(r) fprintf(f," size=%dx%d format=0x%X",r->width,r->height,(unsigned int)r->format);
             fprintf(f,"\n");
         }
+    }
+    fprintf(f,"\\n[GTASA Ordered Render Events - chronological ring]\\n");
+    fprintf(f,"type=1 bind-FBO, 2 viewport, 3 clear, 4 draw; offsets are module-relative.\\n");
+    const unsigned int eventStart = (g_renderEventHead + 96 - g_renderEventCount) % 96;
+    for (unsigned int n = 0; n < g_renderEventCount; ++n) {
+        const RenderEvent& e = g_renderEvents[(eventStart + n) % 96];
+        fprintf(f,"  #%u type=%u caller=libGTASA.so+0x%lx FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\\n",
+            n + 1, (unsigned int)e.eventType, (unsigned long)e.moduleOffset,
+            e.fbo, e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
+            e.program, (unsigned int)e.mode, e.count, (unsigned int)e.clearMask);
     }
     fprintf(f,"Trace note: GL calls are observed from the game process; this is not yet proof of the final post-processed scene target.\n");
     fclose(f);
