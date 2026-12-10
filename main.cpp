@@ -32,10 +32,17 @@ static const char* kPresets[]={"Performance","Balanced","Quality","Ultra Quality
 
 static void SaveConfig(){
     if(!g_path[0]) return;
+    char destination[sizeof(g_path)];
+    snprintf(destination,sizeof(destination),"%s",g_path);
     char tmp[sizeof(g_path)+8];
-    snprintf(tmp,sizeof(tmp),"%s.tmp",g_path);
+    snprintf(tmp,sizeof(tmp),"%s.tmp",destination);
     FILE* f=fopen(tmp,"w");
-    if(!f){logger->Error("[GLES3.2] Cannot open config for writing");return;}
+    if(!f&&strcmp(destination,g_alt_path)!=0){
+        snprintf(destination,sizeof(destination),"%s",g_alt_path);
+        snprintf(tmp,sizeof(tmp),"%s.tmp",destination);
+        f=fopen(tmp,"w");
+    }
+    if(!f){logger->Error("[GLES3.2] Cannot write config to Android/data or Android_unprotected");return;}
     fprintf(f,
         "# Extened Rendering settings\n"
         "[FSR]\nEnabled=%d\nPreset=%d\nSharpness=%d\n"
@@ -43,7 +50,7 @@ static void SaveConfig(){
         GetFsrEnabled()?1:0,(int)GetFsrPreset(),GetFsrSharpness(),
         GetDiagnosticLogEnabled()?"1":"0");
     bool ok=fclose(f)==0;
-    if(!ok||rename(tmp,g_path)!=0){
+    if(!ok||rename(tmp,destination)!=0){
         remove(tmp);
         logger->Error("[GLES3.2] Config save failed");
         return;
