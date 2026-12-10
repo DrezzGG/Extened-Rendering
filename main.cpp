@@ -35,7 +35,7 @@ static void SaveConfig(){
 }
 
 static void LoadConfig(){
-    const char* root=aml->GetDataPath();
+    const char* root=aml->GetAndroidDataPath();
     if(!root||!root[0]){logger->Error("[GLES3.2] AML data path unavailable");return;}
     int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",root);
     if(n<=0||(size_t)n>=sizeof(g_path)){g_path[0]=0;return;}
@@ -64,14 +64,14 @@ static void LoadConfig(){
 
 static void WriteSettingDiagnostic(const char* event){
     if(!GetDiagnosticLogEnabled()||!g_path[0])return;
-    const char* root=aml->GetDataPath();
+    const char* root=aml->GetAndroidDataPath();
     if(!root||!root[0])return;
     char path[1024];
     int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
     if(n<=0||(size_t)n>=sizeof(path))return;
     FILE* f=fopen(path,"a");
     if(!f)return;
-    fprintf(f,"\\n=== Rendering Setting Changed ===\\nEvent: %s\\nFSR enabled: %d\\nPreset: %s\\nRender scale target: %d%%\\nSharpness: %d\\n",
+    fprintf(f,"\n=== Rendering Setting Changed ===\nEvent: %s\nFSR enabled: %d\nPreset: %s\nRender scale target: %d%%\nSharpness: %d\n",
         event?event:"unknown",GetFsrEnabled()?1:0,GetFsrPresetName(GetFsrPreset()),
         GetFsrRenderScalePercent(),GetFsrSharpness());
     fclose(f);
@@ -79,7 +79,7 @@ static void WriteSettingDiagnostic(const char* event){
 
 static void WriteStartupDiagnostic(){
     if(!GetDiagnosticLogEnabled()||!g_path[0])return;
-    const char* root=aml->GetDataPath();
+    const char* root=aml->GetAndroidDataPath();
     if(!root||!root[0])return;
     char path[1024];
     int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
