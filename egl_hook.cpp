@@ -23,12 +23,20 @@ static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, 
     glGetIntegerv(GL_MAX_IMAGE_UNITS, &maxImageUnits);
     glGetIntegerv(GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS, &maxComputeTextureUnits);
     glGetIntegerv(GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS, &maxComputeInvocations);
-    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 0, &maxComputeCount[0]);
-    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 1, &maxComputeCount[1]);
-    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 2, &maxComputeCount[2]);
-    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 0, &maxComputeSize[0]);
-    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 1, &maxComputeSize[1]);
-    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 2, &maxComputeSize[2]);
+    // Android exposes this GLES 3.1+ entry point through eglGetProcAddress
+    // on some drivers; a direct symbol reference can fail ARM32 linking.
+    typedef void (GL_APIENTRYP GetIntegeriVFn)(GLenum, GLuint, GLint*);
+    GetIntegeriVFn getIntegeriV =
+        (GetIntegeriVFn)eglGetProcAddress("glGetIntegeri_v");
+    if (getIntegeriV)
+    {
+        getIntegeriV(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 0, &maxComputeCount[0]);
+        getIntegeriV(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 1, &maxComputeCount[1]);
+        getIntegeriV(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 2, &maxComputeCount[2]);
+        getIntegeriV(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 0, &maxComputeSize[0]);
+        getIntegeriV(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 1, &maxComputeSize[1]);
+        getIntegeriV(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 2, &maxComputeSize[2]);
+    }
 
     fprintf(file, "\n[OpenGL ES 3.2 Compute Capability]\n");
     fprintf(file, "GLSL version: %s\n", shading ? shading : "NOT AVAILABLE");
