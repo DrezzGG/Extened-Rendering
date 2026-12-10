@@ -129,6 +129,72 @@ static void WriteRenderingLog(const char* event,
 }
 
 SDECL_HOOK(
+    EGLBoolean,
+    EglChooseConfig,
+    EGLDisplay display,
+    const EGLint* attributes,
+    EGLConfig* configs,
+    EGLint configSize,
+    EGLint* numConfigs
+)
+{
+    const int samples = GetMsaaSampleCount();
+    if (samples <= 0 || !attributes)
+        return EglChooseConfig(display, attributes, configs, configSize, numConfigs);
+
+    EGLint requested[MAX_EGL_ATTRS];
+    int out = 0;
+    bool hasSampleBuffers = false;
+    bool hasSamples = false;
+    bool terminated = false;
+
+    for (int i = 0; i < MAX_EGL_ATTRS - 5; i += 2)
+    {
+        const EGLint key = attributes[i];
+        if (key == EGL_NONE) { terminated = true; break; }
+        EGLint value = attributes[i + 1];
+        if (key == EGL_SAMPLE_BUFFERS) {
+            value = 1;
+            hasSampleBuffers = true;
+        } else if (key == EGL_SAMPLES) {
+            value = samples;
+            hasSamples = true;
+        }
+        requested[out++] = key;
+        requested[out++] = value;
+    }
+
+    if (!terminated || out + 5 >= MAX_EGL_ATTRS)
+        return EglChooseConfig(display, attributes, configs, configSize, numConfigs);
+
+    if (!hasSampleBuffers) {
+        requested[out++] = EGL_SAMPLE_BUFFERS;
+        requested[out++] = 1;
+    }
+    if (!hasSamples) {
+        requested[out++] = EGL_SAMPLES;
+        requested[out++] = samples;
+    }
+    requested[out] = EGL_NONE;
+
+    EGLint selected = 0;
+    EGLint* countOut = numConfigs ? numConfigs : &selected;
+    EGLBoolean result = EglChooseConfig(display, requested, configs,
+                                        configSize, countOut);
+    if (result == EGL_TRUE && *countOut > 0) {
+        WriteRenderingLog("eglChooseConfig: requested %dX MSAA; multisample EGL config selected",
+                          display, EGL_NO_CONTEXT, EGL_SUCCESS,
+                          "The game will create its window surface using the selected multisample config.");
+        return result;
+    }
+
+    WriteRenderingLog("eglChooseConfig: requested MSAA config unavailable; using original config",
+                      display, EGL_NO_CONTEXT, eglGetError(),
+                      "The driver did not return a matching multisample EGL config.");
+    return EglChooseConfig(display, attributes, configs, configSize, numConfigs);
+}
+
+SDECL_HOOK(
     EGLContext,
     EglCreateContext,
     EGLDisplay display,
@@ -365,6 +431,7 @@ void InstallEGLCreateContextHook()
         return;
     }
 
+    HOOKSYM(EglChooseConfig, handle, "eglChooseConfig");
     HOOKSYM(EglCreateContext, handle, "eglCreateContext");
     HOOKSYM(EglMakeCurrent, handle, "eglMakeCurrent");
     HOOKSYM(EglSwapBuffers, handle, "eglSwapBuffers");
