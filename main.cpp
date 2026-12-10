@@ -62,6 +62,21 @@ static void LoadConfig(){
         GetFsrEnabled()?"ON":"OFF",GetFsrPresetName(GetFsrPreset()),GetDiagnosticLogEnabled()?"ON":"OFF");
 }
 
+static void WriteSettingDiagnostic(const char* event){
+    if(!GetDiagnosticLogEnabled()||!g_path[0])return;
+    const char* root=aml->GetDataPath();
+    if(!root||!root[0])return;
+    char path[1024];
+    int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
+    if(n<=0||(size_t)n>=sizeof(path))return;
+    FILE* f=fopen(path,"a");
+    if(!f)return;
+    fprintf(f,"\\n=== Rendering Setting Changed ===\\nEvent: %s\\nFSR enabled: %d\\nPreset: %s\\nRender scale target: %d%%\\nSharpness: %d\\n",
+        event?event:"unknown",GetFsrEnabled()?1:0,GetFsrPresetName(GetFsrPreset()),
+        GetFsrRenderScalePercent(),GetFsrSharpness());
+    fclose(f);
+}
+
 static void WriteStartupDiagnostic(){
     if(!GetDiagnosticLogEnabled()||!g_path[0])return;
     const char* root=aml->GetDataPath();
@@ -87,17 +102,19 @@ static void WriteStartupDiagnostic(){
 static void OnFsrChanged(int,int value,void*){
     SetFsrEnabled(value!=0);
     SaveConfig();
+    WriteSettingDiagnostic("FSR enable toggled");
     logger->Info("[GLES3.2] FSR setting saved. Frame-pipeline integration is still required for visual upscaling.");
 }
 static void OnPresetChanged(int,int value,void*){
     if(value<0||value>4)return;
     SetFsrPreset((FsrPreset)value);
     SaveConfig();
+    WriteSettingDiagnostic("FSR preset changed");
     logger->Info("[GLES3.2] FSR preset=%s scale target=%d%%",
         GetFsrPresetName(GetFsrPreset()),GetFsrRenderScalePercent());
 }
 static void OnSharpnessChanged(int,int value,void*){
-    if(SetFsrSharpness(value))SaveConfig();
+    if(SetFsrSharpness(value)){SaveConfig();WriteSettingDiagnostic("FSR sharpness changed");}
 }
 static void RegisterSettings(){
     if(!g_utils||g_registered)return;
