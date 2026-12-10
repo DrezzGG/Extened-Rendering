@@ -77,7 +77,7 @@ static void LoadConfig(){
             if(v>100)v=100;
             SetFsrSharpness(v);
         } else if(strncmp(line,"Log=",4)==0){
-            size_t z=strcspn(line+4,"\\r\\n");
+            size_t z=strcspn(line+4,"\r\n");
             SetDiagnosticLogEnabled(z>0 && line[4]=='1');
         }
     }
