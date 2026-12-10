@@ -174,7 +174,7 @@ void InitializeRendererConfig()
         }
         WriteDefaultConfig(file);
         fclose(file);
-        logger->Info("[BetterRendering] Created config with Quality preset: %s", path);
+        logger->Info("[AML FSR] Created config with Quality preset: %s", path);
         return;
     }
 
