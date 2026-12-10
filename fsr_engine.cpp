@@ -133,6 +133,7 @@ static bool EnsureOutputTargets(int width, int height)
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
     glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
+    glBindSampler(1, (GLuint)oldSamplerUnit1);
     glActiveTexture((GLenum)oldActive);
 
     if (!g_intermediateTexture || !g_outputTexture ||
@@ -237,6 +238,7 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     GLint oldViewport[4] = {}, oldScissorBox[4] = {};
     GLint oldImageName = 0, oldImageLevel = 0, oldImageLayered = 0, oldImageLayer = 0;
     GLint oldImageAccess = 0, oldImageFormat = 0;
+    GLint oldSamplerUnit1 = 0;
     GLboolean scissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
 
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
@@ -253,8 +255,12 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glGetIntegeri_v(GL_IMAGE_BINDING_LAYER, 2, &oldImageLayer);
     glGetIntegeri_v(GL_IMAGE_BINDING_ACCESS, 2, &oldImageAccess);
     glGetIntegeri_v(GL_IMAGE_BINDING_FORMAT, 2, &oldImageFormat);
+    glGetIntegeri_v(GL_SAMPLER_BINDING, 1, &oldSamplerUnit1);
 
     glActiveTexture(GL_TEXTURE1);
+    // The host game may have a sampler object bound to unit 1. Sampler objects
+    // override texture parameters, so detach it while FSR samples its inputs.
+    glBindSampler(1, 0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
     glBindTexture(GL_TEXTURE_2D, sourceTexture);
     glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &oldMinFilter);
