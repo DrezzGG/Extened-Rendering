@@ -43,6 +43,12 @@ jobs:
           test -f mod/amlmod.h
           test -f mod/logger.h
           test -f mod/logger.cpp
+          test -f fsr_engine.cpp
+          test -f fsr_engine.h
+          test -f tools/embed_fsr.py
+          test -f third_party/amd_fsr/ffx_a.h
+          test -f third_party/amd_fsr/ffx_fsr1.h
+          test -f third_party/amd_fsr/fsr_compute_base.glsl
 
       - name: Generate embedded FSR compute shaders
         run: |
