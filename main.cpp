@@ -17,12 +17,21 @@ MYMOD(
 )
 
 static ISAUtils* g_saUtils = NULL;
+static const char* FSR_ENABLED_OPTIONS[] = { "Off", "On" };
 static const char* FSR_PRESET_OPTIONS[] = {
     "Ultra Quality (85%)",
     "Quality (75%)",
     "Balanced (67%)",
     "Performance (50%)"
 };
+
+static void OnFSREnabledChanged(int oldValue, int newValue, void* data)
+{
+    if (SetFSREnabled(newValue != 0))
+        logger->Info("[AML FSR] FSR %s", newValue ? "enabled" : "disabled");
+    else
+        logger->Error("[AML FSR] Failed to save FSR enabled state");
+}
 
 static void OnFSRPresetChanged(int oldValue, int newValue, void* data)
 {
@@ -44,14 +53,20 @@ static void RegisterSettings()
         return;
     }
 
-    eTypeOfSettings tab = g_saUtils->AddSettingsTab("Rendering Setting");
+    // Append controls to GTA's existing Display settings screen.
+    // This does not create a custom tab or an additional settings button.
     g_saUtils->AddClickableItem(
-        tab, "FSR",
+        SetType_Display, "FSR",
+        IsFSREnabled() ? 1 : 0, 0, 1,
+        FSR_ENABLED_OPTIONS, OnFSREnabledChanged
+    );
+    g_saUtils->AddClickableItem(
+        SetType_Display, "FSR Preset",
         GetFSRPreset(), 0, FSR_PRESET_COUNT - 1,
         FSR_PRESET_OPTIONS, OnFSRPresetChanged
     );
 
-    logger->Info("[AML FSR] Rendering Setting tab and FSR presets registered");
+    logger->Info("[AML FSR] FSR controls registered in native Display settings");
 }
 
 ON_MOD_LOAD()
