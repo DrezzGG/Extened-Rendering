@@ -32,21 +32,15 @@ static bool HasExt(const char* list,const char* word){
 
 static FILE* OpenLog(){
     if(!GetDiagnosticLogEnabled())return nullptr;
-    char path[1024];
-    const char* root=aml->GetDataPath();
-    if(root&&root[0]){
-        int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
-        if(n>0&&(size_t)n<sizeof(path)){
-            FILE* f=fopen(path,"a");
-            if(f)return f;
-        }
-    }
-    root=aml->GetAndroidDataPath();
-    if(root&&root[0]){
-        int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
-        if(n>0&&(size_t)n<sizeof(path))return fopen(path,"a");
-    }
-    return nullptr;
+    const char* root=aml->GetInternalModsPath();
+    if(!root||!root[0])return nullptr;
+    char dir[1024],path[1024];
+    int d=snprintf(dir,sizeof(dir),"%s/BetterRendering",root);
+    if(d<=0||(size_t)d>=sizeof(dir))return nullptr;
+    if(!aml->CreateDirRecursive(dir))return nullptr;
+    int n=snprintf(path,sizeof(path),"%s/Rendering.log",dir);
+    if(n<=0||(size_t)n>=sizeof(path))return nullptr;
+    return fopen(path,"a");
 }
 
 static void LogEvent(const char* event,EGLint err,const char* note){
