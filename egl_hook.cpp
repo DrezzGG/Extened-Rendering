@@ -32,15 +32,21 @@ static bool HasExt(const char* list,const char* word){
 
 static FILE* OpenLog(){
     if(!GetDiagnosticLogEnabled())return nullptr;
-    const char* root=aml->GetAndroidDataPath();
-    if(!root||!root[0])return nullptr;
     char path[1024];
-    int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
-    if(n>0&&(size_t)n<sizeof(path)){
-        FILE* f=fopen(path,"a");
-        if(f)return f;
+    const char* root=aml->GetDataPath();
+    if(root&&root[0]){
+        int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
+        if(n>0&&(size_t)n<sizeof(path)){
+            FILE* f=fopen(path,"a");
+            if(f)return f;
+        }
     }
-    return fopen("/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/Rendering.log","a");
+    root=aml->GetAndroidDataPath();
+    if(root&&root[0]){
+        int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
+        if(n>0&&(size_t)n<sizeof(path))return fopen(path,"a");
+    }
+    return nullptr;
 }
 
 static void LogEvent(const char* event,EGLint err,const char* note){
