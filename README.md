@@ -1,37 +1,29 @@
-# Better Rendering
+# GLES 3.2 — Extened Rendering
 
-Native Android Mod Loader plugin for GTA San Andreas Android 2.00 and 2.10 (ARM32 and ARM64).
+Android Mod Loader plugin for GTA San Andreas Android. Current target: Android 2.00 first; ARM32 and ARM64 build outputs.
 
-## Rendering API
+## Graphics API
+The settings tab requests OpenGL ES 2.0, 3.0, 3.1, or 3.2 through EGL. The selected context is verified after eglMakeCurrent using GL_VERSION and GL_RENDERER. Unsupported requests fall back to the game's original context.
 
-The settings tab is named **Rendering API** and currently offers:
+Important: requesting an ES 3.2 context does not replace GTA's RenderWare renderer or guarantee every game rendering operation uses ES 3.2. This branch currently contains an EGL context request/diagnostic layer, not a complete native renderer replacement. Vulkan remains unavailable.
 
-- OpenGL ES 2.0 (default)
-- OpenGL ES 3.0
-- OpenGL ES 3.1
-- OpenGL ES 3.2
-- Vulkan 1.0 (listed but unavailable in this build)
+## FSR settings
+The menu exposes FSR enable, preset, and sharpness values and persists them in rendering.ini.
+- Performance: 50% render-scale target
+- Balanced: 59%
+- Quality: 67%
+- Ultra Quality: 77%
+- Native: 100%, no upscaling
 
-The plugin requests the selected EGL/OpenGL ES context and records the actual `GL_VERSION` after context activation. Unsupported requests fall back to the game's original context. Runtime compatibility must be tested on-device.
+These are configuration targets only in this stage. FSR is NOT active in the game's frame pipeline yet. Real FSR requires render-target/resolution control, EASU upscaling, RCAS sharpening, and a verified final composite pass. The menu is not proof of live FSR.
 
-## Restart
+## Config and logs
+- rendering.ini stores API, FSR enable, preset, sharpness, and logging preference.
+- Rendering.log records EGL attempts, fallback, active GL version, and renderer.
+- API changes require a complete game restart.
 
-Changing the API saves the selection immediately. Use the **Restart Required** menu button as a reminder, then close GTA San Andreas completely and launch it again. SAUtils does not expose a supported API for relaunching the game, so the button does not forcibly terminate or relaunch the process.
+## Outputs
+- libGLES3.2_32.so — ARM32
+- libGLES3.2_64.so — ARM64
 
-## Configuration and diagnostics
-
-- `rendering.ini`: persistent settings, stored in the AML mod data directory.
-- Config writes use a temporary file followed by rename to reduce the chance of a partially written config.
-- `Rendering.log`: EGL attempts, fallback state, active GL version, and renderer information.
-
-## Native Vulkan status
-
-Vulkan 1.0 is not active in this release. Vulkan is a separate graphics API, not an EGL context version. A real Vulkan implementation requires a native Vulkan renderer integrated with GTA SA's RenderWare rendering path; selecting Vulkan in this menu does not provide that backend. The current release retains the game's EGL renderer for this selection.
-
-Outputs:
-- `libBetterRenderingApi32.so` (ARM32)
-- `libBetterRenderingApi64.so` (ARM64)
-
-Author: DrezzGG
-
-Status: Development. Successful compilation does not prove runtime compatibility or a full native renderer replacement.
+Build success is not proof of runtime compatibility. Validate on GTA SA Android 2.00 before expanding support.
