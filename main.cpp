@@ -44,15 +44,16 @@ static void LoadConfig(){
     const char* root=aml->GetDataPath();
     if(root&&root[0]){
         int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",root);
-        const char* logRoot=aml->GetInternalModsPath();
-        if(logRoot&&logRoot[0]){
-            char dir[1024];
-            int d=snprintf(dir,sizeof(dir),"%s/BetterRendering",logRoot);
-            if(d>0&&(size_t)d<sizeof(dir)&&aml->CreateDirRecursive(dir))
-                snprintf(g_log_path,sizeof(g_log_path),"%s/Rendering.log",dir);
-        }
         if(n<=0||(size_t)n>=sizeof(g_path))g_path[0]=0;
-        if(l<=0||(size_t)l>=sizeof(g_log_path))g_log_path[0]=0;
+    }
+    const char* logRoot=aml->GetInternalModsPath();
+    if(logRoot&&logRoot[0]){
+        char dir[1024];
+        int d=snprintf(dir,sizeof(dir),"%s/BetterRendering",logRoot);
+        if(d>0&&(size_t)d<sizeof(dir)&&aml->CreateDirRecursive(dir)){
+            int l=snprintf(g_log_path,sizeof(g_log_path),"%s/Rendering.log",dir);
+            if(l<=0||(size_t)l>=sizeof(g_log_path))g_log_path[0]=0;
+        }
     }
     if(!g_path[0]){
         const char* ext=aml->GetAndroidDataPath();
@@ -76,7 +77,7 @@ static void LoadConfig(){
             if(v>100)v=100;
             SetFsrSharpness(v);
         } else if(strncmp(line,"Log=",4)==0){
-            size_t z=strcspn(line+4,"\r\n");
+            size_t z=strcspn(line+4,"\\r\\n");
             SetDiagnosticLogEnabled(z>0 && line[4]=='1');
         }
     }
@@ -84,7 +85,6 @@ static void LoadConfig(){
     logger->Info("[GLES3.2] Loaded fixed OpenGL ES 3.2; FSR=%s preset=%s; diagnostic log=%s",
         GetFsrEnabled()?"ON":"OFF",GetFsrPresetName(GetFsrPreset()),GetDiagnosticLogEnabled()?"ON":"OFF");
 }
-
 static void WriteSettingDiagnostic(const char* event){
     if(!GetDiagnosticLogEnabled()||!g_log_path[0])return;
     FILE* f=OpenDiagnosticLog();
