@@ -707,7 +707,7 @@ void AppendRenderTraceDiagnostic()
     for (unsigned int i=0;i<256;++i) if(g_textures[i].used)
         fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X sampleBindings=%u unitMask=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format,g_textures[i].sampleBindings,g_textures[i].sampledUnitMask);
 
-    fprintf(f,"Top sampled textures (ranked by observed draw bindings):\\n");
+    fprintf(f,"Top sampled textures (ranked by observed draw bindings):\n");
     bool textureRankPrinted[256] = {};
     for (unsigned int rank=0; rank<20; ++rank) {
         int best=-1;
@@ -720,7 +720,7 @@ void AppendRenderTraceDiagnostic()
         if (best<0) break;
         textureRankPrinted[best]=true;
         TextureInfo& t=g_textures[best];
-        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X first(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p) last(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p)\\n",
+        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X first(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p) last(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p)\n",
             rank+1,t.id,t.width,t.height,(unsigned int)t.format,
             t.sampleBindings,t.sampledUnitMask,
             t.firstUseFbo,t.firstUseViewport[2],t.firstUseViewport[3],t.firstUseProgram,t.firstUseUnit,
@@ -728,7 +728,7 @@ void AppendRenderTraceDiagnostic()
             t.lastUseFbo,t.lastUseViewport[2],t.lastUseViewport[3],t.lastUseProgram,t.lastUseUnit,
             (void*)t.lastUseCamera,(void*)t.lastUseRwTarget,(void*)t.lastUseCaller);
     }
-    fprintf(f,"Scene-target hint: prioritize frequently sampled textures with valid dimensions near the active viewport; sampling frequency alone does not prove a texture is the final scene.\\n");
+    fprintf(f,"Scene-target hint: prioritize frequently sampled textures with valid dimensions near the active viewport; sampling frequency alone does not prove a texture is the final scene.\n");
     fprintf(f,"Tracked framebuffer attachments (up to 128):\n");
     for (unsigned int i=0;i<128;++i) if(g_attachments[i].used) {
         AttachmentInfo& a=g_attachments[i];
