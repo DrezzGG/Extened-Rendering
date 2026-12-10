@@ -11,37 +11,54 @@ END_DEPLIST()
 
 MYMOD(
     net.drezz.amlfsr,
-    AML FSR,
+    FSR Setting,
     0.1.0,
     Drezz
 )
 
 static ISAUtils* g_saUtils = NULL;
-static const char* FSR_ENABLED_OPTIONS[] = { "Off", "On" };
-static const char* FSR_PRESET_OPTIONS[] = {
-    "Ultra Quality (85%)",
-    "Quality (75%)",
-    "Balanced (67%)",
-    "Performance (50%)"
+static const char* FSR_MODE_OPTIONS[] = {
+    "Off", "Ultra Quality", "Quality", "Balanced", "Performance"
 };
+static char g_scaleText[24];
+static char g_sharpnessText[24];
 
-static void OnFSREnabledChanged(int oldValue, int newValue, void* data)
+static void OnFSRModeChanged(int oldValue, int newValue, void* data)
 {
-    if (SetFSREnabled(newValue != 0))
-        logger->Info("[AML FSR] FSR %s", newValue ? "enabled" : "disabled");
-    else
-        logger->Error("[AML FSR] Failed to save FSR enabled state");
+    if (!SetFSRMode(newValue))
+        logger->Error("[AML FSR] Invalid FSR mode: %d", newValue);
 }
 
-static void OnFSRPresetChanged(int oldValue, int newValue, void* data)
+static void OnFSRScaleChanged(int oldValue, int newValue, void* data)
 {
-    if (newValue < 0 || newValue >= FSR_PRESET_COUNT) return;
+    if (!SetFSRScalePercent(newValue))
+        logger->Error("[AML FSR] Invalid render scale: %d", newValue);
+}
 
-    if (SetFSRPreset(newValue))
-        logger->Info("[AML FSR] FSR preset saved: %s (%.0f%% target; render integration pending)",
-            GetFSRPresetName(newValue), GetFSRScale() * 100.0f);
+static void OnFSRSharpnessChanged(int oldValue, int newValue, void* data)
+{
+    if (!SetFSRSharpnessPercent(newValue))
+        logger->Error("[AML FSR] Invalid RCAS sharpness: %d", newValue);
+}
+
+static const char* DrawScaleValue(int value, void* data)
+{
+    snprintf(g_scaleText, sizeof(g_scaleText), "%d%%", value);
+    return g_scaleText;
+}
+
+static const char* DrawSharpnessValue(int value, void* data)
+{
+    snprintf(g_sharpnessText, sizeof(g_sharpnessText), "%d%%", value);
+    return g_sharpnessText;
+}
+
+static void ApplyFSRSettings(uintptr_t screen)
+{
+    if (SaveRendererConfig())
+        logger->Info("[AML FSR] FSR Setting applied and saved");
     else
-        logger->Error("[AML FSR] Failed to save FSR preset");
+        logger->Error("[AML FSR] Failed to save FSR Setting");
 }
 
 static void RegisterSettings()
@@ -49,31 +66,28 @@ static void RegisterSettings()
     g_saUtils = (ISAUtils*)GetInterface("SAUtils");
     if (!g_saUtils)
     {
-        logger->Error("[AML FSR] SAUtils interface unavailable; Rendering Setting tab not registered");
+        logger->Error("[AML FSR] SAUtils interface unavailable; FSR Setting tab not registered");
         return;
     }
 
-    // Append controls to GTA's existing Display settings screen.
-    // This does not create a custom tab or an additional settings button.
-    g_saUtils->AddClickableItem(
-        SetType_Display, "FSR",
-        IsFSREnabled() ? 1 : 0, 0, 1,
-        FSR_ENABLED_OPTIONS, OnFSREnabledChanged
-    );
-    g_saUtils->AddClickableItem(
-        SetType_Display, "FSR Preset",
-        GetFSRPreset(), 0, FSR_PRESET_COUNT - 1,
-        FSR_PRESET_OPTIONS, OnFSRPresetChanged
-    );
+    eTypeOfSettings tab = g_saUtils->AddSettingsTab("FSR Setting");
+    const char* authorOptions[] = { "Drezz" };
+    g_saUtils->AddClickableItem(tab, "Author", 0, 0, 0, authorOptions, NULL);
+    g_saUtils->AddClickableItem(tab, "FSR Mode", GetFSRMode(), 0, FSR_PRESET_COUNT,
+        FSR_MODE_OPTIONS, OnFSRModeChanged);
+    g_saUtils->AddSliderItem(tab, "Render Scale", GetFSRScalePercent(), 50, 100,
+        OnFSRScaleChanged, DrawScaleValue);
+    g_saUtils->AddSliderItem(tab, "Sharpness (RCAS)", GetFSRSharpnessPercent(), 0, 100,
+        OnFSRSharpnessChanged, DrawSharpnessValue);
+    g_saUtils->AddButton(tab, "Apply / Save", ApplyFSRSettings);
 
-    logger->Info("[AML FSR] FSR controls registered in native Display settings");
+    logger->Info("[AML FSR] FSR Setting tab registered (Author: Drezz)");
 }
 
 ON_MOD_LOAD()
 {
     logger->SetTag("AML FSR");
-    logger->Info("[AML FSR] Plugin loaded; OpenGL ES 3.2 only. AMD FSR EASU+RCAS compute engine is compiled in; game render-target hook is still pending.");
-
+    logger->Info("[AML FSR] Plugin loaded; FSR Setting menu is separate from GTA Display settings.");
     InitializeRendererConfig();
     WriteRendererDiagnostic("MOD_LOAD", NULL, NULL, NULL, false, false);
     RegisterSettings();
