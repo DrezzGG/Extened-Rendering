@@ -211,6 +211,22 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
         SetError("Invalid FSR source or output dimensions; output must be larger than input");
         return false;
     }
+
+    GLint maxTextureSize = 0;
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTextureSize);
+    if (maxTextureSize <= 0 || sourceWidth > maxTextureSize ||
+        sourceHeight > maxTextureSize || outputWidth > maxTextureSize ||
+        outputHeight > maxTextureSize)
+    {
+        SetError("FSR dimensions exceed GL_MAX_TEXTURE_SIZE");
+        return false;
+    }
+
+    if (sourceTexture == g_intermediateTexture || sourceTexture == g_outputTexture)
+    {
+        SetError("FSR source texture aliases an internal pipeline texture");
+        return false;
+    }
     if (destinationFramebuffer == g_outputFramebuffer)
     {
         SetError("Destination framebuffer aliases the FSR output framebuffer");
