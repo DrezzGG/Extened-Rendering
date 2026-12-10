@@ -9,6 +9,7 @@ LOCAL_SRC_FILES := \
     renderer_config.cpp \
     egl_hook.cpp \
     render_trace.cpp \
+    fsr_engine.cpp \
     mod/logger.cpp \
     mod/config.cpp
 
