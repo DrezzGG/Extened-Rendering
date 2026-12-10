@@ -248,6 +248,8 @@ bool FSR_Initialize()
 }
 
 // A small, deterministic GPU test. It never touches the game's render targets.
+// Reports the exact stage and readback statistics instead of collapsing every
+// failure into a generic FBO/GL error message.
 bool FSR_RunSelfTest()
 {
     if (!g_initialized && !FSR_Initialize()) return false;
@@ -271,11 +273,19 @@ bool FSR_RunSelfTest()
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
     glGetIntegerv(GL_PACK_ALIGNMENT, &oldPack);
     glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &oldPackBuffer);
-
     glActiveTexture(GL_TEXTURE0);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture0);
 
     GLuint source = 0, destination = 0, framebuffer = 0;
+    GLenum fboStatus = 0;
+    GLenum setupError = GL_NO_ERROR, readError = GL_NO_ERROR;
+    GLenum finalError = GL_NO_ERROR;
+    bool processOk = false, readOk = false, finite = false;
+    float minR = 1.0f, maxR = 0.0f, minG = 1.0f, maxG = 0.0f;
+    float minA = 1.0f, maxA = 0.0f;
+    const char* failStage = "texture/FBO setup";
+    char processDetail[256] = {};
+
     glGenTextures(1, &source);
     glBindTexture(GL_TEXTURE_2D, source);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
@@ -292,14 +302,20 @@ bool FSR_RunSelfTest()
     glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, destination, 0);
+    fboStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    setupError = glGetError();
 
-    GLenum fboStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
-    bool passed = false;
-    if (source && destination && framebuffer && fboStatus == GL_FRAMEBUFFER_COMPLETE)
+    if (source && destination && framebuffer &&
+        fboStatus == GL_FRAMEBUFFER_COMPLETE && setupError == GL_NO_ERROR)
     {
+        failStage = "FSR_Process";
         while (glGetError() != GL_NO_ERROR) {}
-        if (FSR_Process(source, inW, inH, framebuffer, outW, outH))
+        processOk = FSR_Process(source, inW, inH, framebuffer, outW, outH);
+        snprintf(processDetail, sizeof(processDetail), "%s", FSR_GetLastError());
+
+        if (processOk)
         {
+            failStage = "glReadPixels";
             float* result = (float*)malloc(outW * outH * 4 * sizeof(float));
             if (result)
             {
@@ -307,12 +323,10 @@ bool FSR_RunSelfTest()
                 glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
                 glPixelStorei(GL_PACK_ALIGNMENT, 1);
                 glReadPixels(0, 0, outW, outH, GL_RGBA, GL_FLOAT, result);
-                GLenum readError = glGetError();
+                readError = glGetError();
                 if (readError == GL_NO_ERROR)
                 {
-                    float minR = 1.0f, maxR = 0.0f;
-                    float minG = 1.0f, maxG = 0.0f;
-                    bool finite = true;
+                    finite = true;
                     for (int i = 0; i < outW * outH; ++i) {
                         const float r = result[i * 4 + 0];
                         const float g = result[i * 4 + 1];
@@ -324,12 +338,20 @@ bool FSR_RunSelfTest()
                         if (r > maxR) maxR = r;
                         if (g < minG) minG = g;
                         if (g > maxG) maxG = g;
+                        if (a < minA) minA = a;
+                        if (a > maxA) maxA = a;
                     }
-                    passed = finite && (maxR - minR > 0.50f) && (maxG - minG > 0.50f);
+                    readOk = true;
                 }
                 free(result);
             }
+            else {
+                failStage = "readback allocation";
+            }
         }
+    }
+    else {
+        failStage = "texture/FBO setup";
     }
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
@@ -342,20 +364,27 @@ bool FSR_RunSelfTest()
     if (framebuffer) glDeleteFramebuffers(1, &framebuffer);
     if (source) glDeleteTextures(1, &source);
     if (destination) glDeleteTextures(1, &destination);
+    finalError = glGetError();
 
-    GLenum finalError = glGetError();
-    if (!passed || finalError != GL_NO_ERROR)
+    const bool passed = processOk && readOk && finite &&
+                        (maxR - minR > 0.50f) && (maxG - minG > 0.50f) &&
+                        finalError == GL_NO_ERROR;
+    if (!passed)
     {
-        char message[160] = {};
+        char message[512] = {};
         snprintf(message, sizeof(message),
-                 "GPU self-test FAILED (FBO=0x%X, GL error=0x%X)",
-                 (unsigned int)fboStatus, (unsigned int)finalError);
+            "GPU self-test FAILED stage=%s FBO=0x%X setupGL=0x%X readGL=0x%X finalGL=0x%X process=%s finite=%s R=[%.3f,%.3f] G=[%.3f,%.3f] A=[%.3f,%.3f] detail=%s",
+            failStage, (unsigned int)fboStatus, (unsigned int)setupError,
+            (unsigned int)readError, (unsigned int)finalError,
+            processOk ? "OK" : "FAIL", finite ? "YES" : "NO",
+            minR, maxR, minG, maxG, minA, maxA,
+            processDetail[0] ? processDetail : "n/a");
         SetError(message);
         return false;
     }
 
-    logger->Info("[FSR] GPU self-test PASSED: synthetic %dx%d -> %dx%d through EASU + RCAS",
-                 inW, inH, outW, outH);
+    logger->Info("[FSR] GPU self-test PASSED: synthetic %dx%d -> %dx%d through EASU + RCAS; R=[%.3f,%.3f] G=[%.3f,%.3f]",
+                 inW, inH, outW, outH, minR, maxR, minG, maxG);
     snprintf(g_lastError, sizeof(g_lastError), "GPU self-test passed: EASU + RCAS executed and readback verified");
     return true;
 }
