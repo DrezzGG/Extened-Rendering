@@ -92,6 +92,7 @@ static GLuint g_outputFramebuffer = 0;
 static int g_outputWidth = 0;
 static int g_outputHeight = 0;
 static bool g_initialized = false;
+static EGLContext g_initializedContext = EGL_NO_CONTEXT;
 static char g_lastError[256] = "FSR compute pipeline not initialized";
 
 static void SetError(const char* message)
@@ -211,6 +212,8 @@ static bool EnsureOutputTargets(int width, int height)
 bool FSR_Initialize()
 {
     if (g_initialized) return true;
+    const EGLContext initContext = eglGetCurrentContext();
+    if (initContext == EGL_NO_CONTEXT) { SetError("FSR_Initialize called without a current EGL context"); return false; }
     if (!LoadFsrGlesEntryPoints()) return false;
 
     GLint major = 0, minor = 0;
@@ -241,7 +244,10 @@ bool FSR_Initialize()
         return false;
     }
 
+    g_initializedContext = initContext;
     g_initialized = true;
+    logger->Info("[FSR] Program objects created in EGL context %p (EASU=%u RCAS=%u)",
+        (void*)g_initializedContext, (unsigned int)g_easuProgram, (unsigned int)g_rcasProgram);
     snprintf(g_lastError, sizeof(g_lastError), "Ready; awaiting the game's low-resolution scene texture");
     logger->Info("[FSR] EASU and RCAS compute programs compiled for OpenGL ES %d.%d", major, minor);
     return true;
@@ -402,12 +408,22 @@ void FSR_Shutdown()
     g_constantsBuffer = g_easuProgram = g_rcasProgram = 0;
     g_outputWidth = g_outputHeight = 0;
     g_initialized = false;
+    g_initializedContext = EGL_NO_CONTEXT;
 }
 
 bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
                  GLuint destinationFramebuffer, int outputWidth, int outputHeight)
 {
     if (!g_initialized && !FSR_Initialize()) return false;
+    const EGLContext processContext = eglGetCurrentContext();
+    if (processContext == EGL_NO_CONTEXT || processContext != g_initializedContext) {
+        char contextMessage[192] = {};
+        snprintf(contextMessage, sizeof(contextMessage),
+            "EGL context mismatch before FSR_Process (initialized=%p current=%p)",
+            (void*)g_initializedContext, (void*)processContext);
+        SetError(contextMessage);
+        return false;
+    }
     if (!sourceTexture || sourceWidth <= 0 || sourceHeight <= 0 ||
         outputWidth <= sourceWidth || outputHeight <= sourceHeight)
     {
@@ -525,7 +541,13 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     // Verify the program object immediately before binding it. This separates
     // an invalid/deleted program from an error left by earlier host GL work.
     GLint easuLinked = GL_FALSE;
+    const EGLContext validityContext = eglGetCurrentContext();
     const GLboolean easuIsProgram = glIsProgram(g_easuProgram);
+    const GLenum isProgramError = glGetError();
+    if (easuIsProgram && isProgramError == GL_NO_ERROR) {
+        glGetProgramiv(g_easuProgram, GL_LINK_STATUS, &easuLinked);
+    }
+    const GLenum linkQueryError = glGetError();
     GLenum beforeUseError = glGetError();
     if (beforeUseError != GL_NO_ERROR) {
         GLenum extra = GL_NO_ERROR;
@@ -539,16 +561,15 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
         firstPipelineError = beforeUseError;
         snprintf(firstPipelineStage, sizeof(firstPipelineStage), "pre-EASU program check");
     }
-    if (easuIsProgram) {
-        glGetProgramiv(g_easuProgram, GL_LINK_STATUS, &easuLinked);
-        CheckPipelineStage("query EASU GL_LINK_STATUS");
-    }
-    if (!easuIsProgram || easuLinked != GL_TRUE) {
-        char message[192] = {};
+    if (isProgramError != GL_NO_ERROR || linkQueryError != GL_NO_ERROR)
+        CheckPipelineStage("EASU validity query");
+    if (!easuIsProgram || easuLinked != GL_TRUE || isProgramError != GL_NO_ERROR || linkQueryError != GL_NO_ERROR) {
+        char message[240] = {};
         snprintf(message, sizeof(message),
-            "EASU program invalid before use (id=%u isProgram=%s linked=%s)",
+            "EASU validity: id=%u isProgram=%s linked=%s isProgramGL=0x%X linkQueryGL=0x%X initContext=%p currentContext=%p",
             (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
-            easuLinked == GL_TRUE ? "YES" : "NO");
+            easuLinked == GL_TRUE ? "YES" : "NO", (unsigned int)isProgramError,
+            (unsigned int)linkQueryError, (void*)g_initializedContext, (void*)validityContext);
         SetError(message);
         if (firstPipelineError == GL_NO_ERROR) {
             firstPipelineError = GL_INVALID_OPERATION;
@@ -630,7 +651,7 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     if (error != GL_NO_ERROR)
     {
         char message[128] = {};
-        snprintf(message, sizeof(message), "OpenGL error at %s: 0x%X", firstPipelineStage[0] ? firstPipelineStage : "pipeline", (unsigned int)error);
+        snprintf(message, sizeof(message), "OpenGL error at %s: 0x%X (EASU id=%u initContext=%p currentContext=%p)", firstPipelineStage[0] ? firstPipelineStage : "pipeline", (unsigned int)error, (unsigned int)g_easuProgram, (void*)g_initializedContext, (void*)eglGetCurrentContext());
         SetError(message);
         return false;
     }
