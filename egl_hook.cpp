@@ -391,8 +391,9 @@ SDECL_HOOK(
     const EGLint appliedInterval = IsUnlockFramerateEnabled() ? 0 : interval;
     EGLBoolean result = EglSwapInterval(display, appliedInterval);
     if (IsRenderingLogEnabled() && appliedInterval != interval)
-        WriteRenderingLog("eglSwapInterval: requested=%d applied=%d (unlock enabled)\\n",
-                          interval, appliedInterval);
+        WriteRenderingLog("eglSwapInterval", display, eglGetCurrentContext(),
+                          EGL_SUCCESS,
+                          "Unlock Framerate active; swap interval forced to 0");
     return result;
 }
 
