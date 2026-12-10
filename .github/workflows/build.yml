@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - feature/graphics-settings
+      - feature/fsr-unlock-fps
 
 permissions:
   contents: read
