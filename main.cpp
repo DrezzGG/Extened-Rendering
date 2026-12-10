@@ -1,6 +1,7 @@
 
 #include <mod/amlmod.h>
 #include <mod/logger.h>
+#include "renderer_config.h"
 
 void InstallEGLCreateContextHook();
 
@@ -23,5 +24,7 @@ ON_MOD_LOAD()
         "[Opengl_3.2] Installing EGL context hook"
     );
 
+    InitializeRendererConfig();
+    WriteRendererDiagnostic("MOD_LOAD", NULL, NULL, NULL, false, false);
     InstallEGLCreateContextHook();
 }
