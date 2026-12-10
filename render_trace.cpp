@@ -416,7 +416,8 @@ static void RecordRenderTargetCreate(void* object, unsigned int width,
 SDECL_HOOK(void*, RqRenderTargetCreate, unsigned int width, unsigned int height,
     int colorType, int depthType)
 {
-        if (!g_captureRenderDiagnostics) return RqRenderTargetCreate(width, height, colorType, depthType);
+    if (!g_captureRenderDiagnostics) return RqRenderTargetCreate(width, height, colorType, depthType);
+    void* result = RqRenderTargetCreate(width, height, colorType, depthType);
     ++g_renderTargetCreateCalls;
     RecordRenderTargetCreate(result, width, height, colorType,
         (uintptr_t)(unsigned int)depthType, false);
@@ -426,7 +427,8 @@ SDECL_HOOK(void*, RqRenderTargetCreate, unsigned int width, unsigned int height,
 SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned int height,
     int colorType, void* depthTarget)
 {
-        if (!g_captureRenderDiagnostics) return RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
+    if (!g_captureRenderDiagnostics) return RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
+    void* result = RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
     ++g_renderTargetCreateWithDepthCalls;
     RecordRenderTargetCreate(result, width, height, colorType,
         (uintptr_t)depthTarget, true);
