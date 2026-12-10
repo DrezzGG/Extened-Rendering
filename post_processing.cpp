@@ -138,27 +138,67 @@ void RenderPostProcessingFrame()
 {
     if (g_fxaaLevel == 0 && g_postLevel == 0) return;
 
+    // Only run on a valid current GLES context and viewport.
+    const GLubyte* glVersion = glGetString(GL_VERSION);
+    if (!glVersion) return;
+
     GLint viewport[4] = {0,0,0,0};
     glGetIntegerv(GL_VIEWPORT, viewport);
     const int width = viewport[2];
     const int height = viewport[3];
+    if (width <= 0 || height <= 0) return;
+
     if (!EnsureRenderer(width, height)) {
         if (!g_loggedInitFailure) {
             FILE* f = fopen("/sdcard/Rendering.log", "a");
-            if (f) { fprintf(f, "[PostFX] Shader/VBO initialization failed; effects disabled for this frame.\n"); fclose(f); }
+            if (f) {
+                fprintf(f, "[PostFX] Renderer initialization failed; original frame preserved.\\n");
+                fclose(f);
+            }
             g_loggedInitFailure = true;
         }
         return;
     }
 
-    GLint oldProgram = 0, oldActiveTexture = 0, oldTexture = 0, oldArrayBuffer = 0;
-    GLint oldFramebuffer = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &oldProgram);
+    // Copy first, before changing render state. If the source framebuffer cannot
+    // be copied (for example a multisampled or unsupported target), fail open:
+    // leave the game's original frame untouched instead of drawing a blank texture.
+    GLint oldActiveTexture = GL_TEXTURE0;
     glGetIntegerv(GL_ACTIVE_TEXTURE, &oldActiveTexture);
+    glActiveTexture(GL_TEXTURE0);
+    GLint oldTexture0 = 0;
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture0);
+
+    // Drain stale errors so the next error belongs to this copy operation.
+    while (glGetError() != GL_NO_ERROR) {}
+    glBindTexture(GL_TEXTURE_2D, g_texture);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1],
+                     width, height, 0);
+    const GLenum copyError = glGetError();
+
+    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture0);
+    glActiveTexture((GLenum)oldActiveTexture);
+
+    if (copyError != GL_NO_ERROR) {
+        static bool loggedCopyFailure = false;
+        if (!loggedCopyFailure) {
+            FILE* f = fopen("/sdcard/Rendering.log", "a");
+            if (f) {
+                fprintf(f, "[PostFX] Frame copy failed: 0x%04X; effects bypassed to protect menu/game frame.\\n",
+                        copyError);
+                fclose(f);
+            }
+            loggedCopyFailure = true;
+        }
+        return;
+    }
+
+    GLint oldProgram = 0, oldArrayBuffer = 0, oldFramebuffer = 0;
+    GLint oldViewport[4] = {0,0,0,0};
+    glGetIntegerv(GL_CURRENT_PROGRAM, &oldProgram);
     glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &oldArrayBuffer);
     glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFramebuffer);
-    glActiveTexture(GL_TEXTURE0);
-    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
+    glGetIntegerv(GL_VIEWPORT, oldViewport);
 
     const GLboolean blend = glIsEnabled(GL_BLEND);
     const GLboolean depth = glIsEnabled(GL_DEPTH_TEST);
@@ -180,11 +220,6 @@ void RenderPostProcessingFrame()
         glGetVertexAttribiv(i, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &oldAttribBuffer[i]);
         glGetVertexAttribPointerv(i, GL_VERTEX_ATTRIB_ARRAY_POINTER, &oldPointer[i]);
     }
-
-    // Copy the already-rendered game frame before drawing the fullscreen pass.
-    glBindTexture(GL_TEXTURE_2D, g_texture);
-    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1],
-                     width, height, 0);
 
     glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)oldFramebuffer);
     glViewport(viewport[0], viewport[1], width, height);
@@ -220,7 +255,7 @@ void RenderPostProcessingFrame()
     }
     glBindBuffer(GL_ARRAY_BUFFER, (GLuint)oldArrayBuffer);
     glUseProgram((GLuint)oldProgram);
-    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture0);
     glActiveTexture((GLenum)oldActiveTexture);
     glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
     if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
@@ -228,7 +263,8 @@ void RenderPostProcessingFrame()
     if (stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
     if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
     if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
-    glViewport(viewport[0], viewport[1], width, height);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)oldFramebuffer);
+    glViewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3]);
 }
 
 void LogMsaaConfigSupport(void* rawDisplay, void* rawConfig)
