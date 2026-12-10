@@ -208,11 +208,7 @@ void RenderPostProcessingFrame()
 
     if (!EnsureRenderer(width, height)) {
         if (!g_loggedInitFailure) {
-            FILE* f = fopen("/sdcard/Rendering.log", "a");
-            if (f) {
-                fprintf(f, "[PostFX] Renderer initialization failed; original frame preserved.\\n");
-                fclose(f);
-            }
+            WriteRenderLog("[PostFX] Renderer initialization failed; original frame preserved.\\n");
             g_loggedInitFailure = true;
         }
         return;
@@ -240,12 +236,8 @@ void RenderPostProcessingFrame()
     if (copyError != GL_NO_ERROR) {
         static bool loggedCopyFailure = false;
         if (!loggedCopyFailure) {
-            FILE* f = fopen("/sdcard/Rendering.log", "a");
-            if (f) {
-                fprintf(f, "[PostFX] Frame copy failed: 0x%04X; effects bypassed to protect menu/game frame.\\n",
-                        copyError);
-                fclose(f);
-            }
+            WriteRenderLog("[PostFX] Frame copy failed: 0x%04X; effects bypassed; original frame preserved.\\n",
+                           copyError);
             loggedCopyFailure = true;
         }
         return;
@@ -334,14 +326,10 @@ void LogMsaaConfigSupport(void* rawDisplay, void* rawConfig)
     EGLint sampleBuffers = 0, samples = 0;
     const EGLBoolean a = eglGetConfigAttrib(display, config, EGL_SAMPLE_BUFFERS, &sampleBuffers);
     const EGLBoolean b = eglGetConfigAttrib(display, config, EGL_SAMPLES, &samples);
-    FILE* f = fopen("/sdcard/Rendering.log", "a");
-    if (f) {
-        fprintf(f, "[MSAA] EGL config query: %s | sample_buffers=%d | samples=%d\n",
-                (a == EGL_TRUE && b == EGL_TRUE) ? "OK" : "FAILED",
-                sampleBuffers, samples);
-        fprintf(f, "[MSAA] Hardware multisampling on game surface: %s\n",
-                (a == EGL_TRUE && b == EGL_TRUE && sampleBuffers > 0 && samples > 1)
-                    ? "AVAILABLE" : "NOT AVAILABLE");
-        fclose(f);
-    }
+    WriteRenderLog("[MSAA] EGL config query: %s | sample_buffers=%d | samples=%d\\n",
+                   (a == EGL_TRUE && b == EGL_TRUE) ? "OK" : "FAILED",
+                   sampleBuffers, samples);
+    WriteRenderLog("[MSAA] Hardware multisampling on selected game config: %s\\n",
+                   (a == EGL_TRUE && b == EGL_TRUE && sampleBuffers > 0 && samples > 1)
+                       ? "AVAILABLE" : "NOT AVAILABLE");
 }
