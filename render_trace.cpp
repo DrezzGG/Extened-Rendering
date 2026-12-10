@@ -1,0 +1,174 @@
+#include <mod/amlmod.h>
+#include <mod/logger.h>
+#include <GLES3/gl3.h>
+#include <cstdio>
+#include <cstring>
+#include "renderer_config.h"
+
+// Bounded diagnostic-only state. No GL resources are created or modified.
+struct TextureInfo { GLuint id; GLsizei width, height; GLenum format; bool used; };
+struct AttachmentInfo { GLuint fbo; GLenum attachment; GLuint object; GLenum objectType; bool used; };
+struct RenderbufferInfo { GLuint id; GLsizei width, height; GLenum format; bool used; };
+
+static TextureInfo g_textures[256] = {};
+static AttachmentInfo g_attachments[128] = {};
+static RenderbufferInfo g_renderbuffers[64] = {};
+static unsigned int g_texImageCalls = 0, g_texStorageCalls = 0;
+static unsigned int g_fboTextureAttachCalls = 0, g_fboRenderbufferAttachCalls = 0;
+static unsigned int g_renderbufferStorageCalls = 0, g_blitCalls = 0;
+static GLint g_lastBlitSrc[4] = {}, g_lastBlitDst[4] = {};
+static GLbitfield g_lastBlitMask = 0;
+static GLuint g_lastTexture = 0, g_lastFbo = 0, g_lastRenderbuffer = 0;
+
+static TextureInfo* FindTexture(GLuint id, bool create)
+{
+    if (!id) return NULL;
+    TextureInfo* empty = NULL;
+    for (unsigned int i=0; i<256; ++i) {
+        if (g_textures[i].used && g_textures[i].id == id) return &g_textures[i];
+        if (!g_textures[i].used && !empty) empty = &g_textures[i];
+    }
+    if (create && empty) { empty->used=true; empty->id=id; return empty; }
+    return NULL;
+}
+static RenderbufferInfo* FindRenderbuffer(GLuint id, bool create)
+{
+    if (!id) return NULL;
+    RenderbufferInfo* empty = NULL;
+    for (unsigned int i=0; i<64; ++i) {
+        if (g_renderbuffers[i].used && g_renderbuffers[i].id == id) return &g_renderbuffers[i];
+        if (!g_renderbuffers[i].used && !empty) empty = &g_renderbuffers[i];
+    }
+    if (create && empty) { empty->used=true; empty->id=id; return empty; }
+    return NULL;
+}
+static void SaveAttachment(GLuint fbo, GLenum attachment, GLuint object, GLenum type)
+{
+    AttachmentInfo* empty = NULL;
+    for (unsigned int i=0; i<128; ++i) {
+        if (g_attachments[i].used && g_attachments[i].fbo==fbo &&
+            g_attachments[i].attachment==attachment && g_attachments[i].objectType==type) {
+            g_attachments[i].object=object; return;
+        }
+        if (!g_attachments[i].used && !empty) empty=&g_attachments[i];
+    }
+    if (empty) { empty->used=true; empty->fbo=fbo; empty->attachment=attachment;
+        empty->object=object; empty->objectType=type; }
+}
+
+SDECL_HOOK(void, GlTexImage2D, GLenum target, GLint level, GLint internalformat,
+    GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void* pixels)
+{
+    GlTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
+    ++g_texImageCalls;
+    if (target == GL_TEXTURE_2D) {
+        GLint bound=0; glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+        TextureInfo* t=FindTexture((GLuint)bound, true);
+        if (t) { t->width=width; t->height=height; t->format=(GLenum)internalformat; }
+        g_lastTexture=(GLuint)bound;
+    }
+}
+SDECL_HOOK(void, GlTexStorage2D, GLenum target, GLsizei levels, GLenum internalformat,
+    GLsizei width, GLsizei height)
+{
+    GlTexStorage2D(target, levels, internalformat, width, height);
+    ++g_texStorageCalls;
+    if (target == GL_TEXTURE_2D) {
+        GLint bound=0; glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
+        TextureInfo* t=FindTexture((GLuint)bound, true);
+        if (t) { t->width=width; t->height=height; t->format=internalformat; }
+        g_lastTexture=(GLuint)bound;
+    }
+}
+SDECL_HOOK(void, GlFramebufferTexture2D, GLenum target, GLenum attachment,
+    GLenum textarget, GLuint texture, GLint level)
+{
+    GlFramebufferTexture2D(target, attachment, textarget, texture, level);
+    ++g_fboTextureAttachCalls;
+    GLint fbo=0; glGetIntegerv(target==GL_DRAW_FRAMEBUFFER ? GL_DRAW_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &fbo);
+    SaveAttachment((GLuint)fbo, attachment, texture, GL_TEXTURE);
+    g_lastFbo=(GLuint)fbo;
+}
+SDECL_HOOK(void, GlRenderbufferStorage, GLenum target, GLenum internalformat,
+    GLsizei width, GLsizei height)
+{
+    GlRenderbufferStorage(target, internalformat, width, height);
+    ++g_renderbufferStorageCalls;
+    GLint rb=0; glGetIntegerv(GL_RENDERBUFFER_BINDING, &rb);
+    RenderbufferInfo* r=FindRenderbuffer((GLuint)rb, true);
+    if (r) { r->width=width; r->height=height; r->format=internalformat; }
+    g_lastRenderbuffer=(GLuint)rb;
+}
+SDECL_HOOK(void, GlFramebufferRenderbuffer, GLenum target, GLenum attachment,
+    GLenum renderbuffertarget, GLuint renderbuffer)
+{
+    GlFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
+    ++g_fboRenderbufferAttachCalls;
+    GLint fbo=0; glGetIntegerv(target==GL_DRAW_FRAMEBUFFER ? GL_DRAW_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &fbo);
+    SaveAttachment((GLuint)fbo, attachment, renderbuffer, GL_RENDERBUFFER);
+    g_lastFbo=(GLuint)fbo;
+}
+SDECL_HOOK(void, GlBlitFramebuffer, GLint sx0, GLint sy0, GLint sx1, GLint sy1,
+    GLint dx0, GLint dy0, GLint dx1, GLint dy1, GLbitfield mask, GLenum filter)
+{
+    ++g_blitCalls;
+    g_lastBlitSrc[0]=sx0; g_lastBlitSrc[1]=sy0; g_lastBlitSrc[2]=sx1; g_lastBlitSrc[3]=sy1;
+    g_lastBlitDst[0]=dx0; g_lastBlitDst[1]=dy0; g_lastBlitDst[2]=dx1; g_lastBlitDst[3]=dy1;
+    g_lastBlitMask=mask;
+    GlBlitFramebuffer(sx0,sy0,sx1,sy1,dx0,dy0,dx1,dy1,mask,filter);
+}
+
+void InstallRenderTraceHooks(void* glHandle)
+{
+    if (!glHandle) return;
+    HOOKSYM(GlTexImage2D, glHandle, "glTexImage2D");
+    HOOKSYM(GlTexStorage2D, glHandle, "glTexStorage2D");
+    HOOKSYM(GlFramebufferTexture2D, glHandle, "glFramebufferTexture2D");
+    HOOKSYM(GlRenderbufferStorage, glHandle, "glRenderbufferStorage");
+    HOOKSYM(GlFramebufferRenderbuffer, glHandle, "glFramebufferRenderbuffer");
+    HOOKSYM(GlBlitFramebuffer, glHandle, "glBlitFramebuffer");
+    logger->Info("[GLES3.2] Texture/FBO/blit diagnostic hooks requested");
+}
+
+void AppendRenderTraceDiagnostic()
+{
+    char path[1200]={};
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
+    FILE* f=fopen(path,"a"); if (!f) return;
+    GLint drawFbo=0, readFbo=0, viewport[4]={};
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFbo);
+    glGetIntegerv(GL_VIEWPORT,viewport);
+    fprintf(f,"\n[GTASA GL Resource Trace]\n");
+    fprintf(f,"Draw framebuffer at sample: %d\nRead framebuffer at sample: %d\n",drawFbo,readFbo);
+    fprintf(f,"Viewport at sample: %d x %d (%d,%d)\n",viewport[2],viewport[3],viewport[0],viewport[1]);
+    fprintf(f,"glTexImage2D calls: %u\nglTexStorage2D calls: %u\n",g_texImageCalls,g_texStorageCalls);
+    fprintf(f,"glFramebufferTexture2D calls: %u\nglFramebufferRenderbuffer calls: %u\n",g_fboTextureAttachCalls,g_fboRenderbufferAttachCalls);
+    fprintf(f,"glRenderbufferStorage calls: %u\nglBlitFramebuffer calls: %u\n",g_renderbufferStorageCalls,g_blitCalls);
+    fprintf(f,"Last texture id: %u\nLast FBO id: %u\nLast renderbuffer id: %u\n",g_lastTexture,g_lastFbo,g_lastRenderbuffer);
+    if (g_blitCalls) fprintf(f,"Last blit src: %d,%d -> %d,%d; dst: %d,%d -> %d,%d; mask=0x%X\n",
+        g_lastBlitSrc[0],g_lastBlitSrc[1],g_lastBlitSrc[2],g_lastBlitSrc[3],
+        g_lastBlitDst[0],g_lastBlitDst[1],g_lastBlitDst[2],g_lastBlitDst[3],(unsigned int)g_lastBlitMask);
+    fprintf(f,"Tracked texture allocations (up to 256):\n");
+    for (unsigned int i=0;i<256;++i) if(g_textures[i].used)
+        fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format);
+    fprintf(f,"Tracked framebuffer attachments (up to 128):\n");
+    for (unsigned int i=0;i<128;++i) if(g_attachments[i].used) {
+        AttachmentInfo& a=g_attachments[i];
+        if(a.objectType==GL_TEXTURE) {
+            TextureInfo* t=FindTexture(a.object,false);
+            fprintf(f,"  FBO=%u attachment=0x%X TEXTURE=%u",a.fbo,(unsigned int)a.attachment,a.object);
+            if(t) fprintf(f," size=%dx%d format=0x%X",t->width,t->height,(unsigned int)t->format);
+            fprintf(f,"\n");
+        } else {
+            RenderbufferInfo* r=FindRenderbuffer(a.object,false);
+            fprintf(f,"  FBO=%u attachment=0x%X RBO=%u",a.fbo,(unsigned int)a.attachment,a.object);
+            if(r) fprintf(f," size=%dx%d format=0x%X",r->width,r->height,(unsigned int)r->format);
+            fprintf(f,"\n");
+        }
+    }
+    fprintf(f,"Trace note: GL calls are observed from the game process; this is not yet proof of the final post-processed scene target.\n");
+    fclose(f);
+    g_texImageCalls=g_texStorageCalls=g_fboTextureAttachCalls=g_fboRenderbufferAttachCalls=0;
+    g_renderbufferStorageCalls=g_blitCalls=0;
+}
