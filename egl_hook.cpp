@@ -301,6 +301,8 @@ SDECL_HOOK(
         if (contextChanged || versionChanged)
         {
             g_loggedContext = context;
+            // GL object names are context-local. Recreate resources when SA switches contexts.
+            NotifyPostFxContextChanged();
             if (version)
                 snprintf(g_loggedVersion, sizeof(g_loggedVersion), "%s", version);
             else
