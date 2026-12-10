@@ -15,7 +15,7 @@ static bool g_settingsRegistered = false;
 static int g_fxaa = 0;
 static int g_msaa = 0;
 static int g_postProcessing = 1;
-static char g_logSetting[16] = {0};
+static char g_logSetting[16] = "1";
 static char g_configPath[1024] = {0};
 
 static const char* kFxaaOptions[] = {"OFF", "LOW", "MEDIUM", "HIGH"};
@@ -49,6 +49,7 @@ static void LoadGraphicsConfig()
         ConfigureRenderingLog(root, g_logSetting);
         SaveGraphicsConfig();
         SetPostFxSettings(g_fxaa, g_postProcessing);
+        SetMsaaLevel(g_msaa);
         return;
     }
 
@@ -71,6 +72,7 @@ static void LoadGraphicsConfig()
     fclose(file);
     ConfigureRenderingLog(root, g_logSetting);
     SetPostFxSettings(g_fxaa, g_postProcessing);
+    SetMsaaLevel(g_msaa);
     logger->Info("[BetterRenderingES3.2] Loaded config: %s", g_configPath);
 }
 
@@ -85,6 +87,7 @@ static void OnFxaaChanged(int, int newValue, void*)
 static void OnMsaaChanged(int, int newValue, void*)
 {
     g_msaa = newValue < 0 ? 0 : (newValue > 3 ? 3 : newValue);
+    SetMsaaLevel(g_msaa);
     SaveGraphicsConfig();
     logger->Info("[BetterRenderingES3.2] MSAA setting changed: %d", g_msaa);
 }
