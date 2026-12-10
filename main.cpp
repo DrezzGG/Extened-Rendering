@@ -13,54 +13,53 @@ END_DEPLIST()
 MYMOD(
     net.drezz.amlfsr,
     FSR Setting,
-    0.1.0,
+    0.2.0,
     Drezz
 )
 
 static ISAUtils* g_saUtils = NULL;
 static const char* AUTHOR_OPTIONS[] = { "Drezz" };
 static const char* FSR_MODE_OPTIONS[] = {
-    "Off", "Ultra Quality", "Quality", "Balanced", "Performance"
+    "Off (Native)",
+    "Ultra Quality - 85%",
+    "Quality - 75%",
+    "Balanced - 67%",
+    "Performance - 50%"
 };
-static char g_scaleText[24];
 static char g_sharpnessText[24];
+
+static void SaveChangedSetting(const char* settingName)
+{
+    if (SaveRendererConfig())
+        logger->Info("[AML FSR] %s saved automatically", settingName);
+    else
+        logger->Error("[AML FSR] Failed to save %s; change remains active until restart", settingName);
+}
 
 static void OnFSRModeChanged(int oldValue, int newValue, void* data)
 {
     if (!SetFSRMode(newValue))
+    {
         logger->Error("[AML FSR] Invalid FSR mode: %d", newValue);
-}
-
-static void OnFSRScaleChanged(int oldValue, int newValue, void* data)
-{
-    if (!SetFSRScalePercent(newValue))
-        logger->Error("[AML FSR] Invalid render scale: %d", newValue);
+        return;
+    }
+    SaveChangedSetting("FSR mode");
 }
 
 static void OnFSRSharpnessChanged(int oldValue, int newValue, void* data)
 {
     if (!SetFSRSharpnessPercent(newValue))
+    {
         logger->Error("[AML FSR] Invalid RCAS sharpness: %d", newValue);
-}
-
-static const char* DrawScaleValue(int value, void* data)
-{
-    snprintf(g_scaleText, sizeof(g_scaleText), "%d%%", value);
-    return g_scaleText;
+        return;
+    }
+    SaveChangedSetting("RCAS sharpness");
 }
 
 static const char* DrawSharpnessValue(int value, void* data)
 {
     snprintf(g_sharpnessText, sizeof(g_sharpnessText), "%d%%", value);
     return g_sharpnessText;
-}
-
-static void ApplyFSRSettings(uintptr_t screen)
-{
-    if (SaveRendererConfig())
-        logger->Info("[AML FSR] FSR Setting applied and saved");
-    else
-        logger->Error("[AML FSR] Failed to save FSR Setting");
 }
 
 static void RegisterSettings()
@@ -74,21 +73,18 @@ static void RegisterSettings()
 
     eTypeOfSettings tab = g_saUtils->AddSettingsTab("FSR Setting");
     g_saUtils->AddClickableItem(tab, "Author", 0, 0, 0, AUTHOR_OPTIONS, NULL);
-    g_saUtils->AddClickableItem(tab, "FSR Mode", GetFSRMode(), 0, FSR_PRESET_COUNT,
+    g_saUtils->AddClickableItem(tab, "FSR Preset", GetFSRMode(), 0, FSR_PRESET_COUNT,
         FSR_MODE_OPTIONS, OnFSRModeChanged);
-    g_saUtils->AddSliderItem(tab, "Render Scale", GetFSRScalePercent(), 50, 99,
-        OnFSRScaleChanged, DrawScaleValue);
-    g_saUtils->AddSliderItem(tab, "Sharpness (RCAS)", GetFSRSharpnessPercent(), 0, 100,
+    g_saUtils->AddSliderItem(tab, "RCAS Sharpness", GetFSRSharpnessPercent(), 0, 100,
         OnFSRSharpnessChanged, DrawSharpnessValue);
-    g_saUtils->AddButton(tab, "Apply / Save", ApplyFSRSettings);
 
-    logger->Info("[AML FSR] FSR Setting tab registered (Author: Drezz)");
+    logger->Info("[AML FSR] Simplified FSR Setting tab registered; settings auto-save");
 }
 
 ON_MOD_LOAD()
 {
     logger->SetTag("AML FSR");
-    logger->Info("[AML FSR] Plugin loaded; FSR Setting menu is separate from GTA Display settings.");
+    logger->Info("[AML FSR] Plugin loaded; FSR Setting tab is separate from GTA Display settings.");
     InitializeRendererConfig();
     WriteRendererDiagnostic("MOD_LOAD", NULL, NULL, NULL, false, false);
     RegisterSettings();
