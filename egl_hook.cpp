@@ -59,6 +59,7 @@ static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, 
 }
 
 static bool g_contextProbeDone = false;
+static EGLContext g_lastObservedContext = EGL_NO_CONTEXT;
 static bool g_renderTraceInstalled = false;
 static unsigned int g_presentedFrames = 0;
 static bool g_traceSnapshotWritten = false;
@@ -304,8 +305,28 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
     EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context)
 {
     EGLBoolean result = EglMakeCurrent(display, draw, read, context);
-    if (result == EGL_TRUE && context != EGL_NO_CONTEXT && !g_contextProbeDone)
+    if (result == EGL_TRUE && context != EGL_NO_CONTEXT && context != g_lastObservedContext)
     {
+        // eglMakeCurrent can switch from a bootstrap/splash context to the
+        // actual GTA render context. Reinitialize FSR for every newly-current
+        // context; program/texture names are not portable between contexts.
+        g_lastObservedContext = context;
+        g_contextProbeDone = false;
+        g_fsrSelfTestDone = false;
+        g_fsrSelfTestPassed = false;
+        snprintf(g_fsrSelfTestDetails, sizeof(g_fsrSelfTestDetails), "NOT RUN");
+        g_presentedFrames = 0;
+        g_traceSnapshotWritten = false;
+        g_liveFrameProbeAttempted = false;
+        g_liveFrameProbePassed = false;
+        snprintf(g_liveFrameProbeDetails, sizeof(g_liveFrameProbeDetails), "NOT RUN");
+        // These presentation-probe objects also belong to the previous GL
+        // context. Abandon their names instead of deleting in the new context.
+        g_liveFrameTexture = 0;
+        g_liveFrameFramebuffer = 0;
+        g_liveFrameWidth = g_liveFrameHeight = 0;
+        g_liveLowWidth = g_liveLowHeight = 0;
+
         const char* version = (const char*)glGetString(GL_VERSION);
         const char* renderer = (const char*)glGetString(GL_RENDERER);
         const char* vendor = (const char*)glGetString(GL_VENDOR);
