@@ -99,6 +99,13 @@ ON_MOD_LOAD()
 
     logger->Info("[Opengl_3.2] Native OpenGL ES 3.2 module loaded");
 
+    // SAUtils is a required dependency, so its interface should already
+    // exist when this mod loads. ON_NEW_INTERFACE is only the late fallback.
+    if (!g_saUtils)
+    {
+        g_saUtils = (ISAUtils*)GetInterface("SAUtils");
+    }
+
     RegisterExtendedVisualSettings();
 
     if (!g_settingsRegistered)
