@@ -8,6 +8,7 @@ LOCAL_SRC_FILES := \
     main.cpp \
     renderer_config.cpp \
     egl_hook.cpp \
+    post_processing.cpp \
     mod/logger.cpp \
     mod/config.cpp
 
