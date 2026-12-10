@@ -133,7 +133,6 @@ static bool EnsureOutputTargets(int width, int height)
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
     glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
-    glBindSampler(1, (GLuint)oldSamplerUnit1);
     glActiveTexture((GLenum)oldActive);
 
     if (!g_intermediateTexture || !g_outputTexture ||
@@ -317,6 +316,7 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, oldWrapS);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, oldWrapT);
     glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
+    glBindSampler(1, (GLuint)oldSamplerUnit1);
     glActiveTexture((GLenum)oldActive);
     glUseProgram((GLuint)oldProgram);
     glViewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3]);
