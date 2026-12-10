@@ -50,12 +50,6 @@ static void RegisterExtendedVisualSettings()
     eTypeOfSettings extendedVisualTab =
         g_saUtils->AddSettingsTab("Extended Visual");
 
-    if (extendedVisualTab == SETTINGS_COUNT)
-    {
-        logger->Error("[Opengl_3.2] Failed to create Extended Visual tab");
-        return;
-    }
-
     g_saUtils->AddClickableItem(
         extendedVisualTab, "FXAA", 0, 0, 3,
         kFxaaOptions, OnFxaaChanged, nullptr
