@@ -5,6 +5,7 @@
 #include <cstdio>
 #include <cstring>
 #include <time.h>
+#include "post_processing.h"
 
 #ifndef EGL_CONTEXT_MAJOR_VERSION_KHR
 #define EGL_CONTEXT_MAJOR_VERSION_KHR 0x3098
@@ -152,6 +153,7 @@ SDECL_HOOK(
 )
 {
     ++g_contextCreateCount;
+    LogMsaaConfigSupport((void*)display, (void*)config);
 
     const char* extensions = eglQueryString(display, EGL_EXTENSIONS);
     const bool supportsCreateContext =
@@ -330,6 +332,7 @@ SDECL_HOOK(
     EGLSurface surface
 )
 {
+    RenderPostProcessingFrame();
     EGLBoolean result = EglSwapBuffers(display, surface);
     const time_t now = time(nullptr);
     ++g_frameCount;
