@@ -98,6 +98,19 @@ static GLuint g_boundTexture2D[8] = {};
 
 static unsigned int g_drawArraysCalls = 0, g_drawElementsCalls = 0;
 
+// Keep hooks installed for ABI safety, but stop expensive per-draw analysis once the one-shot trace is saved.
+static bool g_captureRenderDiagnostics = true;
+
+void DisableRenderTraceCapture()
+{
+    g_captureRenderDiagnostics = false;
+}
+static GLuint g_lastDrawFbo = 0;
+static GLint g_lastDrawViewport[4] = {};
+static GLuint g_lastDrawProgram = 0;
+static GLuint g_currentDrawFbo = 0, g_currentReadFbo = 0, g_currentProgram = 0;
+static GLint g_currentViewport[4] = {};
+static uintptr_t g_currentRwTarget = 0;
 // Chronological ring buffer of GTASA-owned render-state transitions.
 struct RenderEvent {
     uintptr_t moduleOffset;
@@ -126,19 +139,6 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     if (g_renderEventCount < 96) ++g_renderEventCount;
 }
 
-// Keep hooks installed for ABI safety, but stop expensive per-draw analysis once the one-shot trace is saved.
-static bool g_captureRenderDiagnostics = true;
-
-void DisableRenderTraceCapture()
-{
-    g_captureRenderDiagnostics = false;
-}
-static GLuint g_lastDrawFbo = 0;
-static GLint g_lastDrawViewport[4] = {};
-static GLuint g_lastDrawProgram = 0;
-static GLuint g_currentDrawFbo = 0, g_currentReadFbo = 0, g_currentProgram = 0;
-static GLint g_currentViewport[4] = {};
-static uintptr_t g_currentRwTarget = 0;
 static uintptr_t g_lastRwTargetSelected = 0;
 static uintptr_t g_lastRwTargetArgument = 0;
 static bool g_lastRwTargetClear = false;
@@ -430,7 +430,6 @@ SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
     RecordCaller((void*)caller);
     RecordDrawTarget(mode, count, caller);
     RecordRenderEvent(caller, 4, mode, count, 0);
-    RecordRenderEvent(caller, 4, mode, count, 0);
 }
 SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
@@ -440,6 +439,7 @@ SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const 
     ++g_drawElementsCalls;
     RecordCaller((void*)caller);
     RecordDrawTarget(mode, count, caller);
+    RecordRenderEvent(caller, 4, mode, count, 0);
 }
 
 
