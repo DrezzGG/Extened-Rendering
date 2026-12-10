@@ -235,8 +235,25 @@ SDECL_HOOK(void, GlBindTexture, GLenum target, GLuint texture)
     GlBindTexture(target,texture);
     ++g_bindTextureCalls;
     if(target==GL_TEXTURE_2D && g_activeTextureUnit>=GL_TEXTURE0 &&
-       g_activeTextureUnit<GL_TEXTURE0+8)
+       g_activeTextureUnit<GL_TEXTURE0+8) {
         g_boundTexture2D[g_activeTextureUnit-GL_TEXTURE0]=texture;
+        // Some game textures may have been allocated before our hooks were
+        // installed. Query level-zero metadata on bind without changing GL state.
+        if(texture) {
+            TextureInfo* info=FindTexture(texture,true);
+            if(info && (info->width<=0 || info->height<=0)) {
+                GLint width=0, height=0, internalFormat=0;
+                glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
+                glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&height);
+                glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_INTERNAL_FORMAT,&internalFormat);
+                if(width>0 && height>0) {
+                    info->width=width;
+                    info->height=height;
+                    if(internalFormat) info->format=(GLenum)internalFormat;
+                }
+            }
+        }
+    }
 }
 
 SDECL_HOOK(void, GlDeleteTextures, GLsizei count, const GLuint* textures)
