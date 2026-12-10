@@ -6,6 +6,7 @@
 void InstallEGLCreateContextHook();
 
 static ISAUtils* g_saUtils = nullptr;
+static bool g_settingsRegistered = false;
 
 static int g_fxaa = 0;
 static int g_msaa = 0;
@@ -41,6 +42,42 @@ static void OnPostProcessingChanged(int, int newValue, void*)
     logger->Info("[Opengl_3.2] Post Processing setting changed: %d", newValue);
 }
 
+static void RegisterExtendedVisualSettings()
+{
+    if (!g_saUtils || g_settingsRegistered)
+        return;
+
+    eTypeOfSettings extendedVisualTab =
+        g_saUtils->AddSettingsTab("Extended Visual");
+
+    if (extendedVisualTab == SETTINGS_COUNT)
+    {
+        logger->Error("[Opengl_3.2] Failed to create Extended Visual tab");
+        return;
+    }
+
+    g_saUtils->AddClickableItem(
+        extendedVisualTab, "FXAA", 0, 0, 3,
+        kFxaaOptions, OnFxaaChanged, nullptr
+    );
+
+    g_saUtils->AddClickableItem(
+        extendedVisualTab, "MSAA", 0, 0, 3,
+        kMsaaOptions, OnMsaaChanged, nullptr
+    );
+
+    g_saUtils->AddClickableItem(
+        extendedVisualTab, "Post Processing", 0, 0, 3,
+        kPostProcessingOptions, OnPostProcessingChanged, nullptr
+    );
+
+    g_settingsRegistered = true;
+
+    logger->Info(
+        "[Opengl_3.2] Extended Visual tab registered: FXAA, MSAA, Post Processing"
+    );
+}
+
 MYMOD(
     net.drezz.opengles32,
     Opengl_3.2,
@@ -58,6 +95,7 @@ ON_NEW_INTERFACE()
     {
         g_saUtils = (ISAUtils*)ptr;
         logger->Info("[Opengl_3.2] SAUtils interface detected");
+        RegisterExtendedVisualSettings();
     }
 }
 
@@ -67,31 +105,12 @@ ON_MOD_LOAD()
 
     logger->Info("[Opengl_3.2] Native OpenGL ES 3.2 module loaded");
 
-    if (g_saUtils)
-    {
-        g_saUtils->AddClickableItem(
-            SetType_Display, "FXAA", 0, 0, 3,
-            kFxaaOptions, OnFxaaChanged, nullptr
-        );
+    RegisterExtendedVisualSettings();
 
-        g_saUtils->AddClickableItem(
-            SetType_Display, "MSAA", 0, 0, 3,
-            kMsaaOptions, OnMsaaChanged, nullptr
-        );
-
-        g_saUtils->AddClickableItem(
-            SetType_Display, "Post Processing", 0, 0, 3,
-            kPostProcessingOptions, OnPostProcessingChanged, nullptr
-        );
-
-        logger->Info(
-            "[Opengl_3.2] FXAA, MSAA and Post Processing added to Display settings"
-        );
-    }
-    else
+    if (!g_settingsRegistered)
     {
         logger->Error(
-            "[Opengl_3.2] SAUtils interface unavailable; graphics settings were not registered"
+            "[Opengl_3.2] Extended Visual settings unavailable; check SAUtils 1.6"
         );
     }
 
