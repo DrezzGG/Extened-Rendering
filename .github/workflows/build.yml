@@ -1,4 +1,3 @@
-
 name: Build LibOpenGL3.2
 
 on:
@@ -6,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - feature/graphics-settings
 
 permissions:
   contents: read
@@ -30,6 +30,12 @@ jobs:
           test -d .deps/AndroidModLoader/template_of_mod/mod
           cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
 
+      - name: Download SAUtils headers
+        run: |
+          git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git .deps/SAUtils
+          test -s .deps/SAUtils/sautils.h
+          test -s .deps/SAUtils/isautils.h
+
       - name: Verify source files
         run: |
           test -f Android.mk
@@ -39,6 +45,8 @@ jobs:
           test -f mod/amlmod.h
           test -f mod/logger.h
           test -f mod/logger.cpp
+          test -s .deps/SAUtils/sautils.h
+          test -s .deps/SAUtils/isautils.h
 
       - name: Build libraries
         run: |
