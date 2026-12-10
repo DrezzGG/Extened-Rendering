@@ -8,7 +8,7 @@
 #include "renderer_config.h"
 
 // Bounded diagnostic-only state. No GL resources are created or modified.
-struct TextureInfo { GLuint id; GLsizei width, height; GLenum format; bool used; };
+struct TextureInfo { GLuint id; GLsizei width, height; GLenum format; unsigned int sampleBindings; unsigned int sampledUnitMask; bool used; };
 struct AttachmentInfo { GLuint fbo; GLenum attachment; GLuint object; GLenum objectType; bool used; };
 struct RenderbufferInfo { GLuint id; GLsizei width, height; GLenum format; bool used; };
 
@@ -40,7 +40,8 @@ struct DrawTargetInfo {
     GLuint lastSampledTextures[8];
     bool used;
 };
-static DrawTargetInfo g_drawTargets[32] = {};
+static DrawTargetInfo g_drawTargets[96] = {};
+static unsigned int g_drawTargetOverflow = 0;
 static unsigned int g_framebufferBindCalls = 0;
 static unsigned int g_viewportCalls = 0, g_activeTextureCalls = 0, g_bindTextureCalls = 0;
 static unsigned int g_clearCalls = 0, g_scissorCalls = 0, g_deleteTextureCalls = 0;
@@ -74,11 +75,15 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
     uintptr_t camera=g_activeCamera;
     GLuint sampled[8];
     memcpy(sampled,g_boundTexture2D,sizeof(sampled));
+    for(unsigned int unit=0;unit<8;++unit) if(sampled[unit]) {
+        TextureInfo* texture=FindTexture(sampled[unit],true);
+        if(texture) { ++texture->sampleBindings; texture->sampledUnitMask |= (1u<<unit); }
+    }
     g_lastDrawFbo=fbo;
     for(int i=0;i<4;++i) g_lastDrawViewport[i]=vp[i];
     g_lastDrawProgram=(GLuint)program;
     DrawTargetInfo* empty=NULL;
-    for(unsigned int i=0;i<32;++i) {
+    for(unsigned int i=0;i<96;++i) {
         DrawTargetInfo& d=g_drawTargets[i];
         if(d.used && d.fbo==fbo && d.viewport[0]==vp[0] &&
            d.viewport[1]==vp[1] && d.viewport[2]==vp[2] && d.viewport[3]==vp[3] &&
@@ -95,6 +100,8 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
         empty->firstCaller=caller;
         memcpy(empty->sampledTextures,sampled,sizeof(sampled));
         memcpy(empty->lastSampledTextures,sampled,sizeof(sampled));
+    } else {
+        ++g_drawTargetOverflow;
     }
 }
 
@@ -433,7 +440,7 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Last draw target: FBO=%u viewport=%d,%d %dx%d program=%u\n",
         g_lastDrawFbo,g_lastDrawViewport[0],g_lastDrawViewport[1],
         g_lastDrawViewport[2],g_lastDrawViewport[3],g_lastDrawProgram);
-    fprintf(f,"Draw target groups (FBO + viewport + program):\n");
+    fprintf(f,"Draw target groups (FBO + viewport + program): overflow=%u capacity=96\n",g_drawTargetOverflow);
     for(unsigned int i=0;i<32;++i) if(g_drawTargets[i].used) {
         DrawTargetInfo& d=g_drawTargets[i];
         Dl_info callerInfo={};
@@ -457,7 +464,7 @@ void AppendRenderTraceDiagnostic()
         g_lastBlitDst[0],g_lastBlitDst[1],g_lastBlitDst[2],g_lastBlitDst[3],(unsigned int)g_lastBlitMask);
     fprintf(f,"Tracked texture allocations (up to 256):\n");
     for (unsigned int i=0;i<256;++i) if(g_textures[i].used)
-        fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format);
+        fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X sampleBindings=%u unitMask=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format,g_textures[i].sampleBindings,g_textures[i].sampledUnitMask);
     fprintf(f,"Tracked framebuffer attachments (up to 128):\n");
     for (unsigned int i=0;i<128;++i) if(g_attachments[i].used) {
         AttachmentInfo& a=g_attachments[i];
@@ -482,6 +489,7 @@ void AppendRenderTraceDiagnostic()
     g_lastClearMask=0; memset(g_lastScissor,0,sizeof(g_lastScissor));
     g_drawArraysCalls=g_drawElementsCalls=0;
     memset(g_drawTargets,0,sizeof(g_drawTargets));
+    g_drawTargetOverflow=0;
     g_lastDrawFbo=g_lastDrawProgram=0;
     memset(g_lastDrawViewport,0,sizeof(g_lastDrawViewport));
     g_currentDrawFbo=g_currentReadFbo=g_currentProgram=0;
