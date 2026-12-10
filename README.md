@@ -1,29 +1,29 @@
-# GLES 3.2 — Extened Rendering
+# Extened Rendering — OpenGL ES 3.2
 
-Android Mod Loader plugin for GTA San Andreas Android. Current target: Android 2.00 first; ARM32 and ARM64 build outputs.
+Android Mod Loader plugin for GTA San Andreas Android. Intended game targets: Android 2.00 and 2.10; ARM32 and ARM64 builds.
 
-## Graphics API
-The settings tab requests OpenGL ES 2.0, 3.0, 3.1, or 3.2 through EGL. The selected context is verified after eglMakeCurrent using GL_VERSION and GL_RENDERER. Unsupported requests fall back to the game's original context.
+## Rendering Setting
+The settings tab is named **Rendering Setting**. OpenGL ES 3.2 is the only requested API. The EGL hook requests an ES 3.2 context and records the active GL version and renderer. If the driver rejects ES 3.2, the original game context may be retained; check Rendering.log.
 
-Important: requesting an ES 3.2 context does not replace GTA's RenderWare renderer or guarantee every game rendering operation uses ES 3.2. This branch currently contains an EGL context request/diagnostic layer, not a complete native renderer replacement. Vulkan remains unavailable.
+A successful ES 3.2 context request does not replace the RenderWare renderer or guarantee that the game renders all passes through a new ES 3.2 pipeline.
 
-## FSR settings
-The menu exposes FSR enable, preset, and sharpness values and persists them in rendering.ini.
-- Performance: 50% render-scale target
-- Balanced: 59%
-- Quality: 67%
-- Ultra Quality: 77%
-- Native: 100%, no upscaling
+## FSR status
+The menu and rendering.ini expose FSR enable, preset, and sharpness configuration. The current branch does not yet contain a verified GTA frame capture/render-target integration. Therefore these settings are configuration only and must not be described as active FSR upscaling yet.
 
-These are configuration targets only in this stage. FSR is NOT active in the game's frame pipeline yet. Real FSR requires render-target/resolution control, EASU upscaling, RCAS sharpening, and a verified final composite pass. The menu is not proof of live FSR.
+A real FSR 1 path needs:
+1. A supported lower-resolution scene render target.
+2. EASU upscaling from that target to display resolution.
+3. RCAS sharpening after EASU.
+4. Final composition into the game's presentation framebuffer.
+5. Runtime validation on both GTA SA Android 2.00 and 2.10.
 
-## Config and logs
-- rendering.ini stores API, FSR enable, preset, sharpness, and logging preference.
-- Rendering.log records EGL attempts, fallback, active GL version, and renderer.
-- API changes require a complete game restart.
+AMD FSR 1 is a spatial upscaler made of EASU and RCAS; it requires an actual input image and output pass, not only a menu value. See [AMD GPUOpen FSR 1](https://gpuopen.com/fidelityfx-superresolution/).
 
-## Outputs
+## Config
+The sample configuration is in config/rendering.ini. At runtime the plugin reads/writes rendering.ini under the AML data path.
+
+## Build outputs
 - libGLES3.2_32.so — ARM32
 - libGLES3.2_64.so — ARM64
 
-Build success is not proof of runtime compatibility. Validate on GTA SA Android 2.00 before expanding support.
+A successful build is not proof of runtime compatibility. Validate each GTA version independently.
