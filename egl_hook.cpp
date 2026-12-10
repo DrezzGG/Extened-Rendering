@@ -22,6 +22,8 @@ static void InstallGameGLTrace()
         return;
     }
     InstallRenderTraceHooks(glHandle);
+    void* gameHandle = aml->GetLibHandle("libGTASA.so");
+    InstallRenderWareTraceHooks(gameHandle);
     g_renderTraceInstalled = true;
     logger->Info("[AML FSR] Passive GL texture/FBO trace hooks installed");
 }
