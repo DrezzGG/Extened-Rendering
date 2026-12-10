@@ -75,7 +75,8 @@ static void SaveAttachment(GLuint fbo, GLenum attachment, GLuint object, GLenum 
 SDECL_HOOK(void, GlTexImage2D, GLenum target, GLint level, GLint internalformat,
     GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void* pixels)
 {
-    RecordCaller(__builtin_return_address(0));\n    GlTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
+    RecordCaller(__builtin_return_address(0));
+    GlTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
     ++g_texImageCalls;
     if (target == GL_TEXTURE_2D) {
         GLint bound=0; glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
@@ -87,7 +88,8 @@ SDECL_HOOK(void, GlTexImage2D, GLenum target, GLint level, GLint internalformat,
 SDECL_HOOK(void, GlTexStorage2D, GLenum target, GLsizei levels, GLenum internalformat,
     GLsizei width, GLsizei height)
 {
-    RecordCaller(__builtin_return_address(0));\n    GlTexStorage2D(target, levels, internalformat, width, height);
+    RecordCaller(__builtin_return_address(0));
+    GlTexStorage2D(target, levels, internalformat, width, height);
     ++g_texStorageCalls;
     if (target == GL_TEXTURE_2D) {
         GLint bound=0; glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
@@ -99,7 +101,8 @@ SDECL_HOOK(void, GlTexStorage2D, GLenum target, GLsizei levels, GLenum internalf
 SDECL_HOOK(void, GlFramebufferTexture2D, GLenum target, GLenum attachment,
     GLenum textarget, GLuint texture, GLint level)
 {
-    RecordCaller(__builtin_return_address(0));\n    GlFramebufferTexture2D(target, attachment, textarget, texture, level);
+    RecordCaller(__builtin_return_address(0));
+    GlFramebufferTexture2D(target, attachment, textarget, texture, level);
     ++g_fboTextureAttachCalls;
     GLint fbo=0; glGetIntegerv(target==GL_DRAW_FRAMEBUFFER ? GL_DRAW_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &fbo);
     SaveAttachment((GLuint)fbo, attachment, texture, GL_TEXTURE);
@@ -108,7 +111,8 @@ SDECL_HOOK(void, GlFramebufferTexture2D, GLenum target, GLenum attachment,
 SDECL_HOOK(void, GlRenderbufferStorage, GLenum target, GLenum internalformat,
     GLsizei width, GLsizei height)
 {
-    RecordCaller(__builtin_return_address(0));\n    GlRenderbufferStorage(target, internalformat, width, height);
+    RecordCaller(__builtin_return_address(0));
+    GlRenderbufferStorage(target, internalformat, width, height);
     ++g_renderbufferStorageCalls;
     GLint rb=0; glGetIntegerv(GL_RENDERBUFFER_BINDING, &rb);
     RenderbufferInfo* r=FindRenderbuffer((GLuint)rb, true);
@@ -118,7 +122,8 @@ SDECL_HOOK(void, GlRenderbufferStorage, GLenum target, GLenum internalformat,
 SDECL_HOOK(void, GlFramebufferRenderbuffer, GLenum target, GLenum attachment,
     GLenum renderbuffertarget, GLuint renderbuffer)
 {
-    RecordCaller(__builtin_return_address(0));\n    GlFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
+    RecordCaller(__builtin_return_address(0));
+    GlFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
     ++g_fboRenderbufferAttachCalls;
     GLint fbo=0; glGetIntegerv(target==GL_DRAW_FRAMEBUFFER ? GL_DRAW_FRAMEBUFFER_BINDING : GL_FRAMEBUFFER_BINDING, &fbo);
     SaveAttachment((GLuint)fbo, attachment, renderbuffer, GL_RENDERBUFFER);
@@ -127,7 +132,8 @@ SDECL_HOOK(void, GlFramebufferRenderbuffer, GLenum target, GLenum attachment,
 SDECL_HOOK(void, GlBlitFramebuffer, GLint sx0, GLint sy0, GLint sx1, GLint sy1,
     GLint dx0, GLint dy0, GLint dx1, GLint dy1, GLbitfield mask, GLenum filter)
 {
-    RecordCaller(__builtin_return_address(0));\n    ++g_blitCalls;
+    RecordCaller(__builtin_return_address(0));
+    ++g_blitCalls;
     g_lastBlitSrc[0]=sx0; g_lastBlitSrc[1]=sy0; g_lastBlitSrc[2]=sx1; g_lastBlitSrc[3]=sy1;
     g_lastBlitDst[0]=dx0; g_lastBlitDst[1]=dy0; g_lastBlitDst[2]=dx1; g_lastBlitDst[3]=dy1;
     g_lastBlitMask=mask;
@@ -186,5 +192,6 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Trace note: GL calls are observed from the game process; this is not yet proof of the final post-processed scene target.\n");
     fclose(f);
     g_texImageCalls=g_texStorageCalls=g_fboTextureAttachCalls=g_fboRenderbufferAttachCalls=0;
-    g_renderbufferStorageCalls=g_blitCalls=0;\n    g_callsFromGTASA=g_callsFromOther=g_callsUnknown=0;
+    g_renderbufferStorageCalls=g_blitCalls=0;
+    g_callsFromGTASA=g_callsFromOther=g_callsUnknown=0;
 }
