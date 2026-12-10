@@ -3,6 +3,7 @@
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include "renderer_config.h"
+#include "render_trace.h"
 #include <cstdio>
 #include <cstring>
 
@@ -199,6 +200,8 @@ SDECL_HOOK(
         ++g_frameNumber;
         if (g_frameNumber == 1 || (g_frameNumber % 120) == 0)
             AppendFrameDiagnostic();
+        if (g_frameNumber == 1 || (g_frameNumber % 120) == 0)
+            AppendRenderTraceDiagnostic();
     }
     return result;
 }
@@ -250,6 +253,7 @@ void InstallEGLCreateContextHook()
         HOOKSYM(GlViewport, glHandle, "glViewport");
         HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
         HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
+        InstallRenderTraceHooks(glHandle);
         logger->Info("[GLES3.2] GL render instrumentation hooks requested");
     }
     else
