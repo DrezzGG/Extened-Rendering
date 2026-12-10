@@ -84,11 +84,11 @@ static GLenum g_activeTextureUnit = GL_TEXTURE0;
 static GLuint g_boundTexture2D[8] = {};
 static unsigned int g_drawArraysCalls = 0, g_drawElementsCalls = 0;
 // Keep hooks installed for ABI safety, but stop expensive per-draw analysis once the one-shot trace is saved.
-static bool g_captureDrawDiagnostics = true;
+static bool g_captureRenderDiagnostics = true;
 
 void DisableRenderTraceCapture()
 {
-    g_captureDrawDiagnostics = false;
+    g_captureRenderDiagnostics = false;
 }
 static GLuint g_lastDrawFbo = 0;
 static GLint g_lastDrawViewport[4] = {};
@@ -269,6 +269,7 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
+    if (!g_captureRenderDiagnostics) { GlBindFramebuffer(target, framebuffer); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlBindFramebuffer(target, framebuffer);
     if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
@@ -280,6 +281,7 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 
 SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
 {
+    if (!g_captureRenderDiagnostics) { GlViewport(x, y, width, height); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlViewport(x,y,width,height);
     g_currentViewport[0]=x; g_currentViewport[1]=y;
@@ -298,6 +300,7 @@ SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
 }
 SDECL_HOOK(void, GlActiveTexture, GLenum texture)
 {
+    if (!g_captureRenderDiagnostics) { GlActiveTexture(texture); return; }
     GlActiveTexture(texture);
     g_activeTextureUnit=texture;
     ++g_activeTextureCalls;
@@ -305,6 +308,7 @@ SDECL_HOOK(void, GlActiveTexture, GLenum texture)
 
 SDECL_HOOK(void, GlBindTexture, GLenum target, GLuint texture)
 {
+    if (!g_captureRenderDiagnostics) { GlBindTexture(target, texture); return; }
     GlBindTexture(target,texture);
     ++g_bindTextureCalls;
     if(target==GL_TEXTURE_2D && g_activeTextureUnit>=GL_TEXTURE0 &&
@@ -325,6 +329,7 @@ SDECL_HOOK(void, GlBindTexture, GLenum target, GLuint texture)
 
 SDECL_HOOK(void, GlDeleteTextures, GLsizei count, const GLuint* textures)
 {
+    if (!g_captureRenderDiagnostics) { GlDeleteTextures(count, textures); return; }
     GlDeleteTextures(count,textures);
     ++g_deleteTextureCalls;
     if(!textures || count<=0) return;
@@ -338,6 +343,7 @@ SDECL_HOOK(void, GlDeleteTextures, GLsizei count, const GLuint* textures)
 
 SDECL_HOOK(void, GlClear, GLbitfield mask)
 {
+    if (!g_captureRenderDiagnostics) { GlClear(mask); return; }
     GlClear(mask);
     ++g_clearCalls;
     if (g_activeCamera) {
@@ -349,6 +355,7 @@ SDECL_HOOK(void, GlClear, GLbitfield mask)
 
 SDECL_HOOK(void, GlScissor, GLint x, GLint y, GLsizei width, GLsizei height)
 {
+    if (!g_captureRenderDiagnostics) { GlScissor(x, y, width, height); return; }
     GlScissor(x,y,width,height);
     ++g_scissorCalls;
     g_lastScissor[0]=x; g_lastScissor[1]=y;
@@ -357,13 +364,14 @@ SDECL_HOOK(void, GlScissor, GLint x, GLint y, GLsizei width, GLsizei height)
 
 SDECL_HOOK(void, GlUseProgram, GLuint program)
 {
+    if (!g_captureRenderDiagnostics) { GlUseProgram(program); return; }
     GlUseProgram(program);
     g_currentProgram=program;
 }
 
 SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 {
-    if (!g_captureDrawDiagnostics) { GlDrawArrays(mode, first, count); return; }
+    if (!g_captureRenderDiagnostics) { GlDrawArrays(mode, first, count); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlDrawArrays(mode, first, count);
     ++g_drawArraysCalls;
@@ -565,6 +573,7 @@ static void SaveAttachment(GLuint fbo, GLenum attachment, GLuint object, GLenum 
 SDECL_HOOK(void, GlTexImage2D, GLenum target, GLint level, GLint internalformat,
     GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void* pixels)
 {
+    if (!g_captureRenderDiagnostics) { GlTexImage2D(target, level, internalformat, width, height, border, format, type, pixels); return; }
     RecordCaller(__builtin_return_address(0));
     GlTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
     ++g_texImageCalls;
@@ -578,6 +587,7 @@ SDECL_HOOK(void, GlTexImage2D, GLenum target, GLint level, GLint internalformat,
 SDECL_HOOK(void, GlTexStorage2D, GLenum target, GLsizei levels, GLenum internalformat,
     GLsizei width, GLsizei height)
 {
+    if (!g_captureRenderDiagnostics) { GlTexStorage2D(target, levels, internalformat, width, height); return; }
     RecordCaller(__builtin_return_address(0));
     GlTexStorage2D(target, levels, internalformat, width, height);
     ++g_texStorageCalls;
@@ -591,6 +601,7 @@ SDECL_HOOK(void, GlTexStorage2D, GLenum target, GLsizei levels, GLenum internalf
 SDECL_HOOK(void, GlFramebufferTexture2D, GLenum target, GLenum attachment,
     GLenum textarget, GLuint texture, GLint level)
 {
+    if (!g_captureRenderDiagnostics) { GlFramebufferTexture2D(target, attachment, textarget, texture, level); return; }
     RecordCaller(__builtin_return_address(0));
     GlFramebufferTexture2D(target, attachment, textarget, texture, level);
     ++g_fboTextureAttachCalls;
@@ -601,6 +612,7 @@ SDECL_HOOK(void, GlFramebufferTexture2D, GLenum target, GLenum attachment,
 SDECL_HOOK(void, GlRenderbufferStorage, GLenum target, GLenum internalformat,
     GLsizei width, GLsizei height)
 {
+    if (!g_captureRenderDiagnostics) { GlRenderbufferStorage(target, internalformat, width, height); return; }
     RecordCaller(__builtin_return_address(0));
     GlRenderbufferStorage(target, internalformat, width, height);
     ++g_renderbufferStorageCalls;
@@ -612,6 +624,7 @@ SDECL_HOOK(void, GlRenderbufferStorage, GLenum target, GLenum internalformat,
 SDECL_HOOK(void, GlFramebufferRenderbuffer, GLenum target, GLenum attachment,
     GLenum renderbuffertarget, GLuint renderbuffer)
 {
+    if (!g_captureRenderDiagnostics) { GlFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer); return; }
     RecordCaller(__builtin_return_address(0));
     GlFramebufferRenderbuffer(target, attachment, renderbuffertarget, renderbuffer);
     ++g_fboRenderbufferAttachCalls;
@@ -622,6 +635,7 @@ SDECL_HOOK(void, GlFramebufferRenderbuffer, GLenum target, GLenum attachment,
 SDECL_HOOK(void, GlBlitFramebuffer, GLint sx0, GLint sy0, GLint sx1, GLint sy1,
     GLint dx0, GLint dy0, GLint dx1, GLint dy1, GLbitfield mask, GLenum filter)
 {
+    if (!g_captureRenderDiagnostics) { GlBlitFramebuffer(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter); return; }
     RecordCaller(__builtin_return_address(0));
     ++g_blitCalls;
     g_lastBlitSrc[0]=sx0; g_lastBlitSrc[1]=sy0; g_lastBlitSrc[2]=sx1; g_lastBlitSrc[3]=sy1;
