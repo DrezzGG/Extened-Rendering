@@ -76,7 +76,7 @@ static void RegisterSettings()
     g_saUtils->AddClickableItem(tab, "Author", 0, 0, 0, authorOptions, NULL);
     g_saUtils->AddClickableItem(tab, "FSR Mode", GetFSRMode(), 0, FSR_PRESET_COUNT,
         FSR_MODE_OPTIONS, OnFSRModeChanged);
-    g_saUtils->AddSliderItem(tab, "Render Scale", GetFSRScalePercent(), 50, 100,
+    g_saUtils->AddSliderItem(tab, "Render Scale", GetFSRScalePercent(), 50, 99,
         OnFSRScaleChanged, DrawScaleValue);
     g_saUtils->AddSliderItem(tab, "Sharpness (RCAS)", GetFSRSharpnessPercent(), 0, 100,
         OnFSRSharpnessChanged, DrawSharpnessValue);
