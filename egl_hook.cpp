@@ -66,6 +66,56 @@ static bool g_fsrSelfTestDone = false;
 static bool g_fsrSelfTestPassed = false;
 static char g_fsrSelfTestDetails[256] = "NOT RUN";
 
+static EGLint g_presentSurfaceWidth = 0, g_presentSurfaceHeight = 0;
+static GLint g_presentDrawFbo = -1, g_presentReadFbo = -1;
+static GLint g_presentViewport[4] = {};
+static GLint g_presentScissor[4] = {};
+static GLint g_presentSampleBuffers = -1, g_presentSamples = -1;
+static GLint g_presentRedBits = -1, g_presentGreenBits = -1;
+static GLint g_presentBlueBits = -1, g_presentAlphaBits = -1;
+static GLint g_presentDepthBits = -1, g_presentStencilBits = -1;
+static GLenum g_presentGlError = GL_NO_ERROR;
+
+static void CapturePresentationBoundary(EGLDisplay display, EGLSurface surface)
+{
+    // Read-only snapshot immediately before eglSwapBuffers. This does not bind,
+    // allocate, clear, or modify any game framebuffer or texture.
+    eglQuerySurface(display, surface, EGL_WIDTH, &g_presentSurfaceWidth);
+    eglQuerySurface(display, surface, EGL_HEIGHT, &g_presentSurfaceHeight);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &g_presentDrawFbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &g_presentReadFbo);
+    glGetIntegerv(GL_VIEWPORT, g_presentViewport);
+    glGetIntegerv(GL_SCISSOR_BOX, g_presentScissor);
+    glGetIntegerv(GL_SAMPLE_BUFFERS, &g_presentSampleBuffers);
+    glGetIntegerv(GL_SAMPLES, &g_presentSamples);
+    glGetIntegerv(GL_RED_BITS, &g_presentRedBits);
+    glGetIntegerv(GL_GREEN_BITS, &g_presentGreenBits);
+    glGetIntegerv(GL_BLUE_BITS, &g_presentBlueBits);
+    glGetIntegerv(GL_ALPHA_BITS, &g_presentAlphaBits);
+    glGetIntegerv(GL_DEPTH_BITS, &g_presentDepthBits);
+    glGetIntegerv(GL_STENCIL_BITS, &g_presentStencilBits);
+    g_presentGlError = glGetError();
+}
+ 
+static void AppendPresentationBoundaryDiagnostic()
+{
+    char path[1200] = {};
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
+    FILE* file = fopen(path, "a");
+    if (!file) return;
+    fprintf(file, "\\n[Presentation Boundary - before eglSwapBuffers]\\n");
+    fprintf(file, "EGL surface: %d x %d\\n", g_presentSurfaceWidth, g_presentSurfaceHeight);
+    fprintf(file, "GL draw FBO: %d | read FBO: %d\\n", g_presentDrawFbo, g_presentReadFbo);
+    fprintf(file, "Viewport: %d, %d, %d, %d\\n", g_presentViewport[0], g_presentViewport[1], g_presentViewport[2], g_presentViewport[3]);
+    fprintf(file, "Scissor: %d, %d, %d, %d\\n", g_presentScissor[0], g_presentScissor[1], g_presentScissor[2], g_presentScissor[3]);
+    fprintf(file, "Samples: buffers=%d samples=%d\\n", g_presentSampleBuffers, g_presentSamples);
+    fprintf(file, "Color bits RGBA: %d, %d, %d, %d | depth=%d stencil=%d\\n",
+        g_presentRedBits, g_presentGreenBits, g_presentBlueBits, g_presentAlphaBits,
+        g_presentDepthBits, g_presentStencilBits);
+    fprintf(file, "GL error after read-only probe: 0x%X\\n", (unsigned int)g_presentGlError);
+    fclose(file);
+}
+
 static void InstallGameGLTrace()
 {
     if (g_renderTraceInstalled || !aml) return;
@@ -149,15 +199,20 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
 
 SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
 {
+    const bool captureBoundary = g_renderTraceInstalled && !g_traceSnapshotWritten;
+    if (captureBoundary)
+        CapturePresentationBoundary(display, surface);
+
     EGLBoolean result = EglSwapBuffers(display, surface);
-    if (result == EGL_TRUE && g_renderTraceInstalled && !g_traceSnapshotWritten)
+    if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
         if (g_presentedFrames >= 300)
         {
             AppendRenderTraceDiagnostic();
+            AppendPresentationBoundaryDiagnostic();
             g_traceSnapshotWritten = true;
-            logger->Info("[AML FSR] One-time render-target snapshot written after %u frames",
+            logger->Info("[AML FSR] Render trace and pre-swap boundary snapshot written after %u frames",
                 g_presentedFrames);
         }
     }
