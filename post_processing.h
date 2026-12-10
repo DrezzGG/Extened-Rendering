@@ -6,6 +6,8 @@ bool IsRenderingLogEnabled();
 const char* GetRenderingLogPath();
 
 void SetPostFxSettings(int fxaa, int postProcessing);
+void SetMsaaLevel(int level);
+int GetMsaaSampleCount();
 void NotifyPostFxContextChanged();
 void RenderPostProcessingFrame();
 void LogMsaaConfigSupport(void* display, void* config);
