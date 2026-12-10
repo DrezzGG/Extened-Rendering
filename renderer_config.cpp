@@ -10,6 +10,8 @@
 
 static int g_fsrPreset = FSR_PRESET_QUALITY;
 static bool g_fsrEnabled = true;
+static int g_fsrSharpnessPercent = 10;
+static int g_fsrScalePercent = 75;
 static bool g_configInitialized = false;
 
 static bool MakeDirectory(const char* path)
@@ -83,14 +85,13 @@ const char* GetFSRPresetName(int preset)
     return names[preset];
 }
 
-float GetFSRScale()
-{
-    static const float scales[FSR_PRESET_COUNT] = { 0.85f, 0.75f, 0.67f, 0.50f };
-    return scales[g_fsrPreset];
-}
-
+float GetFSRScale() { return (float)g_fsrScalePercent / 100.0f; }
 bool IsFSREnabled() { return g_fsrEnabled; }
 int GetFSRPreset() { return g_fsrPreset; }
+int GetFSRMode() { return g_fsrEnabled ? g_fsrPreset + 1 : 0; }
+int GetFSRSharpnessPercent() { return g_fsrSharpnessPercent; }
+float GetFSRSharpness() { return (float)g_fsrSharpnessPercent * 0.02f; }
+int GetFSRScalePercent() { return g_fsrScalePercent; }
 
 static bool EnsureConfigHeader(const char* path)
 {
@@ -151,7 +152,9 @@ static void WriteDefaultConfig(FILE* file)
         "; AML FSR configuration; render integration is a separate runtime stage.\n"
         "[Graphics]\n"
         "FSREnabled=1\n"
-        "FSRPreset=1\n");
+        "FSRPreset=1\n"
+        "FSRSharpness=10\n"
+        "FSRScale=75\n");
 }
 
 void InitializeRendererConfig()
@@ -209,9 +212,17 @@ void InitializeRendererConfig()
             int preset = atoi(value);
             if (preset >= 0 && preset < FSR_PRESET_COUNT) { g_fsrPreset = preset; hasExplicitPreset = true; }
         }
+        else if (strcmp(key, "FSRSharpness") == 0)
+        {
+            int v = atoi(value);
+            if (v >= 0 && v <= 100) g_fsrSharpnessPercent = v;
+        }
         else if (strcmp(key, "FSRScale") == 0)
         {
-            legacyScale = (int)(atof(value) * 100.0f + 0.5f);
+            float parsed = (float)atof(value);
+            int v = parsed <= 1.0f ? (int)(parsed * 100.0f + 0.5f) : (int)(parsed + 0.5f);
+            if (v >= 50 && v <= 100) g_fsrScalePercent = v;
+            legacyScale = v;
         }
     }
     fclose(file);
@@ -230,8 +241,11 @@ void InitializeRendererConfig()
         // Only use legacy scale if no explicit preset key was present.
         // (A separate presence flag is handled by the initial default below.)
         g_fsrPreset = best;
+        static const int presetScales[FSR_PRESET_COUNT] = { 85, 75, 67, 50 };
+        g_fsrScalePercent = presetScales[best];
     }
-    logger->Info("[AML FSR] Config loaded: FSR %s", GetFSRPresetName(g_fsrPreset));
+    logger->Info("[AML FSR] Config loaded: mode=%d preset=%s scale=%d%% sharpness=%d%%",
+        GetFSRMode(), GetFSRPresetName(g_fsrPreset), g_fsrScalePercent, g_fsrSharpnessPercent);
 }
 
 bool SaveRendererConfig()
@@ -253,6 +267,8 @@ bool SaveRendererConfig()
 
     bool wrotePreset = false;
     bool wroteEnabled = false;
+    bool wroteSharpness = false;
+    bool wroteScale = false;
     char line[512];
     if (oldFile)
     {
@@ -261,8 +277,8 @@ bool SaveRendererConfig()
             char key[64] = {};
             if (sscanf(line, " %63[^=]=", key) == 1)
             {
-                if (strcmp(key, "FSR") == 0 || strcmp(key, "FSRScale") == 0)
-                    continue; // Remove obsolete keys.
+                if (strcmp(key, "FSR") == 0)
+                    continue; // Remove obsolete key.
                 if (strcmp(key, "FSREnabled") == 0)
                 {
                     fprintf(file, "FSREnabled=%d\n", g_fsrEnabled ? 1 : 0);
@@ -275,17 +291,33 @@ bool SaveRendererConfig()
                     wrotePreset = true;
                     continue;
                 }
+                if (strcmp(key, "FSRSharpness") == 0)
+                {
+                    fprintf(file, "FSRSharpness=%d\n", g_fsrSharpnessPercent);
+                    wroteSharpness = true;
+                    continue;
+                }
+                if (strcmp(key, "FSRScale") == 0)
+                {
+                    fprintf(file, "FSRScale=%d\n", g_fsrScalePercent);
+                    wroteScale = true;
+                    continue;
+                }
+                /* FSR preset key already handled above. */
+                if (false)
             }
             fputs(line, file);
         }
         fclose(oldFile);
     }
 
-    if (!wroteEnabled || !wrotePreset)
+    if (!wroteEnabled || !wrotePreset || !wroteSharpness || !wroteScale)
     {
         fprintf(file, "\n[Graphics]\n");
         if (!wroteEnabled) fprintf(file, "FSREnabled=%d\n", g_fsrEnabled ? 1 : 0);
         if (!wrotePreset) fprintf(file, "FSRPreset=%d\n", g_fsrPreset);
+        if (!wroteSharpness) fprintf(file, "FSRSharpness=%d\n", g_fsrSharpnessPercent);
+        if (!wroteScale) fprintf(file, "FSRScale=%d\n", g_fsrScalePercent);
     }
 
     bool writeOk = fflush(file) == 0;
@@ -295,27 +327,43 @@ bool SaveRendererConfig()
         unlink(tempPath);
         return false;
     }
-    logger->Info("[AML FSR] Saved FSR preset: %s", GetFSRPresetName(g_fsrPreset));
+    logger->Info("[AML FSR] Saved: mode=%d preset=%s scale=%d%% sharpness=%d%%",
+        GetFSRMode(), GetFSRPresetName(g_fsrPreset), g_fsrScalePercent, g_fsrSharpnessPercent);
     return true;
 }
 
-bool SetFSREnabled(bool enabled)
+bool SetFSREnabled(bool enabled) { g_fsrEnabled = enabled; return true; }
+
+bool SetFSRMode(int mode)
 {
-    bool previous = g_fsrEnabled;
-    g_fsrEnabled = enabled;
-    if (SaveRendererConfig()) return true;
-    g_fsrEnabled = previous;
-    return false;
+    if (mode < 0 || mode > FSR_PRESET_COUNT) return false;
+    static const int scales[FSR_PRESET_COUNT] = { 85, 75, 67, 50 };
+    if (mode == 0) { g_fsrEnabled = false; return true; }
+    g_fsrEnabled = true;
+    g_fsrPreset = mode - 1;
+    g_fsrScalePercent = scales[g_fsrPreset];
+    return true;
 }
 
 bool SetFSRPreset(int preset)
 {
     if (preset < 0 || preset >= FSR_PRESET_COUNT) return false;
-    int previous = g_fsrPreset;
     g_fsrPreset = preset;
-    if (SaveRendererConfig()) return true;
-    g_fsrPreset = previous;
-    return false;
+    return true;
+}
+
+bool SetFSRSharpnessPercent(int percent)
+{
+    if (percent < 0 || percent > 100) return false;
+    g_fsrSharpnessPercent = percent;
+    return true;
+}
+
+bool SetFSRScalePercent(int percent)
+{
+    if (percent < 50 || percent > 100) return false;
+    g_fsrScalePercent = percent;
+    return true;
 }
 
 void WriteRendererDiagnostic(const char* stage, const char* version,
@@ -341,6 +389,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     fprintf(file, "FSR enabled: %s\n", g_fsrEnabled ? "YES" : "NO");
     fprintf(file, "FSR preset: %s\n", GetFSRPresetName(g_fsrPreset));
     fprintf(file, "FSR render scale target: %.0f%%\n", GetFSRScale() * 100.0f);
+    fprintf(file, "FSR RCAS sharpness: %d%%\n", g_fsrSharpnessPercent);
     fprintf(file, "FSR runtime: PRESENTATION PROBE AVAILABLE; scene resolution redirection pending\n");
     fprintf(file, "OpenGL ES 3.2 runtime: %s\n", (version && strstr(version, "OpenGL ES 3.2")) ? "VERIFIED" : "NOT VERIFIED");
     fclose(file);
