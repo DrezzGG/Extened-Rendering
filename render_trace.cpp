@@ -416,7 +416,7 @@ static void RecordRenderTargetCreate(void* object, unsigned int width,
 SDECL_HOOK(void*, RqRenderTargetCreate, unsigned int width, unsigned int height,
     int colorType, int depthType)
 {
-    void* result = RqRenderTargetCreate(width, height, colorType, depthType);
+        if (!g_captureRenderDiagnostics) return RqRenderTargetCreate(width, height, colorType, depthType);
     ++g_renderTargetCreateCalls;
     RecordRenderTargetCreate(result, width, height, colorType,
         (uintptr_t)(unsigned int)depthType, false);
@@ -426,7 +426,7 @@ SDECL_HOOK(void*, RqRenderTargetCreate, unsigned int width, unsigned int height,
 SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned int height,
     int colorType, void* depthTarget)
 {
-    void* result = RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
+        if (!g_captureRenderDiagnostics) return RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
     ++g_renderTargetCreateWithDepthCalls;
     RecordRenderTargetCreate(result, width, height, colorType,
         (uintptr_t)depthTarget, true);
@@ -437,6 +437,7 @@ SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned in
 // RQRenderTarget::Select is a non-static method: this, target, clear.
 SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
 {
+    if (!g_captureRenderDiagnostics) { RqRenderTargetSelect(self, target, clear); return; }
     RqRenderTargetSelect(self, target, clear);
     ++g_rqSelectCalls;
     if (g_rqSelectCalls == 1) {
@@ -459,6 +460,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
 // Trace the actual GLES camera boundary: this, camera, flags.
 SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
 {
+    if (!g_captureRenderDiagnostics) return RwOpenGLCameraBeginUpdate(self, camera, flags);
     int result = RwOpenGLCameraBeginUpdate(self, camera, flags);
     ++g_cameraBeginCalls;
     g_lastCameraBegin = (uintptr_t)camera;
@@ -484,6 +486,7 @@ SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
 
 SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 {
+    if (!g_captureRenderDiagnostics) return RwOpenGLCameraEndUpdate(self, camera, flags);
     GLint fboBefore = 0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fboBefore);
     glGetIntegerv(GL_VIEWPORT, g_cameraEndViewportBefore);
@@ -513,6 +516,7 @@ SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 SDECL_HOOK(void, RqRenderTargetViewport, int x, int y,
     unsigned int width, unsigned int height)
 {
+    if (!g_captureRenderDiagnostics) { RqRenderTargetViewport(x, y, width, height); return; }
     RqRenderTargetViewport(x, y, width, height);
     ++g_rqViewportCalls;
     g_rqLastViewportX = x;
