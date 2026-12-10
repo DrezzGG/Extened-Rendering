@@ -90,6 +90,57 @@ float GetFSRScale()
 
 int GetFSRPreset() { return g_fsrPreset; }
 
+static bool EnsureConfigHeader(const char* path)
+{
+    FILE* source = fopen(path, "r");
+    if (!source) return false;
+
+    char firstLine[256] = {};
+    bool hasHeader = fgets(firstLine, sizeof(firstLine), source) &&
+        strstr(firstLine, "; Author") != NULL;
+    if (hasHeader)
+    {
+        fclose(source);
+        return true;
+    }
+    rewind(source);
+
+    char tempPath[1240] = {};
+    int n = snprintf(tempPath, sizeof(tempPath), "%s.header.tmp", path);
+    if (n <= 0 || (size_t)n >= sizeof(tempPath))
+    {
+        fclose(source);
+        return false;
+    }
+
+    FILE* output = fopen(tempPath, "w");
+    if (!output)
+    {
+        fclose(source);
+        return false;
+    }
+
+    fputs("; Author  : Drezz\n", output);
+    fputs("; Credits : AML, RusJJ, OpenAI ChatGPT, AMD FidelityFX FSR\n", output);
+    fputs("; AML FSR configuration; render integration is a separate runtime stage.\n", output);
+
+    char buffer[1024];
+    size_t count;
+    while ((count = fread(buffer, 1, sizeof(buffer), source)) > 0)
+        if (fwrite(buffer, 1, count, output) != count) break;
+
+    bool ok = !ferror(source) && !ferror(output);
+    fclose(source);
+    if (fclose(output) != 0) ok = false;
+
+    if (!ok || rename(tempPath, path) != 0)
+    {
+        unlink(tempPath);
+        return false;
+    }
+    return true;
+}
+
 static void WriteDefaultConfig(FILE* file)
 {
     fprintf(file,
@@ -124,6 +175,16 @@ void InitializeRendererConfig()
         WriteDefaultConfig(file);
         fclose(file);
         logger->Info("[BetterRendering] Created config with Quality preset: %s", path);
+        return;
+    }
+
+    fclose(file);
+    if (!EnsureConfigHeader(path))
+        logger->Error("[AML FSR] Could not add author/credits header to existing config");
+    file = fopen(path, "r");
+    if (!file)
+    {
+        logger->Error("[AML FSR] Cannot reopen config after header check");
         return;
     }
 
