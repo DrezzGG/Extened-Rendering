@@ -125,6 +125,8 @@ struct CameraSessionInfo {
     unsigned int sessions, sessionsWithDraws, sessionsWithoutDraws;
     unsigned int lastDraws, lastClears, lastViewports;
     GLuint beginFbo, endFbo;
+    uintptr_t beginRwTarget, endRwTarget, firstRwTarget, lastRwTarget;
+    unsigned int rwTargetSelects;
     GLint firstViewport[4], lastViewport[4];
     GLuint firstDrawFbo, lastDrawFbo, firstProgram, lastProgram;
     GLuint firstTex0, firstTex5, lastTex0, lastTex5;
@@ -458,6 +460,12 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
     g_currentRwTarget = (uintptr_t)self;
     g_lastRwTargetArgument = (uintptr_t)target;
     g_lastRwTargetClear = clear;
+    if (g_activeCameraSession) {
+        CameraSessionInfo& camera = *g_activeCameraSession;
+        ++camera.rwTargetSelects;
+        if (!camera.firstRwTarget) camera.firstRwTarget = (uintptr_t)self;
+        camera.lastRwTarget = (uintptr_t)self;
+    }
     for (unsigned int i = 0; i < 64; ++i) {
         RenderTargetInfo& info = g_renderTargets[i];
         if (info.used && info.object == (uintptr_t)self) {
@@ -485,6 +493,11 @@ SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
         g_activeCameraSession->hasFirstDraw = false;
         g_activeCameraSession->beginFbo = 0;
         g_activeCameraSession->endFbo = 0;
+        g_activeCameraSession->beginRwTarget = g_currentRwTarget;
+        g_activeCameraSession->endRwTarget = 0;
+        g_activeCameraSession->firstRwTarget = 0;
+        g_activeCameraSession->lastRwTarget = 0;
+        g_activeCameraSession->rwTargetSelects = 0;
         memset(g_activeCameraSession->firstViewport, 0, sizeof(g_activeCameraSession->firstViewport));
         memset(g_activeCameraSession->lastViewport, 0, sizeof(g_activeCameraSession->lastViewport));
     }
@@ -506,6 +519,7 @@ SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
     if (g_activeCameraSession && g_activeCameraSession->camera == (uintptr_t)camera) {
         CameraSessionInfo& c = *g_activeCameraSession;
         c.endFbo = (GLuint)fboBefore;
+        c.endRwTarget = g_currentRwTarget;
         ++c.sessions;
         if (c.lastDraws) ++c.sessionsWithDraws;
         else ++c.sessionsWithoutDraws;
@@ -863,6 +877,9 @@ void AppendRenderTraceDiagnostic()
         fprintf(f,"  CAMERA=%p sessions=%u withDraws=%u withoutDraws=%u lastDraws=%u clears=%u viewportCalls=%u beginFBO=%u endFBO=%u\n",
             (void*)c.camera, c.sessions, c.sessionsWithDraws, c.sessionsWithoutDraws,
             c.lastDraws, c.lastClears, c.lastViewports, c.beginFbo, c.endFbo);
+        fprintf(f,"    RW target: begin=%p firstSelected=%p lastSelected=%p end=%p selections=%u\n",
+            (void*)c.beginRwTarget, (void*)c.firstRwTarget, (void*)c.lastRwTarget,
+            (void*)c.endRwTarget, c.rwTargetSelects);
         if (c.hasFirstDraw) {
             fprintf(f,"    FIRST draw FBO=%u viewport=%d,%d %dx%d program=%u TEX0=%u TEX5=%u\n",
                 c.firstDrawFbo,c.firstViewport[0],c.firstViewport[1],c.firstViewport[2],c.firstViewport[3],
