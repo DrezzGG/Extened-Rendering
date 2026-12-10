@@ -44,6 +44,11 @@ jobs:
           test -f mod/logger.h
           test -f mod/logger.cpp
 
+      - name: Generate embedded FSR compute shaders
+        run: |
+          python3 tools/embed_fsr.py
+          test -s fsr_shaders_embedded.h
+
       - name: Build libraries
         run: |
           mkdir -p output
