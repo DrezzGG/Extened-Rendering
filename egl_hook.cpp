@@ -97,6 +97,120 @@ static void CapturePresentationBoundary(EGLDisplay display, EGLSurface surface)
     g_presentGlError = glGetError();
 }
  
+
+static bool g_liveFrameProbeAttempted = false;
+static bool g_liveFrameProbePassed = false;
+static GLuint g_liveFrameTexture = 0;
+static GLuint g_liveFrameFramebuffer = 0;
+static EGLint g_liveFrameWidth = 0, g_liveFrameHeight = 0;
+static EGLint g_liveLowWidth = 0, g_liveLowHeight = 0;
+
+// One-shot presentation-boundary integration probe. It copies the completed
+// back buffer into a private low-resolution RGBA8 target, runs EASU+RCAS,
+// and presents the result. It never redirects or edits GTA's scene rendering.
+static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
+{
+    EGLint width = 0, height = 0;
+    if (!eglQuerySurface(display, surface, EGL_WIDTH, &width) ||
+        !eglQuerySurface(display, surface, EGL_HEIGHT, &height) ||
+        width <= 0 || height <= 0) return false;
+
+    GLint readFbo = -1, drawFbo = -1, viewport[4] = {};
+    GLint samples = -1, sampleBuffers = -1, activeTexture = GL_TEXTURE0, textureBinding = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetIntegerv(GL_SAMPLES, &samples);
+    glGetIntegerv(GL_SAMPLE_BUFFERS, &sampleBuffers);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
+
+    // Only proceed when the game's completed frame is the ordinary,
+    // single-sample EGL back buffer at the full surface viewport.
+    if (readFbo != 0 || drawFbo != 0 || samples != 0 || sampleBuffers != 0 ||
+        viewport[0] != 0 || viewport[1] != 0 ||
+        viewport[2] != width || viewport[3] != height)
+        return false;
+
+    const float scale = GetFSRScale();
+    const int lowWidth = (int)(width * scale + 0.5f);
+    const int lowHeight = (int)(height * scale + 0.5f);
+    if (lowWidth <= 0 || lowHeight <= 0 || lowWidth >= width || lowHeight >= height)
+        return false;
+
+    if (!g_liveFrameTexture || !g_liveFrameFramebuffer ||
+        g_liveFrameWidth != width || g_liveFrameHeight != height)
+    {
+        if (g_liveFrameFramebuffer) glDeleteFramebuffers(1, &g_liveFrameFramebuffer);
+        if (g_liveFrameTexture) glDeleteTextures(1, &g_liveFrameTexture);
+        g_liveFrameTexture = 0;
+        g_liveFrameFramebuffer = 0;
+
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &textureBinding);
+        glGenTextures(1, &g_liveFrameTexture);
+        glBindTexture(GL_TEXTURE_2D, g_liveFrameTexture);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, lowWidth, lowHeight, 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+        glGenFramebuffers(1, &g_liveFrameFramebuffer);
+        glBindFramebuffer(GL_FRAMEBUFFER, g_liveFrameFramebuffer);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                               GL_TEXTURE_2D, g_liveFrameTexture, 0);
+        const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+        const GLenum setupError = glGetError();
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)textureBinding);
+        glActiveTexture((GLenum)activeTexture);
+
+        if (!g_liveFrameTexture || !g_liveFrameFramebuffer ||
+            status != GL_FRAMEBUFFER_COMPLETE || setupError != GL_NO_ERROR)
+        {
+            logger->Error("[AML FSR] Live-frame probe target creation failed: FBO=0x%X GL=0x%X",
+                          (unsigned int)status, (unsigned int)setupError);
+            return false;
+        }
+        g_liveFrameWidth = width;
+        g_liveFrameHeight = height;
+        g_liveLowWidth = lowWidth;
+        g_liveLowHeight = lowHeight;
+    }
+
+    // Downsample the finished game frame into our private source texture.
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_liveFrameFramebuffer);
+    glBlitFramebuffer(0, 0, width, height, 0, 0, lowWidth, lowHeight,
+                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    GLenum captureError = glGetError();
+    if (captureError != GL_NO_ERROR)
+    {
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+        logger->Error("[AML FSR] Live-frame capture blit failed: GL=0x%X",
+                      (unsigned int)captureError);
+        return false;
+    }
+
+    // FSR_Process restores the state it changes and writes only at its final
+    // blit. The original back buffer remains intact if setup/capture fails.
+    const bool processed = FSR_Process(g_liveFrameTexture, lowWidth, lowHeight,
+                                       0, width, height);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
+    if (!processed)
+    {
+        logger->Error("[AML FSR] Live-frame EASU/RCAS probe failed: %s", FSR_GetLastError());
+        return false;
+    }
+
+    logger->Info("[AML FSR] LIVE GTA FRAME PROBE PASSED: %dx%d -> %dx%d -> %dx%d",
+                 width, height, lowWidth, lowHeight, width, height);
+    return true;
+}
+
 static void AppendPresentationBoundaryDiagnostic()
 {
     char path[1200] = {};
@@ -203,11 +317,33 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (captureBoundary)
         CapturePresentationBoundary(display, surface);
 
+    if (!g_liveFrameProbeAttempted && g_fsrSelfTestPassed &&
+        g_presentedFrames >= 300)
+    {
+        g_liveFrameProbeAttempted = true;
+        g_liveFrameProbePassed = RunLiveFrameProbe(display, surface);
+        char path[1200] = {};
+        if (GetRendererFilePath("Rendering.log", path, sizeof(path)))
+        {
+            FILE* file = fopen(path, "a");
+            if (file)
+            {
+                fprintf(file, "\\n[Live GTA Frame FSR Probe]\\n");
+                fprintf(file, "Attempted: YES\\n");
+                fprintf(file, "Result: %s\\n", g_liveFrameProbePassed ? "PASSED" : "FAILED");
+                fprintf(file, "Source: %d x %d\\n", g_liveFrameWidth, g_liveFrameHeight);
+                fprintf(file, "Low resolution: %d x %d\\n", g_liveLowWidth, g_liveLowHeight);
+                fprintf(file, "Details: %s\\n", g_liveFrameProbePassed ? "EASU + RCAS processed a captured GTA back buffer" : FSR_GetLastError());
+                fclose(file);
+            }
+        }
+    }
+
     EGLBoolean result = EglSwapBuffers(display, surface);
     if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
-        if (g_presentedFrames >= 300)
+        if (g_presentedFrames >= 300 && !g_traceSnapshotWritten)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
