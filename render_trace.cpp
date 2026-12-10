@@ -60,6 +60,10 @@ static uintptr_t g_lastRwTargetSelected = 0;
 static uintptr_t g_activeCamera = 0;
 static uintptr_t g_lastCameraBegin = 0, g_lastCameraEnd = 0;
 static unsigned int g_cameraBeginCalls = 0, g_cameraEndCalls = 0;
+static unsigned int g_cameraDrawCalls = 0, g_cameraDefaultFboDraws = 0, g_cameraOtherFboDraws = 0;
+static unsigned int g_cameraFramebufferBinds = 0, g_cameraViewportChanges = 0, g_cameraClearCalls = 0;
+static GLuint g_cameraBeginFbo = 0, g_cameraEndFboBefore = 0, g_cameraEndFboAfter = 0;
+static GLint g_cameraBeginViewport[4] = {}, g_cameraEndViewportBefore[4] = {}, g_cameraEndViewportAfter[4] = {};
 static unsigned int g_rqSelectCalls = 0;
 static unsigned int g_rqViewportCalls = 0;
 static int g_rqLastViewportX = 0, g_rqLastViewportY = 0;
@@ -80,6 +84,11 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
         if(texture) { ++texture->sampleBindings; texture->sampledUnitMask |= (1u<<unit); }
     }
     g_lastDrawFbo=fbo;
+    if (camera) {
+        ++g_cameraDrawCalls;
+        if (fbo == 0) ++g_cameraDefaultFboDraws;
+        else ++g_cameraOtherFboDraws;
+    }
     for(int i=0;i<4;++i) g_lastDrawViewport[i]=vp[i];
     g_lastDrawProgram=(GLuint)program;
     DrawTargetInfo* empty=NULL;
@@ -111,6 +120,7 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
     if(target==GL_FRAMEBUFFER || target==GL_READ_FRAMEBUFFER) g_currentReadFbo=framebuffer;
     ++g_framebufferBindCalls;
+    if (g_activeCamera) ++g_cameraFramebufferBinds;
 }
 
 SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
@@ -119,6 +129,7 @@ SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
     g_currentViewport[0]=x; g_currentViewport[1]=y;
     g_currentViewport[2]=width; g_currentViewport[3]=height;
     ++g_viewportCalls;
+    if (g_activeCamera) ++g_cameraViewportChanges;
 }
 SDECL_HOOK(void, GlActiveTexture, GLenum texture)
 {
@@ -153,6 +164,7 @@ SDECL_HOOK(void, GlClear, GLbitfield mask)
 {
     GlClear(mask);
     ++g_clearCalls;
+    if (g_activeCamera) ++g_cameraClearCalls;
     g_lastClearMask=mask;
 }
 
@@ -206,12 +218,24 @@ SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
     ++g_cameraBeginCalls;
     g_lastCameraBegin = (uintptr_t)camera;
     g_activeCamera = (uintptr_t)camera;
+    GLint fbo = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_VIEWPORT, g_cameraBeginViewport);
+    g_cameraBeginFbo = (GLuint)fbo;
     return result;
 }
 
 SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 {
+    GLint fboBefore = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fboBefore);
+    glGetIntegerv(GL_VIEWPORT, g_cameraEndViewportBefore);
+    g_cameraEndFboBefore = (GLuint)fboBefore;
     int result = RwOpenGLCameraEndUpdate(self, camera, flags);
+    GLint fboAfter = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fboAfter);
+    glGetIntegerv(GL_VIEWPORT, g_cameraEndViewportAfter);
+    g_cameraEndFboAfter = (GLuint)fboAfter;
     ++g_cameraEndCalls;
     g_lastCameraEnd = (uintptr_t)camera;
     if (g_activeCamera == (uintptr_t)camera) g_activeCamera = 0;
@@ -420,6 +444,19 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"RwCameraBeginUpdate calls: %u last camera=%p\n", g_cameraBeginCalls, (void*)g_lastCameraBegin);
     fprintf(f,"RwCameraEndUpdate calls: %u last camera=%p\n", g_cameraEndCalls, (void*)g_lastCameraEnd);
     fprintf(f,"Active camera at snapshot: %p\n", (void*)g_activeCamera);
+    fprintf(f,"Camera draw calls: %u (default FBO=%u, non-default FBO=%u)\n",
+        g_cameraDrawCalls, g_cameraDefaultFboDraws, g_cameraOtherFboDraws);
+    fprintf(f,"Camera GL state changes: framebuffer binds=%u viewport changes=%u clears=%u\n",
+        g_cameraFramebufferBinds, g_cameraViewportChanges, g_cameraClearCalls);
+    fprintf(f,"Camera begin: FBO=%u viewport=%d,%d %dx%d\n", g_cameraBeginFbo,
+        g_cameraBeginViewport[0], g_cameraBeginViewport[1],
+        g_cameraBeginViewport[2], g_cameraBeginViewport[3]);
+    fprintf(f,"Camera end before original: FBO=%u viewport=%d,%d %dx%d\n",
+        g_cameraEndFboBefore, g_cameraEndViewportBefore[0], g_cameraEndViewportBefore[1],
+        g_cameraEndViewportBefore[2], g_cameraEndViewportBefore[3]);
+    fprintf(f,"Camera end after original: FBO=%u viewport=%d,%d %dx%d\n",
+        g_cameraEndFboAfter, g_cameraEndViewportAfter[0], g_cameraEndViewportAfter[1],
+        g_cameraEndViewportAfter[2], g_cameraEndViewportAfter[3]);
     fprintf(f,"\n[GTASA GL Resource Trace]\n");
     fprintf(f,"Draw framebuffer at sample: %d\nRead framebuffer at sample: %d\n",drawFbo,readFbo);
     fprintf(f,"Viewport at sample: %d x %d (%d,%d)\n",viewport[2],viewport[3],viewport[0],viewport[1]);
