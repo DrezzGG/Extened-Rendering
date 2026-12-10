@@ -121,32 +121,46 @@ SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const 
 }
 
 
-// Select is a static class method: its actual arguments are target + clear.
-// The previous wrapper incorrectly added a synthetic "this" argument.
-SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
+// ABI verified from the supplied ARM32 libGTASA.so disassembly.
+// RQRenderTarget::Select is a non-static method: this, target, clear.
+SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
 {
-    RqRenderTargetSelect(target, clear);
+    RqRenderTargetSelect(self, target, clear);
     ++g_rqSelectCalls;
     g_lastRwTargetSelected = (uintptr_t)target;
     g_currentRwTarget = (uintptr_t)target;
 }
 
-SDECL_HOOK(void*, RwCameraBeginUpdate, void* camera)
+// The public camera wrappers are 4-byte stubs in this binary.
+// Trace the actual GLES camera boundary: this, camera, flags.
+SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
 {
-    void* result = RwCameraBeginUpdate(camera);
+    int result = RwOpenGLCameraBeginUpdate(self, camera, flags);
     ++g_cameraBeginCalls;
     g_lastCameraBegin = (uintptr_t)camera;
     g_activeCamera = (uintptr_t)camera;
     return result;
 }
 
-SDECL_HOOK(void*, RwCameraEndUpdate, void* camera)
+SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 {
-    void* result = RwCameraEndUpdate(camera);
+    int result = RwOpenGLCameraEndUpdate(self, camera, flags);
     ++g_cameraEndCalls;
     g_lastCameraEnd = (uintptr_t)camera;
     if (g_activeCamera == (uintptr_t)camera) g_activeCamera = 0;
     return result;
+}
+
+// Viewport is a static method in this binary: x, y, width, height.
+SDECL_HOOK(void, RqRenderTargetViewport, int x, int y,
+    unsigned int width, unsigned int height)
+{
+    RqRenderTargetViewport(x, y, width, height);
+    ++g_rqViewportCalls;
+    g_rqLastViewportX = x;
+    g_rqLastViewportY = y;
+    g_rqLastViewportW = width;
+    g_rqLastViewportH = height;
 }
 
 static void RecordCaller(void* address)
@@ -291,28 +305,31 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     }
 
     const char* selectSymbol = "_ZN14RQRenderTarget6SelectEPS_b";
-    const char* cameraBeginSymbol = "_Z22RwCameraBeginUpdateP8RwCamera";
-    const char* cameraEndSymbol = "_Z17RwCameraEndUpdateP8RwCamera";
+    const char* viewportSymbol = "_ZN14RQRenderTarget8ViewportEiijj";
+    const char* cameraBeginSymbol = "_Z26_rwOpenGLCameraBeginUpdatePvS_i";
+    const char* cameraEndSymbol = "_Z24_rwOpenGLCameraEndUpdatePvS_i";
 
     uintptr_t selectAddress = aml->GetSym(gameHandle, selectSymbol);
+    uintptr_t viewportAddress = aml->GetSym(gameHandle, viewportSymbol);
     uintptr_t cameraBeginAddress = aml->GetSym(gameHandle, cameraBeginSymbol);
     uintptr_t cameraEndAddress = aml->GetSym(gameHandle, cameraEndSymbol);
 
-    logger->Info("[AML FSR] Symbol probe RQRenderTarget::Select=%p",
-        (void*)selectAddress);
-    logger->Info("[AML FSR] Symbol probe RwCameraBeginUpdate=%p",
-        (void*)cameraBeginAddress);
-    logger->Info("[AML FSR] Symbol probe RwCameraEndUpdate=%p",
-        (void*)cameraEndAddress);
+    logger->Info("[AML FSR] Symbol probe RQRenderTarget::Select=%p", (void*)selectAddress);
+    logger->Info("[AML FSR] Symbol probe RQRenderTarget::Viewport=%p", (void*)viewportAddress);
+    logger->Info("[AML FSR] Symbol probe _rwOpenGLCameraBeginUpdate=%p", (void*)cameraBeginAddress);
+    logger->Info("[AML FSR] Symbol probe _rwOpenGLCameraEndUpdate=%p", (void*)cameraEndAddress);
 
     if (selectAddress) { HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol); }
-    else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found; target trace unavailable");
+    else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found");
 
-    if (cameraBeginAddress) { HOOKSYM(RwCameraBeginUpdate, gameHandle, cameraBeginSymbol); }
-    else logger->Info("[AML FSR] RwCameraBeginUpdate symbol absent; camera-begin trace skipped");
+    if (viewportAddress) { HOOKSYM(RqRenderTargetViewport, gameHandle, viewportSymbol); }
+    else logger->Info("[AML FSR] RQRenderTarget::Viewport symbol absent");
 
-    if (cameraEndAddress) { HOOKSYM(RwCameraEndUpdate, gameHandle, cameraEndSymbol); }
-    else logger->Info("[AML FSR] RwCameraEndUpdate symbol absent; camera-end trace skipped");
+    if (cameraBeginAddress) { HOOKSYM(RwOpenGLCameraBeginUpdate, gameHandle, cameraBeginSymbol); }
+    else logger->Info("[AML FSR] _rwOpenGLCameraBeginUpdate symbol absent");
+
+    if (cameraEndAddress) { HOOKSYM(RwOpenGLCameraEndUpdate, gameHandle, cameraEndSymbol); }
+    else logger->Info("[AML FSR] _rwOpenGLCameraEndUpdate symbol absent");
 }
 
 void AppendRenderTraceDiagnostic()
@@ -326,6 +343,7 @@ void AppendRenderTraceDiagnostic()
     glGetIntegerv(GL_VIEWPORT,viewport);
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
     fprintf(f,"RQRenderTarget::Select calls: %u\n", g_rqSelectCalls);
+    fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
     fprintf(f,"RQRenderTarget selected=%p current=%p\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget);
     fprintf(f,"RwCameraBeginUpdate calls: %u last camera=%p\n", g_cameraBeginCalls, (void*)g_lastCameraBegin);
     fprintf(f,"RwCameraEndUpdate calls: %u last camera=%p\n", g_cameraEndCalls, (void*)g_lastCameraEnd);
@@ -390,6 +408,9 @@ void AppendRenderTraceDiagnostic()
     g_lastCameraBegin=g_lastCameraEnd=0;
     g_cameraBeginCalls=g_cameraEndCalls=0;
     g_rqSelectCalls=0;
+    g_rqViewportCalls=0;
+    g_rqLastViewportX=g_rqLastViewportY=0;
+    g_rqLastViewportW=g_rqLastViewportH=0;
     memset(g_currentViewport,0,sizeof(g_currentViewport));
     g_callsFromGTASA=g_callsFromOther=g_callsUnknown=0;
 }
