@@ -3,6 +3,7 @@
 #include <GLES3/gl3.h>
 #include <cstdio>
 #include <cstring>
+#include <stdint.h>
 #include <dlfcn.h>
 #include "renderer_config.h"
 
@@ -22,6 +23,69 @@ static GLbitfield g_lastBlitMask = 0;
 static GLuint g_lastTexture = 0, g_lastFbo = 0, g_lastRenderbuffer = 0;
 static unsigned int g_callsFromGTASA = 0, g_callsFromOther = 0, g_callsUnknown = 0;
 static char g_lastCaller[256] = "unknown";
+
+struct DrawTargetInfo {
+    GLuint fbo;
+    GLint viewport[4];
+    GLuint program;
+    unsigned int draws;
+    GLenum lastMode;
+    GLsizei lastCount;
+    uintptr_t firstCaller;
+    bool used;
+};
+static DrawTargetInfo g_drawTargets[32] = {};
+static unsigned int g_framebufferBindCalls = 0;
+static unsigned int g_drawArraysCalls = 0, g_drawElementsCalls = 0;
+static GLuint g_lastDrawFbo = 0;
+static GLint g_lastDrawViewport[4] = {};
+static GLuint g_lastDrawProgram = 0;
+
+static void RecordDrawTarget(GLenum mode, GLsizei count)
+{
+    GLint fbo=0, vp[4]={}, program=0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_VIEWPORT, vp);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+    g_lastDrawFbo=(GLuint)fbo;
+    for(int i=0;i<4;++i) g_lastDrawViewport[i]=vp[i];
+    g_lastDrawProgram=(GLuint)program;
+    DrawTargetInfo* empty=NULL;
+    for(unsigned int i=0;i<32;++i) {
+        DrawTargetInfo& d=g_drawTargets[i];
+        if(d.used && d.fbo==(GLuint)fbo && d.viewport[0]==vp[0] &&
+           d.viewport[1]==vp[1] && d.viewport[2]==vp[2] && d.viewport[3]==vp[3] &&
+           d.program==(GLuint)program) {
+            ++d.draws; d.lastMode=mode; d.lastCount=count; return;
+        }
+        if(!d.used && !empty) empty=&d;
+    }
+    if(empty) {
+        empty->used=true; empty->fbo=(GLuint)fbo; empty->program=(GLuint)program;
+        for(int i=0;i<4;++i) empty->viewport[i]=vp[i];
+        empty->draws=1; empty->lastMode=mode; empty->lastCount=count;
+        empty->firstCaller=(uintptr_t)__builtin_return_address(0);
+    }
+}
+
+SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
+{
+    GlBindFramebuffer(target, framebuffer);
+    ++g_framebufferBindCalls;
+}
+SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
+{
+    GlDrawArrays(mode, first, count);
+    ++g_drawArraysCalls;
+    RecordDrawTarget(mode,count);
+}
+SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
+{
+    GlDrawElements(mode,count,type,indices);
+    ++g_drawElementsCalls;
+    RecordDrawTarget(mode,count);
+}
+
 
 static void RecordCaller(void* address)
 {
@@ -143,6 +207,9 @@ SDECL_HOOK(void, GlBlitFramebuffer, GLint sx0, GLint sy0, GLint sx1, GLint sy1,
 void InstallRenderTraceHooks(void* glHandle)
 {
     if (!glHandle) return;
+    HOOKSYM(GlBindFramebuffer, glHandle, "glBindFramebuffer");
+    HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
+    HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
     HOOKSYM(GlTexImage2D, glHandle, "glTexImage2D");
     HOOKSYM(GlTexStorage2D, glHandle, "glTexStorage2D");
     HOOKSYM(GlFramebufferTexture2D, glHandle, "glFramebufferTexture2D");
@@ -167,6 +234,23 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"glTexImage2D calls: %u\nglTexStorage2D calls: %u\n",g_texImageCalls,g_texStorageCalls);
     fprintf(f,"glFramebufferTexture2D calls: %u\nglFramebufferRenderbuffer calls: %u\n",g_fboTextureAttachCalls,g_fboRenderbufferAttachCalls);
     fprintf(f,"glRenderbufferStorage calls: %u\nglBlitFramebuffer calls: %u\n",g_renderbufferStorageCalls,g_blitCalls);
+
+    fprintf(f,"glBindFramebuffer calls: %u\nglDrawArrays calls: %u\nglDrawElements calls: %u\n",
+        g_framebufferBindCalls,g_drawArraysCalls,g_drawElementsCalls);
+    fprintf(f,"Last draw target: FBO=%u viewport=%d,%d %dx%d program=%u\n",
+        g_lastDrawFbo,g_lastDrawViewport[0],g_lastDrawViewport[1],
+        g_lastDrawViewport[2],g_lastDrawViewport[3],g_lastDrawProgram);
+    fprintf(f,"Draw target groups (FBO + viewport + program):\n");
+    for(unsigned int i=0;i<32;++i) if(g_drawTargets[i].used) {
+        DrawTargetInfo& d=g_drawTargets[i];
+        Dl_info callerInfo={};
+        const char* caller="unknown";
+        if(d.firstCaller && dladdr((void*)d.firstCaller,&callerInfo)!=0 && callerInfo.dli_fname)
+            caller=callerInfo.dli_fname;
+        fprintf(f,"  DRAW FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s\n",
+            d.fbo,d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.program,
+            d.draws,(unsigned int)d.lastMode,d.lastCount,caller);
+    }
     fprintf(f,"Last texture id: %u\nLast FBO id: %u\nLast renderbuffer id: %u\n",g_lastTexture,g_lastFbo,g_lastRenderbuffer);
     if (g_blitCalls) fprintf(f,"Last blit src: %d,%d -> %d,%d; dst: %d,%d -> %d,%d; mask=0x%X\n",
         g_lastBlitSrc[0],g_lastBlitSrc[1],g_lastBlitSrc[2],g_lastBlitSrc[3],
@@ -193,5 +277,9 @@ void AppendRenderTraceDiagnostic()
     fclose(f);
     g_texImageCalls=g_texStorageCalls=g_fboTextureAttachCalls=g_fboRenderbufferAttachCalls=0;
     g_renderbufferStorageCalls=g_blitCalls=0;
+    g_framebufferBindCalls=g_drawArraysCalls=g_drawElementsCalls=0;
+    memset(g_drawTargets,0,sizeof(g_drawTargets));
+    g_lastDrawFbo=g_lastDrawProgram=0;
+    memset(g_lastDrawViewport,0,sizeof(g_lastDrawViewport));
     g_callsFromGTASA=g_callsFromOther=g_callsUnknown=0;
 }
