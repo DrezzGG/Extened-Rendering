@@ -65,6 +65,18 @@ static unsigned int g_drawTargetOverflow = 0;
 static unsigned int g_textureMetadataQueries = 0, g_textureMetadataRecovered = 0, g_textureMetadataMisses = 0;
 static unsigned int g_framebufferBindCalls = 0;
 static unsigned int g_viewportCalls = 0, g_activeTextureCalls = 0, g_bindTextureCalls = 0;
+struct RenderCallsiteInfo {
+    uintptr_t caller;
+    uintptr_t moduleOffset;
+    char module[96];
+    GLenum eventType;
+    GLenum target;
+    GLuint framebuffer;
+    GLint viewport[4];
+    unsigned int calls;
+    bool used;
+};
+static RenderCallsiteInfo g_renderCallsites[96];
 static unsigned int g_clearCalls = 0, g_scissorCalls = 0, g_deleteTextureCalls = 0;
 static GLbitfield g_lastClearMask = 0;
 static GLint g_lastScissor[4] = {};
@@ -138,6 +150,41 @@ static int g_rqLastViewportX = 0, g_rqLastViewportY = 0;
 static unsigned int g_rqLastViewportW = 0, g_rqLastViewportH = 0;
 
 static void RecordCaller(void* address);
+
+static void RecordRenderCallsite(uintptr_t caller, GLenum eventType, GLenum target,
+    GLuint framebuffer, const GLint* viewport)
+{
+    Dl_info info = {};
+    const char* module = "unknown";
+    uintptr_t offset = 0;
+    if (caller && dladdr((void*)caller, &info) != 0 && info.dli_fname) {
+        module = strrchr(info.dli_fname, '/');
+        module = module ? module + 1 : info.dli_fname;
+        if (info.dli_fbase) offset = caller - (uintptr_t)info.dli_fbase;
+    }
+    RenderCallsiteInfo* empty = NULL;
+    for (unsigned int i = 0; i < 96; ++i) {
+        RenderCallsiteInfo& entry = g_renderCallsites[i];
+        if (entry.used && entry.caller == caller && entry.eventType == eventType &&
+            entry.target == target && entry.framebuffer == framebuffer &&
+            entry.viewport[0] == viewport[0] && entry.viewport[1] == viewport[1] &&
+            entry.viewport[2] == viewport[2] && entry.viewport[3] == viewport[3]) {
+            ++entry.calls;
+            return;
+        }
+        if (!entry.used && !empty) empty = &entry;
+    }
+    if (!empty) return;
+    empty->used = true;
+    empty->caller = caller;
+    empty->moduleOffset = offset;
+    snprintf(empty->module, sizeof(empty->module), "%s", module);
+    empty->eventType = eventType;
+    empty->target = target;
+    empty->framebuffer = framebuffer;
+    memcpy(empty->viewport, viewport, sizeof(empty->viewport));
+    empty->calls = 1;
+}
 
 static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 {
@@ -215,19 +262,24 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlBindFramebuffer(target, framebuffer);
     if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
     if(target==GL_FRAMEBUFFER || target==GL_READ_FRAMEBUFFER) g_currentReadFbo=framebuffer;
     ++g_framebufferBindCalls;
+    RecordRenderCallsite(caller, 1, target, framebuffer, g_currentViewport);
     if (g_activeCamera) ++g_cameraFramebufferBinds;
 }
 
 SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
 {
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlViewport(x,y,width,height);
     g_currentViewport[0]=x; g_currentViewport[1]=y;
     g_currentViewport[2]=width; g_currentViewport[3]=height;
     ++g_viewportCalls;
+    RecordRenderCallsite(caller, 2, (GLenum)g_currentDrawFbo,
+        g_currentDrawFbo, g_currentViewport);
     if (g_activeCamera) {
         ++g_cameraViewportChanges;
         if (g_activeCameraSession) {
@@ -749,6 +801,16 @@ void AppendRenderTraceDiagnostic()
         g_lastScissor[0],g_lastScissor[1],g_lastScissor[2],g_lastScissor[3]);
     fprintf(f,"glDrawArrays calls: %u\nglDrawElements calls: %u\n",
         g_drawArraysCalls,g_drawElementsCalls);
+    fprintf(f,"\\n[GL Render Callsite Groups]\\n");
+    fprintf(f,"Event 1=glBindFramebuffer, 2=glViewport; offsets are relative to module base.\\n");
+    for (unsigned int i = 0; i < 96; ++i) {
+        const RenderCallsiteInfo& entry = g_renderCallsites[i];
+        if (!entry.used) continue;
+        fprintf(f,"event=%u module=%s offset=0x%X target=0x%X fbo=%u viewport=%d,%d %dx%d calls=%u\\n",
+            (unsigned int)entry.eventType, entry.module, (unsigned int)entry.moduleOffset,
+            (unsigned int)entry.target, entry.framebuffer, entry.viewport[0],
+            entry.viewport[1], entry.viewport[2], entry.viewport[3], entry.calls);
+    }
     fprintf(f,"Texture metadata late observations: %u recovered by query: %u unresolved: %u\n",
         g_textureMetadataQueries,g_textureMetadataRecovered,g_textureMetadataMisses);
     fprintf(f,"Texture unit snapshot (2D): active=0x%X\n",(unsigned int)g_activeTextureUnit);
