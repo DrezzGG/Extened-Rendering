@@ -198,7 +198,7 @@ void InitializeRendererConfig()
     int legacyScale = -1;
     bool hasExplicitPreset = false;
     bool hasExplicitScale = false;
-    while (fgets(line, sizeof(line), file)
+    while (fgets(line, sizeof(line), file))
     {
         char key[64] = {};
         char value[128] = {};
