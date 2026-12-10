@@ -221,7 +221,7 @@ void InitializeRendererConfig()
         {
             float parsed = (float)atof(value);
             int v = parsed <= 1.0f ? (int)(parsed * 100.0f + 0.5f) : (int)(parsed + 0.5f);
-            if (v >= 50 && v <= 100) g_fsrScalePercent = v;
+            if (v >= 50 && v <= 99) g_fsrScalePercent = v;
             legacyScale = v;
         }
     }
@@ -357,7 +357,7 @@ bool SetFSRSharpnessPercent(int percent)
 
 bool SetFSRScalePercent(int percent)
 {
-    if (percent < 50 || percent > 100) return false;
+    if (percent < 50 || percent > 99) return false;
     g_fsrScalePercent = percent;
     return true;
 }
