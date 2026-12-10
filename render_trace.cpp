@@ -251,7 +251,7 @@ static TextureInfo* FindTexture(GLuint id, bool create)
         if (g_textures[i].used && g_textures[i].id == id) return &g_textures[i];
         if (!g_textures[i].used && !empty) empty = &g_textures[i];
     }
-    if (create && empty) { empty->used=true; empty->id=id; return empty; }
+    if (create && empty) { memset(empty,0,sizeof(*empty)); empty->used=true; empty->id=id; return empty; }
     return NULL;
 }
 static RenderbufferInfo* FindRenderbuffer(GLuint id, bool create)
