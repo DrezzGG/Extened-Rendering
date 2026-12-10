@@ -1,4 +1,4 @@
-name: Build BetterRenderingES3.2
+name: Build BetterRenderingES3.2 # FSR/unlock-fps compile retry
 
 on:
   workflow_dispatch:
