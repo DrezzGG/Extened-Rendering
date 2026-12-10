@@ -1,4 +1,4 @@
-name: Build Better Rendering API
+name: Build GLES 3.2
 on:
   workflow_dispatch:
   push:
@@ -29,19 +29,20 @@ jobs:
           test -f main.cpp
           test -f egl_hook.cpp
           test -f renderer_config.cpp
+          test -f renderer_config.h
           test -f Application.mk
       - name: Build ARM32 and ARM64
         run: |
           mkdir -p output
           $ANDROID_NDK_HOME/ndk-build NDK_PROJECT_PATH=. APP_BUILD_SCRIPT=Android.mk NDK_APPLICATION_MK=Application.mk NDK_OUT=build/obj NDK_LIBS_OUT=build/libs
-          cp build/libs/armeabi-v7a/libBetterRenderingApi.so output/libBetterRenderingApi32.so
-          cp build/libs/arm64-v8a/libBetterRenderingApi.so output/libBetterRenderingApi64.so
+          cp build/libs/armeabi-v7a/libGLES32.so output/libGLES3.2_32.so
+          cp build/libs/arm64-v8a/libGLES32.so output/libGLES3.2_64.so
       - name: Verify output
         run: |
-          test -s output/libBetterRenderingApi32.so
-          test -s output/libBetterRenderingApi64.so
+          test -s output/libGLES3.2_32.so
+          test -s output/libGLES3.2_64.so
           file output/*.so
       - uses: actions/upload-artifact@v4
         with:
-          name: BetterRenderingApi-ARM32-ARM64
+          name: GLES3.2-ARM32-ARM64
           path: output/
