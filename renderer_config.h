@@ -14,5 +14,7 @@ const char* GetRenderAPIName(RenderAPI api);
 // Resolves a writable plugin file path. Creates the configs directory when needed.
 bool GetRendererFilePath(const char* relativePath, char* output, unsigned int outputSize);
 void InitializeRendererConfig();
+void WriteRendererDiagnostic(const char* stage, const char* version,
+    const char* renderer, const char* vendor, bool contextCreated, bool fallback);
 bool IsFSRConfigured();
 float GetFSRScale();
