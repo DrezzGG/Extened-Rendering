@@ -383,6 +383,21 @@ SDECL_HOOK(
 
 SDECL_HOOK(
     EGLBoolean,
+    EglSwapInterval,
+    EGLDisplay display,
+    EGLint interval
+)
+{
+    const EGLint appliedInterval = IsUnlockFramerateEnabled() ? 0 : interval;
+    EGLBoolean result = EglSwapInterval(display, appliedInterval);
+    if (IsRenderingLogEnabled() && appliedInterval != interval)
+        WriteRenderingLog("eglSwapInterval: requested=%d applied=%d (unlock enabled)\\n",
+                          interval, appliedInterval);
+    return result;
+}
+
+SDECL_HOOK(
+    EGLBoolean,
     EglSwapBuffers,
     EGLDisplay display,
     EGLSurface surface
@@ -438,6 +453,7 @@ void InstallEGLCreateContextHook()
     HOOKSYM(EglCreateContext, handle, "eglCreateContext");
     HOOKSYM(EglMakeCurrent, handle, "eglMakeCurrent");
     HOOKSYM(EglSwapBuffers, handle, "eglSwapBuffers");
+    HOOKSYM(EglSwapInterval, handle, "eglSwapInterval");
 
     logger->Info("[OpenGL3.2] EGL context and runtime frame diagnostic hooks installed");
 }
