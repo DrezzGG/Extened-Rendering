@@ -26,6 +26,7 @@ struct TextureInfo {
     GLint firstUseViewport[4], lastUseViewport[4];
     uintptr_t firstUseCamera, lastUseCamera, firstUseRwTarget, lastUseRwTarget;
     uintptr_t firstUseCaller, lastUseCaller;
+    uintptr_t firstAllocationCaller, lastAllocationCaller;
     unsigned int firstUseUnit, lastUseUnit;
     bool hasDrawUse, used;
 };
@@ -604,13 +605,18 @@ SDECL_HOOK(void, GlTexImage2D, GLenum target, GLint level, GLint internalformat,
     GLsizei width, GLsizei height, GLint border, GLenum format, GLenum type, const void* pixels)
 {
     if (!g_captureRenderDiagnostics) { GlTexImage2D(target, level, internalformat, width, height, border, format, type, pixels); return; }
-    RecordCaller(__builtin_return_address(0));
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    RecordCaller((void*)caller);
     GlTexImage2D(target, level, internalformat, width, height, border, format, type, pixels);
     ++g_texImageCalls;
     if (target == GL_TEXTURE_2D) {
         GLint bound=0; glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
         TextureInfo* t=FindTexture((GLuint)bound, true);
-        if (t) { t->width=width; t->height=height; t->format=(GLenum)internalformat; }
+        if (t) {
+            t->width=width; t->height=height; t->format=(GLenum)internalformat;
+            if (!t->firstAllocationCaller) t->firstAllocationCaller=caller;
+            t->lastAllocationCaller=caller;
+        }
         g_lastTexture=(GLuint)bound;
     }
 }
@@ -618,13 +624,18 @@ SDECL_HOOK(void, GlTexStorage2D, GLenum target, GLsizei levels, GLenum internalf
     GLsizei width, GLsizei height)
 {
     if (!g_captureRenderDiagnostics) { GlTexStorage2D(target, levels, internalformat, width, height); return; }
-    RecordCaller(__builtin_return_address(0));
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    RecordCaller((void*)caller);
     GlTexStorage2D(target, levels, internalformat, width, height);
     ++g_texStorageCalls;
     if (target == GL_TEXTURE_2D) {
         GLint bound=0; glGetIntegerv(GL_TEXTURE_BINDING_2D, &bound);
         TextureInfo* t=FindTexture((GLuint)bound, true);
-        if (t) { t->width=width; t->height=height; t->format=internalformat; }
+        if (t) {
+            t->width=width; t->height=height; t->format=internalformat;
+            if (!t->firstAllocationCaller) t->firstAllocationCaller=caller;
+            t->lastAllocationCaller=caller;
+        }
         g_lastTexture=(GLuint)bound;
     }
 }
@@ -968,9 +979,10 @@ void AppendRenderTraceDiagnostic()
         if (best<0) break;
         textureRankPrinted[best]=true;
         TextureInfo& t=g_textures[best];
-        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X first(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p) last(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p)\n",
+        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X allocFirst=%p allocLast=%p first(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p) last(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p)\n",
             rank+1,t.id,t.width,t.height,(unsigned int)t.format,
             t.sampleBindings,t.sampledUnitMask,
+            (void*)t.firstAllocationCaller,(void*)t.lastAllocationCaller,
             t.firstUseFbo,t.firstUseViewport[2],t.firstUseViewport[3],t.firstUseProgram,t.firstUseUnit,
             (void*)t.firstUseCamera,(void*)t.firstUseRwTarget,(void*)t.firstUseCaller,
             t.lastUseFbo,t.lastUseViewport[2],t.lastUseViewport[3],t.lastUseProgram,t.lastUseUnit,
