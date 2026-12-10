@@ -459,6 +459,17 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     GLint oldSamplerUnit1 = 0;
     GLboolean scissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
 
+    GLenum firstPipelineError = GL_NO_ERROR;
+    char firstPipelineStage[80] = {};
+    auto CheckPipelineStage = [&](const char* stage) {
+        GLenum e = glGetError();
+        if (e != GL_NO_ERROR && firstPipelineError == GL_NO_ERROR) {
+            firstPipelineError = e;
+            snprintf(firstPipelineStage, sizeof(firstPipelineStage), "%s", stage);
+        }
+        while (glGetError() != GL_NO_ERROR) {}
+    };
+
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
     glGetIntegerv(GL_CURRENT_PROGRAM, &oldProgram);
@@ -474,11 +485,13 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glGetIntegeri_v(GL_IMAGE_BINDING_ACCESS, 2, &oldImageAccess);
     glGetIntegeri_v(GL_IMAGE_BINDING_FORMAT, 2, &oldImageFormat);
     glGetIntegeri_v(GL_SAMPLER_BINDING, 1, &oldSamplerUnit1);
+    CheckPipelineStage("indexed state queries");
 
     glActiveTexture(GL_TEXTURE1);
     // The host game may have a sampler object bound to unit 1. Sampler objects
     // override texture parameters, so detach it while FSR samples its inputs.
     glBindSampler(1, 0);
+    CheckPipelineStage("detach sampler unit 1");
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
     glBindTexture(GL_TEXTURE_2D, sourceTexture);
     glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &oldMinFilter);
@@ -489,10 +502,12 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    CheckPipelineStage("source texture parameters");
 
     glBindBuffer(GL_UNIFORM_BUFFER, g_constantsBuffer);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(constants), &constants, GL_STREAM_DRAW);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, g_constantsBuffer);
+    CheckPipelineStage("uniform buffer setup");
 
     const GLuint groupsX = (GLuint)((outputWidth + 15) / 16);
     const GLuint groupsY = (GLuint)((outputHeight + 15) / 16);
@@ -503,6 +518,7 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glBindImageTexture(2, g_intermediateTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
     glDispatchCompute(groupsX, groupsY, 1);
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+    CheckPipelineStage("EASU dispatch and barrier");
 
     // Pass 2: AMD RCAS contrast-adaptive sharpening, writing to a distinct target.
     glUseProgram(g_rcasProgram);
@@ -511,6 +527,7 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glDispatchCompute(groupsX, groupsY, 1);
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT |
                     GL_TEXTURE_FETCH_BARRIER_BIT);
+    CheckPipelineStage("RCAS dispatch and barrier");
 
     // Present the upscaled result into the caller-selected framebuffer.
     glDisable(GL_SCISSOR_TEST);
@@ -519,6 +536,7 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glBlitFramebuffer(0, 0, outputWidth, outputHeight,
                       0, 0, outputWidth, outputHeight,
                       GL_COLOR_BUFFER_BIT, GL_LINEAR);
+    CheckPipelineStage("final framebuffer blit");
 
     // Restore the GL state touched by the two compute passes and final blit.
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
@@ -541,12 +559,13 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     glViewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3]);
     glScissor(oldScissorBox[0], oldScissorBox[1], oldScissorBox[2], oldScissorBox[3]);
     if (scissorEnabled) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    CheckPipelineStage("GL state restoration");
 
-    GLenum error = glGetError();
+    GLenum error = firstPipelineError;
     if (error != GL_NO_ERROR)
     {
         char message[128] = {};
-        snprintf(message, sizeof(message), "OpenGL error after EASU/RCAS pipeline: 0x%X", (unsigned int)error);
+        snprintf(message, sizeof(message), "OpenGL error at %s: 0x%X", firstPipelineStage[0] ? firstPipelineStage : "pipeline", (unsigned int)error);
         SetError(message);
         return false;
     }
