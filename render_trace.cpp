@@ -34,12 +34,21 @@ struct TextureInfo {
 };
 struct AttachmentInfo { GLuint fbo; GLenum attachment; GLuint object; GLenum objectType; bool used; };
 struct RenderbufferInfo { GLuint id; GLsizei width, height; GLenum format; bool used; };
+struct FramebufferInfo {
+    GLuint id;
+    uintptr_t generationCaller, generationOffset, lastBindCaller;
+    char generationModule[64];
+    unsigned int bindCalls;
+    bool used;
+};
 
 static TextureInfo* FindTexture(GLuint id, bool create);
 
 static TextureInfo g_textures[1024] = {};
 static AttachmentInfo g_attachments[128] = {};
 static RenderbufferInfo g_renderbuffers[64] = {};
+static FramebufferInfo g_framebuffers[128] = {};
+static unsigned int g_framebufferGenCalls = 0;
 static unsigned int g_texImageCalls = 0, g_texStorageCalls = 0;
 static unsigned int g_fboTextureAttachCalls = 0, g_fboRenderbufferAttachCalls = 0;
 static unsigned int g_renderbufferStorageCalls = 0, g_blitCalls = 0;
@@ -281,6 +290,8 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     GlBindFramebuffer(target, framebuffer);
     if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
     if(target==GL_FRAMEBUFFER || target==GL_READ_FRAMEBUFFER) g_currentReadFbo=framebuffer;
+    FramebufferInfo* fbInfo = FindFramebuffer(framebuffer, true);
+    if (fbInfo) { fbInfo->lastBindCaller = caller; ++fbInfo->bindCalls; }
     ++g_framebufferBindCalls;
     RecordRenderCallsite(caller, 1, target, framebuffer, g_currentViewport);
     if (g_activeCamera) ++g_cameraFramebufferBinds;
@@ -578,6 +589,45 @@ static TextureInfo* FindTexture(GLuint id, bool create)
     if (create && empty) { memset(empty,0,sizeof(*empty)); empty->used=true; empty->id=id; return empty; }
     return NULL;
 }
+static FramebufferInfo* FindFramebuffer(GLuint id, bool create)
+{
+    if (!id) return NULL;
+    FramebufferInfo* empty = NULL;
+    for (unsigned int i=0; i<128; ++i) {
+        if (g_framebuffers[i].used && g_framebuffers[i].id == id) return &g_framebuffers[i];
+        if (!g_framebuffers[i].used && !empty) empty = &g_framebuffers[i];
+    }
+    if (create && empty) {
+        memset(empty, 0, sizeof(*empty));
+        empty->used = true; empty->id = id;
+        return empty;
+    }
+    return NULL;
+}
+static void RecordFramebufferGeneration(GLuint id, uintptr_t caller)
+{
+    FramebufferInfo* info = FindFramebuffer(id, true);
+    if (!info) return;
+    info->generationCaller = caller;
+    Dl_info moduleInfo = {};
+    if (dladdr((void*)caller, &moduleInfo) != 0 && moduleInfo.dli_fname) {
+        const char* name = strrchr(moduleInfo.dli_fname, '/');
+        name = name ? name + 1 : moduleInfo.dli_fname;
+        snprintf(info->generationModule, sizeof(info->generationModule), "%s", name);
+        if (moduleInfo.dli_fbase)
+            info->generationOffset = caller - (uintptr_t)moduleInfo.dli_fbase;
+    }
+}
+SDECL_HOOK(void, GlGenFramebuffers, GLsizei count, GLuint* framebuffers)
+{
+    if (!g_captureRenderDiagnostics) { GlGenFramebuffers(count, framebuffers); return; }
+    const uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    GlGenFramebuffers(count, framebuffers);
+    ++g_framebufferGenCalls;
+    if (!framebuffers || count <= 0) return;
+    for (GLsizei i=0; i<count; ++i) RecordFramebufferGeneration(framebuffers[i], caller);
+}
+
 static RenderbufferInfo* FindRenderbuffer(GLuint id, bool create)
 {
     if (!id) return NULL;
@@ -724,6 +774,7 @@ void InstallRenderTraceHooks(void* glHandle)
     logger->Info("[GLES3.2] Trace state seeded: drawFBO=%d readFBO=%d viewport=%dx%d activeTexture=0x%X program=%d",
         drawFbo, readFbo, viewport[2], viewport[3], (unsigned int)active, program);
 
+    HOOKSYM(GlGenFramebuffers, glHandle, "glGenFramebuffers");
     HOOKSYM(GlBindFramebuffer, glHandle, "glBindFramebuffer");
     HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
     HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
@@ -919,6 +970,15 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"glFramebufferTexture2D calls: %u\nglFramebufferRenderbuffer calls: %u\n",g_fboTextureAttachCalls,g_fboRenderbufferAttachCalls);
     fprintf(f,"glRenderbufferStorage calls: %u\nglBlitFramebuffer calls: %u\n",g_renderbufferStorageCalls,g_blitCalls);
 
+    fprintf(f,"glGenFramebuffers calls: %u; generated framebuffer ownership:\\n", g_framebufferGenCalls);
+    for (unsigned int i=0; i<128; ++i) {
+        FramebufferInfo& fb = g_framebuffers[i];
+        if (!fb.used) continue;
+        fprintf(f,"  FBO=%u generatedBy=%s+0x%lx generationCaller=%p bindCalls=%u lastBindCaller=%p\\n",
+            fb.id, fb.generationModule[0] ? fb.generationModule : "unknown",
+            (unsigned long)fb.generationOffset, (void*)fb.generationCaller,
+            fb.bindCalls, (void*)fb.lastBindCaller);
+    }
     fprintf(f,"glBindFramebuffer calls: %u\nglViewport calls: %u\nglActiveTexture calls: %u\nglBindTexture calls: %u\n",
         g_framebufferBindCalls,g_viewportCalls,g_activeTextureCalls,g_bindTextureCalls);
     fprintf(f,"glDeleteTextures calls: %u\nglClear calls: %u lastMask=0x%X\nglScissor calls: %u last=%d,%d %dx%d\n",
