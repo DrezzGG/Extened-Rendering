@@ -42,8 +42,9 @@ SDECL_HOOK(
     if (!extensions || !strstr(extensions, "EGL_KHR_create_context"))
     {
         g_es32ContextCreated = false;
-        g_contextFallback = true;
-        return EglCreateContext(display, config, shared, attributes);
+        g_contextFallback = false;
+        logger->Error("[GLES3.2] EGL_KHR_create_context unavailable; refusing non-ES 3.2 fallback");
+        return EGL_NO_CONTEXT;
     }
 
     EGLint requested[MAX_EGL_ATTRS];
@@ -77,9 +78,9 @@ SDECL_HOOK(
     }
 
     g_es32ContextCreated = false;
-    g_contextFallback = true;
-    logger->Error("[GLES3.2] ES 3.2 failed; fallback to original");
-    return EglCreateContext(display, config, shared, attributes);
+    g_contextFallback = false;
+    logger->Error("[GLES3.2] ES 3.2 context creation failed; no lower-version fallback");
+    return EGL_NO_CONTEXT;
 }
 
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
