@@ -44,17 +44,21 @@ static void LoadConfig(){
     const char* root=aml->GetDataPath();
     if(root&&root[0]){
         int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",root);
-        int l=snprintf(g_log_path,sizeof(g_log_path),"%s/Rendering.log",root);
+        const char* logRoot=aml->GetInternalModsPath();
+        if(logRoot&&logRoot[0]){
+            char dir[1024];
+            int d=snprintf(dir,sizeof(dir),"%s/BetterRendering",logRoot);
+            if(d>0&&(size_t)d<sizeof(dir)&&aml->CreateDirRecursive(dir))
+                snprintf(g_log_path,sizeof(g_log_path),"%s/Rendering.log",dir);
+        }
         if(n<=0||(size_t)n>=sizeof(g_path))g_path[0]=0;
         if(l<=0||(size_t)l>=sizeof(g_log_path))g_log_path[0]=0;
     }
-    if(!g_path[0]||!g_log_path[0]){
+    if(!g_path[0]){
         const char* ext=aml->GetAndroidDataPath();
         if(ext&&ext[0]){
             int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",ext);
-            int l=snprintf(g_log_path,sizeof(g_log_path),"%s/Rendering.log",ext);
             if(n<=0||(size_t)n>=sizeof(g_path))g_path[0]=0;
-            if(l<=0||(size_t)l>=sizeof(g_log_path))g_log_path[0]=0;
         }
     }
     if(!g_path[0]){logger->Error("[Better Rendering] AML config path unavailable");return;}
