@@ -40,20 +40,20 @@ static unsigned int g_drawArraysCalls = 0, g_drawElementsCalls = 0;
 static GLuint g_lastDrawFbo = 0;
 static GLint g_lastDrawViewport[4] = {};
 static GLuint g_lastDrawProgram = 0;
+static GLuint g_currentDrawFbo = 0, g_currentReadFbo = 0, g_currentProgram = 0;
+static GLint g_currentViewport[4] = {};
 
 static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 {
-    GLint fbo=0, vp[4]={}, program=0;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
-    glGetIntegerv(GL_VIEWPORT, vp);
-    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
-    g_lastDrawFbo=(GLuint)fbo;
+    GLint* vp=g_currentViewport;
+    GLuint fbo=g_currentDrawFbo, program=g_currentProgram;
+    g_lastDrawFbo=fbo;
     for(int i=0;i<4;++i) g_lastDrawViewport[i]=vp[i];
     g_lastDrawProgram=(GLuint)program;
     DrawTargetInfo* empty=NULL;
     for(unsigned int i=0;i<32;++i) {
         DrawTargetInfo& d=g_drawTargets[i];
-        if(d.used && d.fbo==(GLuint)fbo && d.viewport[0]==vp[0] &&
+        if(d.used && d.fbo==fbo && d.viewport[0]==vp[0] &&
            d.viewport[1]==vp[1] && d.viewport[2]==vp[2] && d.viewport[3]==vp[3] &&
            d.program==(GLuint)program) {
             ++d.draws; d.lastMode=mode; d.lastCount=count; return;
@@ -61,7 +61,7 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
         if(!d.used && !empty) empty=&d;
     }
     if(empty) {
-        empty->used=true; empty->fbo=(GLuint)fbo; empty->program=(GLuint)program;
+        empty->used=true; empty->fbo=fbo; empty->program=program;
         for(int i=0;i<4;++i) empty->viewport[i]=vp[i];
         empty->draws=1; empty->lastMode=mode; empty->lastCount=count;
         empty->firstCaller=caller;
@@ -71,8 +71,23 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
     GlBindFramebuffer(target, framebuffer);
+    if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
+    if(target==GL_FRAMEBUFFER || target==GL_READ_FRAMEBUFFER) g_currentReadFbo=framebuffer;
     ++g_framebufferBindCalls;
 }
+
+SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
+{
+    GlViewport(x,y,width,height);
+    g_currentViewport[0]=x; g_currentViewport[1]=y;
+    g_currentViewport[2]=width; g_currentViewport[3]=height;
+}
+SDECL_HOOK(void, GlUseProgram, GLuint program)
+{
+    GlUseProgram(program);
+    g_currentProgram=program;
+}
+
 SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 {
     GlDrawArrays(mode, first, count);
@@ -210,6 +225,8 @@ void InstallRenderTraceHooks(void* glHandle)
     HOOKSYM(GlBindFramebuffer, glHandle, "glBindFramebuffer");
     HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
     HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
+    HOOKSYM(GlViewport, glHandle, "glViewport");
+    HOOKSYM(GlUseProgram, glHandle, "glUseProgram");
     HOOKSYM(GlTexImage2D, glHandle, "glTexImage2D");
     HOOKSYM(GlTexStorage2D, glHandle, "glTexStorage2D");
     HOOKSYM(GlFramebufferTexture2D, glHandle, "glFramebufferTexture2D");
@@ -281,5 +298,7 @@ void AppendRenderTraceDiagnostic()
     memset(g_drawTargets,0,sizeof(g_drawTargets));
     g_lastDrawFbo=g_lastDrawProgram=0;
     memset(g_lastDrawViewport,0,sizeof(g_lastDrawViewport));
+    g_currentDrawFbo=g_currentReadFbo=g_currentProgram=0;
+    memset(g_currentViewport,0,sizeof(g_currentViewport));
     g_callsFromGTASA=g_callsFromOther=g_callsUnknown=0;
 }
