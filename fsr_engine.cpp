@@ -523,11 +523,15 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
 
     // Pass 1: AMD EASU edge-adaptive spatial upsampling.
     glUseProgram(g_easuProgram);
+    CheckPipelineStage("EASU glUseProgram");
     glBindTexture(GL_TEXTURE_2D, sourceTexture);
+    CheckPipelineStage("EASU bind source texture");
     glBindImageTexture(2, g_intermediateTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    CheckPipelineStage("EASU bind output image");
     glDispatchCompute(groupsX, groupsY, 1);
+    CheckPipelineStage("EASU glDispatchCompute");
     glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
-    CheckPipelineStage("EASU dispatch and barrier");
+    CheckPipelineStage("EASU glMemoryBarrier");
 
     // Pass 2: AMD RCAS contrast-adaptive sharpening, writing to a distinct target.
     glUseProgram(g_rcasProgram);
