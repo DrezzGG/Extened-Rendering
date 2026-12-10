@@ -106,6 +106,8 @@ struct RenderTargetInfo {
     int colorType;
     uintptr_t auxiliary;
     bool externalDepth;
+    unsigned int selectCalls;
+    unsigned int clearSelectCalls;
     bool used;
 };
 static RenderTargetInfo g_renderTargets[64] = {};
@@ -456,6 +458,14 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
     g_currentRwTarget = (uintptr_t)self;
     g_lastRwTargetArgument = (uintptr_t)target;
     g_lastRwTargetClear = clear;
+    for (unsigned int i = 0; i < 64; ++i) {
+        RenderTargetInfo& info = g_renderTargets[i];
+        if (info.used && info.object == (uintptr_t)self) {
+            ++info.selectCalls;
+            if (clear) ++info.clearSelectCalls;
+            break;
+        }
+    }
 }
 
 // The public camera wrappers are 4-byte stubs in this binary.
@@ -800,9 +810,9 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Created RQRenderTarget objects (up to 64):\n");
     for (unsigned int i = 0; i < 64; ++i) if (g_renderTargets[i].used) {
         RenderTargetInfo& rt = g_renderTargets[i];
-        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p\n", (void*)rt.object,
+        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p selectCalls=%u clearSelects=%u\\n", (void*)rt.object,
             rt.width, rt.height, rt.colorType, rt.externalDepth ? "depthTarget" : "depthType",
-            (void*)rt.auxiliary);
+            (void*)rt.auxiliary, rt.selectCalls, rt.clearSelectCalls);
     }
     fprintf(f,"RwCameraBeginUpdate calls: %u last camera=%p\n", g_cameraBeginCalls, (void*)g_lastCameraBegin);
     fprintf(f,"RwCameraEndUpdate calls: %u last camera=%p\n", g_cameraEndCalls, (void*)g_lastCameraEnd);
