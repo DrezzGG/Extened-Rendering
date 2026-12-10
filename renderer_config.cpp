@@ -107,7 +107,7 @@ void InitializeRendererConfig()
     char path[1200] = {};
     if (!GetRendererFilePath("configs/renderer.ini", path, sizeof(path)))
     {
-        logger->Error("[BetterRendering] Cannot resolve writable config path");
+        logger->Error("[AML FSR] Cannot resolve writable config path");
         return;
     }
 
@@ -239,7 +239,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
 
     void* gameLib = aml ? aml->GetLibHandle("libGTASA.so") : NULL;
     void* eglLib = aml ? aml->GetLibHandle("libEGL.so") : NULL;
-    fprintf(file, "Better Rendering diagnostic\n");
+    fprintf(file, "AML FSR diagnostic\n");
     fprintf(file, "Stage: %s\n", stage ? stage : "UNKNOWN");
     fprintf(file, "Plugin: loaded\n");
     fprintf(file, "libGTASA.so: %s\n", gameLib ? "FOUND" : "NOT FOUND");
