@@ -6,7 +6,6 @@
 #include "renderer_config.h"
 
 void InstallEGLCreateContextHook();
-void InstallRwCameraProbe();
 
 static ISAUtils* g_utils=nullptr;
 static bool g_registered=false;
@@ -80,7 +79,7 @@ static void WriteStartupDiagnostic(){
 #else
     const char* abi="unknown";
 #endif
-    fprintf(f,"\\n=== Plugin Startup ===\\nPlugin: Better Rendering\\nVersion: 2.x development\\nABI: %s\\nRequested API: OpenGL ES 3.2\\nFSR enabled: %d\\nFSR preset: %s\\nRender scale target: %d%%\\nFSR sharpness: %d\\nConfig: %s\\n",
+    fprintf(f,"\n=== Plugin Startup ===\nPlugin: Better Rendering\nVersion: 2.x development\nABI: %s\nRequested API: OpenGL ES 3.2\nFSR enabled: %d\nFSR preset: %s\nRender scale target: %d%%\nFSR sharpness: %d\nConfig: %s\n",
         abi,GetFsrEnabled()?1:0,GetFsrPresetName(GetFsrPreset()),
         GetFsrRenderScalePercent(),GetFsrSharpness(),g_path);
     fclose(f);
@@ -130,5 +129,4 @@ ON_MOD_LOAD(){
     RegisterSettings();
     if(!g_registered)logger->Error("[GLES3.2] SAUtils interface unavailable");
     InstallEGLCreateContextHook();
-    InstallRwCameraProbe();
 }
