@@ -8,7 +8,16 @@
 #include "renderer_config.h"
 
 // Bounded diagnostic-only state. No GL resources are created or modified.
-struct TextureInfo { GLuint id; GLsizei width, height; GLenum format; unsigned int sampleBindings; unsigned int sampledUnitMask; bool used; };
+struct TextureInfo {
+    GLuint id; GLsizei width, height; GLenum format;
+    unsigned int sampleBindings, sampledUnitMask;
+    GLuint firstUseFbo, lastUseFbo, firstUseProgram, lastUseProgram;
+    GLint firstUseViewport[4], lastUseViewport[4];
+    uintptr_t firstUseCamera, lastUseCamera, firstUseRwTarget, lastUseRwTarget;
+    uintptr_t firstUseCaller, lastUseCaller;
+    unsigned int firstUseUnit, lastUseUnit;
+    bool hasDrawUse, used;
+};
 struct AttachmentInfo { GLuint fbo; GLenum attachment; GLuint object; GLenum objectType; bool used; };
 struct RenderbufferInfo { GLuint id; GLsizei width, height; GLenum format; bool used; };
 
@@ -126,7 +135,21 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
     memcpy(sampled,g_boundTexture2D,sizeof(sampled));
     for(unsigned int unit=0;unit<8;++unit) if(sampled[unit]) {
         TextureInfo* texture=FindTexture(sampled[unit],true);
-        if(texture) { ++texture->sampleBindings; texture->sampledUnitMask |= (1u<<unit); }
+        if(texture) {
+            ++texture->sampleBindings;
+            texture->sampledUnitMask |= (1u<<unit);
+            if (!texture->hasDrawUse) {
+                texture->firstUseFbo=fbo; texture->firstUseProgram=program;
+                memcpy(texture->firstUseViewport,vp,sizeof(texture->firstUseViewport));
+                texture->firstUseCamera=camera; texture->firstUseRwTarget=rwTarget;
+                texture->firstUseCaller=caller; texture->firstUseUnit=unit;
+                texture->hasDrawUse=true;
+            }
+            texture->lastUseFbo=fbo; texture->lastUseProgram=program;
+            memcpy(texture->lastUseViewport,vp,sizeof(texture->lastUseViewport));
+            texture->lastUseCamera=camera; texture->lastUseRwTarget=rwTarget;
+            texture->lastUseCaller=caller; texture->lastUseUnit=unit;
+        }
     }
     g_lastDrawFbo=fbo;
     if (camera) {
@@ -697,9 +720,13 @@ void AppendRenderTraceDiagnostic()
         if (best<0) break;
         textureRankPrinted[best]=true;
         TextureInfo& t=g_textures[best];
-        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X\\n",
+        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X first(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p) last(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p)\\n",
             rank+1,t.id,t.width,t.height,(unsigned int)t.format,
-            t.sampleBindings,t.sampledUnitMask);
+            t.sampleBindings,t.sampledUnitMask,
+            t.firstUseFbo,t.firstUseViewport[2],t.firstUseViewport[3],t.firstUseProgram,t.firstUseUnit,
+            (void*)t.firstUseCamera,(void*)t.firstUseRwTarget,(void*)t.firstUseCaller,
+            t.lastUseFbo,t.lastUseViewport[2],t.lastUseViewport[3],t.lastUseProgram,t.lastUseUnit,
+            (void*)t.lastUseCamera,(void*)t.lastUseRwTarget,(void*)t.lastUseCaller);
     }
     fprintf(f,"Scene-target hint: prioritize frequently sampled textures with valid dimensions near the active viewport; sampling frequency alone does not prove a texture is the final scene.\\n");
     fprintf(f,"Tracked framebuffer attachments (up to 128):\n");
