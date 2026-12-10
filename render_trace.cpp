@@ -683,6 +683,25 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Tracked texture allocations (up to 256):\n");
     for (unsigned int i=0;i<256;++i) if(g_textures[i].used)
         fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X sampleBindings=%u unitMask=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format,g_textures[i].sampleBindings,g_textures[i].sampledUnitMask);
+
+    fprintf(f,"Top sampled textures (ranked by observed draw bindings):\\n");
+    bool textureRankPrinted[256] = {};
+    for (unsigned int rank=0; rank<20; ++rank) {
+        int best=-1;
+        for (unsigned int i=0; i<256; ++i) {
+            if (!g_textures[i].used || textureRankPrinted[i] ||
+                g_textures[i].sampleBindings==0) continue;
+            if (best<0 || g_textures[i].sampleBindings>g_textures[best].sampleBindings)
+                best=(int)i;
+        }
+        if (best<0) break;
+        textureRankPrinted[best]=true;
+        TextureInfo& t=g_textures[best];
+        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X\\n",
+            rank+1,t.id,t.width,t.height,(unsigned int)t.format,
+            t.sampleBindings,t.sampledUnitMask);
+    }
+    fprintf(f,"Scene-target hint: prioritize frequently sampled textures with valid dimensions near the active viewport; sampling frequency alone does not prove a texture is the final scene.\\n");
     fprintf(f,"Tracked framebuffer attachments (up to 128):\n");
     for (unsigned int i=0;i<128;++i) if(g_attachments[i].used) {
         AttachmentInfo& a=g_attachments[i];
