@@ -139,8 +139,11 @@ SDECL_HOOK(
 )
 {
     const int samples = GetMsaaSampleCount();
-    if (samples <= 0 || !attributes)
+    if (samples <= 0)
         return EglChooseConfig(display, attributes, configs, configSize, numConfigs);
+
+    const EGLint defaultAttributes[] = { EGL_NONE };
+    if (!attributes) attributes = defaultAttributes;
 
     EGLint requested[MAX_EGL_ATTRS];
     int out = 0;
