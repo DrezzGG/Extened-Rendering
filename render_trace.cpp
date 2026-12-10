@@ -131,6 +131,8 @@ static CameraSessionInfo* FindCameraSession(uintptr_t camera, bool create)
 }
 
 static unsigned int g_rqSelectCalls = 0;
+static unsigned int g_rqSelectNullThisCalls = 0, g_rqSelectNonNullThisCalls = 0;
+static uintptr_t g_rqSelectFirstThis = 0, g_rqSelectFirstArgument = 0;
 static unsigned int g_rqViewportCalls = 0;
 static int g_rqLastViewportX = 0, g_rqLastViewportY = 0;
 static unsigned int g_rqLastViewportW = 0, g_rqLastViewportH = 0;
@@ -368,6 +370,12 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
 {
     RqRenderTargetSelect(self, target, clear);
     ++g_rqSelectCalls;
+    if (g_rqSelectCalls == 1) {
+        g_rqSelectFirstThis = (uintptr_t)self;
+        g_rqSelectFirstArgument = (uintptr_t)target;
+    }
+    if (self) ++g_rqSelectNonNullThisCalls;
+    else ++g_rqSelectNullThisCalls;
     // RQRenderTarget::Select stores its `this` object as the selected target.
     // The explicit `target` argument is a separate selector/sentinel (often 0x1).
     // Track the actual selected object for draw grouping, and retain the argument
@@ -564,6 +572,30 @@ SDECL_HOOK(void, GlBlitFramebuffer, GLint sx0, GLint sy0, GLint sx1, GLint sy1,
 void InstallRenderTraceHooks(void* glHandle)
 {
     if (!glHandle) return;
+
+    // Seed passive state tracking from the live context. Hooks may be installed
+    // after the game has already selected a non-zero texture unit or FBO.
+    GLint active = GL_TEXTURE0, drawFbo = 0, readFbo = 0, viewport[4] = {}, program = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &active);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &program);
+    g_currentDrawFbo = (GLuint)drawFbo;
+    g_currentReadFbo = (GLuint)readFbo;
+    g_currentProgram = (GLuint)program;
+    memcpy(g_currentViewport, viewport, sizeof(viewport));
+    for (unsigned int unit = 0; unit < 8; ++unit) {
+        glActiveTexture(GL_TEXTURE0 + unit);
+        GLint binding = 0;
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &binding);
+        g_boundTexture2D[unit] = (GLuint)binding;
+    }
+    glActiveTexture((GLenum)active);
+    g_activeTextureUnit = (GLenum)active;
+    logger->Info("[GLES3.2] Trace state seeded: drawFBO=%d readFBO=%d viewport=%dx%d activeTexture=0x%X program=%d",
+        drawFbo, readFbo, viewport[2], viewport[3], (unsigned int)active, program);
+
     HOOKSYM(GlBindFramebuffer, glHandle, "glBindFramebuffer");
     HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
     HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
@@ -641,7 +673,9 @@ void AppendRenderTraceDiagnostic()
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFbo);
     glGetIntegerv(GL_VIEWPORT,viewport);
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
-    fprintf(f,"RQRenderTarget::Select calls: %u\n", g_rqSelectCalls);
+    fprintf(f,"RQRenderTarget::Select calls: %u (null-this=%u nonnull-this=%u first-this=%p first-argument=%p)\n",
+        g_rqSelectCalls, g_rqSelectNullThisCalls, g_rqSelectNonNullThisCalls,
+        (void*)g_rqSelectFirstThis, (void*)g_rqSelectFirstArgument);
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
     fprintf(f,"RQRenderTarget selected(this)=%p current=%p argument=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, (void*)g_lastRwTargetArgument, g_lastRwTargetClear ? "YES" : "NO");
     fprintf(f,"RQRenderTarget Create calls: %u; Create-with-depth calls: %u\n",
