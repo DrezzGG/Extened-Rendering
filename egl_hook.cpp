@@ -304,7 +304,7 @@ SDECL_HOOK(
             if (version)
                 snprintf(g_loggedVersion, sizeof(g_loggedVersion), "%s", version);
             else
-                g_loggedVersion[0] = '\\0';
+                g_loggedVersion[0] = '\0';
 
             WriteRenderingLog(
                 contextChanged ? "Rendering context changed" : "GL identity changed",
@@ -365,7 +365,7 @@ SDECL_HOOK(
                         result == EGL_TRUE ? "OK" : "FAILED");
                 if (result != EGL_TRUE)
                     fprintf(file, " | EGL error: 0x%04X", eglGetError());
-                fprintf(file, "\\n");
+                fprintf(file, "\n");
                 fflush(file);
                 fclose(file);
             }
