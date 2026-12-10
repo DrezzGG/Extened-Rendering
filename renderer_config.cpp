@@ -25,12 +25,24 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
     if (!relativePath || !output || outputSize == 0 || !aml)
         return false;
 
-    const char* roots[2] = {
-        aml->GetAndroidDataRootPath(),
-        aml->GetDataPath()
-    };
+    const char* standardRoot = aml->GetAndroidDataRootPath();
+    const char* internalRoot = aml->GetDataPath();
+    char unprotectedRoot[1024] = {};
+    const char* roots[3] = { NULL, standardRoot, internalRoot };
 
-    for (int i = 0; i < 2; ++i)
+    if (standardRoot && standardRoot[0])
+    {
+        const char* marker = strstr(standardRoot, "/Android/data/");
+        if (marker)
+        {
+            size_t prefixLength = (size_t)(marker - standardRoot);
+            snprintf(unprotectedRoot, sizeof(unprotectedRoot), "%.*s/Android_unprotected/data/%s",
+                (int)prefixLength, standardRoot, marker + strlen("/Android/data/"));
+            roots[0] = unprotectedRoot;
+        }
+    }
+
+    for (int i = 0; i < 3; ++i)
     {
         if (!roots[i] || !roots[i][0])
             continue;
