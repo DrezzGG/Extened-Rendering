@@ -40,7 +40,7 @@ void ConfigureRenderingLog(const char* root, const char* setting)
         g_logEnabled = false;
     if (root && root[0])
         snprintf(g_logPath, sizeof(g_logPath), "%s/Rendering.log", root);
-    WriteRenderLog("[Log] Rendering diagnostics %s; setting='%s'\\n",
+    WriteRenderLog("[Log] Rendering diagnostics %s; setting='%s'\n",
                    g_logEnabled ? "ENABLED" : "DISABLED",
                    setting ? setting : "");
 }
@@ -95,7 +95,7 @@ static GLuint CompileShader(GLenum type, const char* source)
     char info[1024] = {0};
     if (logLength > 1) glGetShaderInfoLog(shader, sizeof(info), nullptr, info);
     const char* label = type == GL_VERTEX_SHADER ? "VERTEX" : "FRAGMENT";
-    WriteRenderLog("[Shader] %s compile: %s%s%s\\n", label,
+    WriteRenderLog("[Shader] %s compile: %s%s%s\n", label,
                    ok == GL_TRUE ? "SUCCESS" : "FAILED",
                    info[0] ? " | " : "", info);
     if (ok != GL_TRUE) {
@@ -140,7 +140,7 @@ static bool EnsureRenderer(int width, int height)
     char linkInfo[1024] = {0};
     if (linkLogLength > 1)
         glGetProgramInfoLog(g_program, sizeof(linkInfo), nullptr, linkInfo);
-    WriteRenderLog("[Shader] Program link: %s%s%s\\n",
+    WriteRenderLog("[Shader] Program link: %s%s%s\n",
                    linked == GL_TRUE ? "SUCCESS" : "FAILED",
                    linkInfo[0] ? " | " : "", linkInfo);
     if (linked != GL_TRUE) {
@@ -166,7 +166,7 @@ static bool EnsureRenderer(int width, int height)
 
     g_width = width;
     g_height = height;
-    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u\\n",
+    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u\n",
                    width, height, g_program, g_texture, g_vbo);
     return g_program && g_texture && g_vbo;
 }
@@ -179,7 +179,7 @@ void NotifyPostFxContextChanged()
     g_vbo = 0;
     g_width = 0;
     g_height = 0;
-    WriteRenderLog("[Renderer] GL context changed; GPU resources marked for recreation\\n");
+    WriteRenderLog("[Renderer] GL context changed; GPU resources marked for recreation\n");
 }
 
 void SetPostFxSettings(int fxaa, int postProcessing)
@@ -187,7 +187,7 @@ void SetPostFxSettings(int fxaa, int postProcessing)
     const int nextFxaa = fxaa < 0 ? 0 : (fxaa > 3 ? 3 : fxaa);
     const int nextPost = postProcessing < 0 ? 0 : (postProcessing > 3 ? 3 : postProcessing);
     if (nextFxaa != g_fxaaLevel || nextPost != g_postLevel)
-        WriteRenderLog("[Settings] FXAA=%d | PostProcessing=%d\\n", nextFxaa, nextPost);
+        WriteRenderLog("[Settings] FXAA=%d | PostProcessing=%d\n", nextFxaa, nextPost);
     g_fxaaLevel = nextFxaa;
     g_postLevel = nextPost;
 }
@@ -208,7 +208,7 @@ void RenderPostProcessingFrame()
 
     if (!EnsureRenderer(width, height)) {
         if (!g_loggedInitFailure) {
-            WriteRenderLog("[PostFX] Renderer initialization failed; original frame preserved.\\n");
+            WriteRenderLog("[PostFX] Renderer initialization failed; original frame preserved.\n");
             g_loggedInitFailure = true;
         }
         return;
@@ -236,7 +236,7 @@ void RenderPostProcessingFrame()
     if (copyError != GL_NO_ERROR) {
         static bool loggedCopyFailure = false;
         if (!loggedCopyFailure) {
-            WriteRenderLog("[PostFX] Frame copy failed: 0x%04X; effects bypassed; original frame preserved.\\n",
+            WriteRenderLog("[PostFX] Frame copy failed: 0x%04X; effects bypassed; original frame preserved.\n",
                            copyError);
             loggedCopyFailure = true;
         }
@@ -326,10 +326,10 @@ void LogMsaaConfigSupport(void* rawDisplay, void* rawConfig)
     EGLint sampleBuffers = 0, samples = 0;
     const EGLBoolean a = eglGetConfigAttrib(display, config, EGL_SAMPLE_BUFFERS, &sampleBuffers);
     const EGLBoolean b = eglGetConfigAttrib(display, config, EGL_SAMPLES, &samples);
-    WriteRenderLog("[MSAA] EGL config query: %s | sample_buffers=%d | samples=%d\\n",
+    WriteRenderLog("[MSAA] EGL config query: %s | sample_buffers=%d | samples=%d\n",
                    (a == EGL_TRUE && b == EGL_TRUE) ? "OK" : "FAILED",
                    sampleBuffers, samples);
-    WriteRenderLog("[MSAA] Hardware multisampling on selected game config: %s\\n",
+    WriteRenderLog("[MSAA] Hardware multisampling on selected game config: %s\n",
                    (a == EGL_TRUE && b == EGL_TRUE && sampleBuffers > 0 && samples > 1)
                        ? "AVAILABLE" : "NOT AVAILABLE");
 }
