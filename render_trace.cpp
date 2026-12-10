@@ -761,6 +761,16 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     else logger->Info("[AML FSR] _rwOpenGLCameraEndUpdate symbol absent");
 }
 
+static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
+{
+    if (!object) return NULL;
+    for (unsigned int i = 0; i < 64; ++i) {
+        if (g_renderTargets[i].used && g_renderTargets[i].object == object)
+            return &g_renderTargets[i];
+    }
+    return NULL;
+}
+
 void AppendRenderTraceDiagnostic()
 {
     char path[1200]={};
@@ -776,6 +786,15 @@ void AppendRenderTraceDiagnostic()
         (void*)g_rqSelectFirstThis, (void*)g_rqSelectFirstArgument);
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
     fprintf(f,"RQRenderTarget selected(this)=%p current=%p argument=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, (void*)g_lastRwTargetArgument, g_lastRwTargetClear ? "YES" : "NO");
+    RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
+    if (selectedTargetInfo) {
+        fprintf(f,"Selected RQRenderTarget MATCHED factory record: size=%ux%u colorType=%d %s=%p\\n",
+            selectedTargetInfo->width, selectedTargetInfo->height, selectedTargetInfo->colorType,
+            selectedTargetInfo->externalDepth ? "depthTarget" : "depthType",
+            (void*)selectedTargetInfo->auxiliary);
+    } else {
+        fprintf(f,"Selected RQRenderTarget factory match: NOT FOUND (no safe dimensions available)\\n");
+    }
     fprintf(f,"RQRenderTarget Create calls: %u; Create-with-depth calls: %u\n",
         g_renderTargetCreateCalls, g_renderTargetCreateWithDepthCalls);
     fprintf(f,"Created RQRenderTarget objects (up to 64):\n");
