@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <cstring>
 #include <cstdint>
+#include <math.h>
+#include <stdlib.h>
 
 #define A_CPU 1
 #include "third_party/amd_fsr/ffx_a.h"
