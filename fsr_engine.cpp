@@ -11,6 +11,8 @@
 #include "third_party/amd_fsr/ffx_a.h"
 #include "third_party/amd_fsr/ffx_fsr1.h"
 
+static void SetError(const char* message);
+
 /*
  * Resolve GLES entry points dynamically. Android's GLESv2 link library does
  * not export every GLES 3.1/3.2 symbol for ARM32, even when the runtime
