@@ -186,6 +186,119 @@ bool FSR_Initialize()
     return true;
 }
 
+// A small, deterministic GPU test. It never touches the game's render targets.
+bool FSR_RunSelfTest()
+{
+    if (!g_initialized && !FSR_Initialize()) return false;
+
+    const int inW = 32, inH = 32, outW = 64, outH = 64;
+    GLubyte pixels[inW * inH * 4];
+    for (int y = 0; y < inH; ++y) {
+        for (int x = 0; x < inW; ++x) {
+            const int i = (y * inW + x) * 4;
+            pixels[i + 0] = (GLubyte)(x * 255 / (inW - 1));
+            pixels[i + 1] = (GLubyte)(y * 255 / (inH - 1));
+            pixels[i + 2] = (GLubyte)(((x ^ y) & 4) ? 220 : 32);
+            pixels[i + 3] = 255;
+        }
+    }
+
+    GLint oldActive = 0, oldTexture0 = 0, oldRead = 0, oldDraw = 0;
+    GLint oldPack = 4, oldPackBuffer = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &oldActive);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
+    glGetIntegerv(GL_PACK_ALIGNMENT, &oldPack);
+    glGetIntegerv(GL_PIXEL_PACK_BUFFER_BINDING, &oldPackBuffer);
+
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture0);
+
+    GLuint source = 0, destination = 0, framebuffer = 0;
+    glGenTextures(1, &source);
+    glBindTexture(GL_TEXTURE_2D, source);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, inW, inH, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, pixels);
+
+    glGenTextures(1, &destination);
+    glBindTexture(GL_TEXTURE_2D, destination);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, outW, outH);
+    glGenFramebuffers(1, &framebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, framebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, destination, 0);
+
+    GLenum fboStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    bool passed = false;
+    if (source && destination && framebuffer && fboStatus == GL_FRAMEBUFFER_COMPLETE)
+    {
+        while (glGetError() != GL_NO_ERROR) {}
+        if (FSR_Process(source, inW, inH, framebuffer, outW, outH))
+        {
+            float* result = (float*)malloc(outW * outH * 4 * sizeof(float));
+            if (result)
+            {
+                glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
+                glBindBuffer(GL_PIXEL_PACK_BUFFER, 0);
+                glPixelStorei(GL_PACK_ALIGNMENT, 1);
+                glReadPixels(0, 0, outW, outH, GL_RGBA, GL_FLOAT, result);
+                GLenum readError = glGetError();
+                if (readError == GL_NO_ERROR)
+                {
+                    float minR = 1.0f, maxR = 0.0f;
+                    float minG = 1.0f, maxG = 0.0f;
+                    bool finite = true;
+                    for (int i = 0; i < outW * outH; ++i) {
+                        const float r = result[i * 4 + 0];
+                        const float g = result[i * 4 + 1];
+                        const float a = result[i * 4 + 3];
+                        if (!(r == r) || !(g == g) || !(a == a) ||
+                            r < -0.01f || r > 1.01f || g < -0.01f || g > 1.01f ||
+                            a < 0.90f || a > 1.10f) finite = false;
+                        if (r < minR) minR = r;
+                        if (r > maxR) maxR = r;
+                        if (g < minG) minG = g;
+                        if (g > maxG) maxG = g;
+                    }
+                    passed = finite && (maxR - minR > 0.50f) && (maxG - minG > 0.50f);
+                }
+                free(result);
+            }
+        }
+    }
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
+    glBindBuffer(GL_PIXEL_PACK_BUFFER, (GLuint)oldPackBuffer);
+    glPixelStorei(GL_PACK_ALIGNMENT, oldPack);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture0);
+    glActiveTexture((GLenum)oldActive);
+    if (framebuffer) glDeleteFramebuffers(1, &framebuffer);
+    if (source) glDeleteTextures(1, &source);
+    if (destination) glDeleteTextures(1, &destination);
+
+    GLenum finalError = glGetError();
+    if (!passed || finalError != GL_NO_ERROR)
+    {
+        char message[160] = {};
+        snprintf(message, sizeof(message),
+                 "GPU self-test FAILED (FBO=0x%X, GL error=0x%X)",
+                 (unsigned int)fboStatus, (unsigned int)finalError);
+        SetError(message);
+        return false;
+    }
+
+    logger->Info("[FSR] GPU self-test PASSED: synthetic %dx%d -> %dx%d through EASU + RCAS",
+                 inW, inH, outW, outH);
+    snprintf(g_lastError, sizeof(g_lastError), "GPU self-test passed: EASU + RCAS executed and readback verified");
+    return true;
+}
+
 void FSR_Shutdown()
 {
     if (g_intermediateTexture) glDeleteTextures(1, &g_intermediateTexture);
