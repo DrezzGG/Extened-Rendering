@@ -22,11 +22,12 @@ jobs:
         with:
           ndk-version: r27c
 
-      - name: Download AML SDK
+      - name: Download AML SDK and SAUtils
         run: |
           mkdir -p .deps
           git clone --depth 1 https://github.com/RusJJ/AndroidModLoader.git .deps/AndroidModLoader
-          test -d .deps/AndroidModLoader/template_of_mod/mod
+          git clone --depth 1 https://github.com/AndroidModLoader/SAUtils.git .deps/SAUtils
+          test -f .deps/SAUtils/isautils.h
           cp -R .deps/AndroidModLoader/template_of_mod/mod ./mod
 
       - name: Verify source files
@@ -35,6 +36,7 @@ jobs:
           test -f Application.mk
           test -f main.cpp
           test -f egl_hook.cpp
+          test -f .deps/SAUtils/isautils.h
           test -f mod/amlmod.h
           test -f mod/logger.h
           test -f mod/logger.cpp
