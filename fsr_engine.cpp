@@ -26,7 +26,6 @@ struct FSRConstants
 static GLuint g_easuProgram = 0;
 static GLuint g_rcasProgram = 0;
 static GLuint g_constantsBuffer = 0;
-static GLuint g_sampler = 0;
 static GLuint g_intermediateTexture = 0;
 static GLuint g_outputTexture = 0;
 static GLuint g_outputFramebuffer = 0;
@@ -174,18 +173,12 @@ bool FSR_Initialize()
     }
 
     glGenBuffers(1, &g_constantsBuffer);
-    glGenSamplers(1, &g_sampler);
-    if (!g_constantsBuffer || !g_sampler)
+    if (!g_constantsBuffer)
     {
-        SetError("Could not allocate FSR uniform buffer or sampler");
+        SetError("Could not allocate FSR uniform buffer");
         FSR_Shutdown();
         return false;
     }
-
-    glSamplerParameteri(g_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glSamplerParameteri(g_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glSamplerParameteri(g_sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glSamplerParameteri(g_sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     g_initialized = true;
     snprintf(g_lastError, sizeof(g_lastError), "Ready; awaiting the game's low-resolution scene texture");
@@ -199,12 +192,11 @@ void FSR_Shutdown()
     if (g_outputTexture) glDeleteTextures(1, &g_outputTexture);
     if (g_outputFramebuffer) glDeleteFramebuffers(1, &g_outputFramebuffer);
     if (g_constantsBuffer) glDeleteBuffers(1, &g_constantsBuffer);
-    if (g_sampler) glDeleteSamplers(1, &g_sampler);
     if (g_easuProgram) glDeleteProgram(g_easuProgram);
     if (g_rcasProgram) glDeleteProgram(g_rcasProgram);
 
     g_intermediateTexture = g_outputTexture = g_outputFramebuffer = 0;
-    g_constantsBuffer = g_sampler = g_easuProgram = g_rcasProgram = 0;
+    g_constantsBuffer = g_easuProgram = g_rcasProgram = 0;
     g_outputWidth = g_outputHeight = 0;
     g_initialized = false;
 }
@@ -239,7 +231,9 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     FsrRcasCon(constants.const0RCAS, 0.20f);
 
     GLint oldRead = 0, oldDraw = 0, oldProgram = 0, oldActive = 0;
-    GLint oldTexture = 0, oldSampler = 0, oldGenericUbo = 0, oldIndexedUbo = 0;
+    GLint oldTexture = 0, oldGenericUbo = 0, oldIndexedUbo = 0;
+    GLint oldMinFilter = GL_LINEAR, oldMagFilter = GL_LINEAR;
+    GLint oldWrapS = GL_CLAMP_TO_EDGE, oldWrapT = GL_CLAMP_TO_EDGE;
     GLint oldViewport[4] = {}, oldScissorBox[4] = {};
     GLint oldImageName = 0, oldImageLevel = 0, oldImageLayered = 0, oldImageLayer = 0;
     GLint oldImageAccess = 0, oldImageFormat = 0;
@@ -262,12 +256,19 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
 
     glActiveTexture(GL_TEXTURE1);
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
-    glGetIntegeri_v(GL_SAMPLER_BINDING, 1, &oldSampler);
+    glBindTexture(GL_TEXTURE_2D, sourceTexture);
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, &oldMinFilter);
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, &oldMagFilter);
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, &oldWrapS);
+    glGetTexParameteriv(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, &oldWrapT);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
     glBindBuffer(GL_UNIFORM_BUFFER, g_constantsBuffer);
     glBufferData(GL_UNIFORM_BUFFER, sizeof(constants), &constants, GL_STREAM_DRAW);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, g_constantsBuffer);
-    glBindSampler(1, g_sampler);
 
     const GLuint groupsX = (GLuint)((outputWidth + 15) / 16);
     const GLuint groupsY = (GLuint)((outputHeight + 15) / 16);
@@ -304,8 +305,12 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
                        oldImageFormat ? (GLenum)oldImageFormat : GL_RGBA16F);
     glBindBufferBase(GL_UNIFORM_BUFFER, 0, (GLuint)oldIndexedUbo);
     glBindBuffer(GL_UNIFORM_BUFFER, (GLuint)oldGenericUbo);
+    glBindTexture(GL_TEXTURE_2D, sourceTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, oldMinFilter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, oldMagFilter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, oldWrapS);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, oldWrapT);
     glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
-    glBindSampler(1, (GLuint)oldSampler);
     glActiveTexture((GLenum)oldActive);
     glUseProgram((GLuint)oldProgram);
     glViewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3]);
