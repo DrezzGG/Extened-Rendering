@@ -1,0 +1,243 @@
+#include "post_processing.h"
+#include <EGL/egl.h>
+#include <GLES2/gl2.h>
+#include <cstdio>
+#include <cstring>
+
+static int g_fxaaLevel = 0;
+static int g_postLevel = 0;
+static GLuint g_program = 0;
+static GLuint g_texture = 0;
+static GLuint g_vbo = 0;
+static int g_width = 0;
+static int g_height = 0;
+static bool g_loggedInitFailure = false;
+static bool g_loggedMsaa = false;
+
+static const char* kVertexShader =
+    "attribute vec2 aPosition; attribute vec2 aTexCoord; varying vec2 vUv;"
+    "void main(){ vUv=aTexCoord; gl_Position=vec4(aPosition,0.0,1.0); }";
+
+static const char* kFragmentShader =
+    "precision mediump float; varying vec2 vUv; uniform sampler2D uScene;"
+    "uniform vec2 uTexel; uniform float uFxaa; uniform float uPost;"
+    "void main(){"
+    " vec3 c=texture2D(uScene,vUv).rgb;"
+    " if(uFxaa>0.0){"
+    "  vec3 n=texture2D(uScene,vUv+vec2(0.0,-uTexel.y)).rgb;"
+    "  vec3 s=texture2D(uScene,vUv+vec2(0.0,uTexel.y)).rgb;"
+    "  vec3 e=texture2D(uScene,vUv+vec2(uTexel.x,0.0)).rgb;"
+    "  vec3 w=texture2D(uScene,vUv+vec2(-uTexel.x,0.0)).rgb;"
+    "  float lc=dot(c,vec3(0.299,0.587,0.114));"
+    "  float ln=dot(n,vec3(0.299,0.587,0.114));"
+    "  float ls=dot(s,vec3(0.299,0.587,0.114));"
+    "  float le=dot(e,vec3(0.299,0.587,0.114));"
+    "  float lw=dot(w,vec3(0.299,0.587,0.114));"
+    "  float edge=max(max(abs(ln-ls),abs(le-lw)),0.0001);"
+    "  float blend=clamp((abs(lc-(ln+ls+le+lw)*0.25)/edge)*0.35,0.0,0.5);"
+    "  c=mix(c,(n+s+e+w)*0.25,blend*(uFxaa/3.0));"
+    " }"
+    " if(uPost>0.0){"
+    "  float lum=dot(c,vec3(0.299,0.587,0.114));"
+    "  c=mix(vec3(lum),c,1.0+0.12*uPost);"
+    "  c=(c-0.5)*(1.0+0.06*uPost)+0.5;"
+    "  float vignette=1.0-0.10*uPost* smoothstep(0.35,0.85,distance(vUv,vec2(0.5)));"
+    "  c*=vignette;"
+    " }"
+    " gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);"
+    "}";
+
+static GLuint CompileShader(GLenum type, const char* source)
+{
+    GLuint shader = glCreateShader(type);
+    if (!shader) return 0;
+    glShaderSource(shader, 1, &source, nullptr);
+    glCompileShader(shader);
+    GLint ok = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
+    if (ok != GL_TRUE) {
+        glDeleteShader(shader);
+        return 0;
+    }
+    return shader;
+}
+
+static bool EnsureRenderer(int width, int height)
+{
+    if (width <= 0 || height <= 0) return false;
+    if (g_program && g_texture && g_vbo && width == g_width && height == g_height)
+        return true;
+
+    if (g_program) glDeleteProgram(g_program);
+    if (g_texture) glDeleteTextures(1, &g_texture);
+    if (g_vbo) glDeleteBuffers(1, &g_vbo);
+    g_program = g_texture = g_vbo = 0;
+
+    GLuint vs = CompileShader(GL_VERTEX_SHADER, kVertexShader);
+    GLuint fs = CompileShader(GL_FRAGMENT_SHADER, kFragmentShader);
+    if (!vs || !fs) {
+        if (vs) glDeleteShader(vs);
+        if (fs) glDeleteShader(fs);
+        return false;
+    }
+
+    g_program = glCreateProgram();
+    glAttachShader(g_program, vs);
+    glAttachShader(g_program, fs);
+    glBindAttribLocation(g_program, 0, "aPosition");
+    glBindAttribLocation(g_program, 1, "aTexCoord");
+    glLinkProgram(g_program);
+    glDeleteShader(vs);
+    glDeleteShader(fs);
+
+    GLint linked = GL_FALSE;
+    glGetProgramiv(g_program, GL_LINK_STATUS, &linked);
+    if (linked != GL_TRUE) {
+        glDeleteProgram(g_program);
+        g_program = 0;
+        return false;
+    }
+
+    const GLfloat vertices[] = {
+        -1.f,-1.f, 0.f,0.f,  1.f,-1.f, 1.f,0.f,
+        -1.f, 1.f, 0.f,1.f,  1.f, 1.f, 1.f,1.f
+    };
+    glGenBuffers(1, &g_vbo);
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    glGenTextures(1, &g_texture);
+    glBindTexture(GL_TEXTURE_2D, g_texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    g_width = width;
+    g_height = height;
+    return g_program && g_texture && g_vbo;
+}
+
+void SetPostFxSettings(int fxaa, int postProcessing)
+{
+    g_fxaaLevel = fxaa < 0 ? 0 : (fxaa > 3 ? 3 : fxaa);
+    g_postLevel = postProcessing < 0 ? 0 : (postProcessing > 3 ? 3 : postProcessing);
+}
+
+void RenderPostProcessingFrame()
+{
+    if (g_fxaaLevel == 0 && g_postLevel == 0) return;
+
+    GLint viewport[4] = {0,0,0,0};
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    const int width = viewport[2];
+    const int height = viewport[3];
+    if (!EnsureRenderer(width, height)) {
+        if (!g_loggedInitFailure) {
+            FILE* f = fopen("/sdcard/Rendering.log", "a");
+            if (f) { fprintf(f, "[PostFX] Shader/VBO initialization failed; effects disabled for this frame.\n"); fclose(f); }
+            g_loggedInitFailure = true;
+        }
+        return;
+    }
+
+    GLint oldProgram = 0, oldActiveTexture = 0, oldTexture = 0, oldArrayBuffer = 0;
+    GLint oldFramebuffer = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &oldProgram);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &oldActiveTexture);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &oldArrayBuffer);
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFramebuffer);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
+
+    const GLboolean blend = glIsEnabled(GL_BLEND);
+    const GLboolean depth = glIsEnabled(GL_DEPTH_TEST);
+    const GLboolean stencil = glIsEnabled(GL_STENCIL_TEST);
+    const GLboolean scissor = glIsEnabled(GL_SCISSOR_TEST);
+    const GLboolean cull = glIsEnabled(GL_CULL_FACE);
+    GLboolean colorMask[4];
+    glGetBooleanv(GL_COLOR_WRITEMASK, colorMask);
+
+    GLint oldEnabled[2] = {0,0}, oldSize[2] = {4,2}, oldType[2] = {GL_FLOAT,GL_FLOAT};
+    GLint oldNormalized[2] = {0,0}, oldStride[2] = {0,0}, oldAttribBuffer[2] = {0,0};
+    void* oldPointer[2] = {nullptr,nullptr};
+    for (GLuint i=0;i<2;i++) {
+        glGetVertexAttribiv(i, GL_VERTEX_ATTRIB_ARRAY_ENABLED, &oldEnabled[i]);
+        glGetVertexAttribiv(i, GL_VERTEX_ATTRIB_ARRAY_SIZE, &oldSize[i]);
+        glGetVertexAttribiv(i, GL_VERTEX_ATTRIB_ARRAY_TYPE, &oldType[i]);
+        glGetVertexAttribiv(i, GL_VERTEX_ATTRIB_ARRAY_NORMALIZED, &oldNormalized[i]);
+        glGetVertexAttribiv(i, GL_VERTEX_ATTRIB_ARRAY_STRIDE, &oldStride[i]);
+        glGetVertexAttribiv(i, GL_VERTEX_ATTRIB_ARRAY_BUFFER_BINDING, &oldAttribBuffer[i]);
+        glGetVertexAttribPointerv(i, GL_VERTEX_ATTRIB_ARRAY_POINTER, &oldPointer[i]);
+    }
+
+    // Copy the already-rendered game frame before drawing the fullscreen pass.
+    glBindTexture(GL_TEXTURE_2D, g_texture);
+    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1],
+                     width, height, 0);
+
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)oldFramebuffer);
+    glViewport(viewport[0], viewport[1], width, height);
+    glDisable(GL_BLEND);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_STENCIL_TEST);
+    glDisable(GL_SCISSOR_TEST);
+    glDisable(GL_CULL_FACE);
+    glColorMask(GL_TRUE, GL_TRUE, GL_TRUE, GL_TRUE);
+
+    glUseProgram(g_program);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, g_texture);
+    glUniform1i(glGetUniformLocation(g_program, "uScene"), 0);
+    glUniform2f(glGetUniformLocation(g_program, "uTexel"),
+                1.0f/(GLfloat)width, 1.0f/(GLfloat)height);
+    glUniform1f(glGetUniformLocation(g_program, "uFxaa"), (GLfloat)g_fxaaLevel);
+    glUniform1f(glGetUniformLocation(g_program, "uPost"), (GLfloat)g_postLevel);
+
+    glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
+    glEnableVertexAttribArray(0);
+    glEnableVertexAttribArray(1);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4*sizeof(GLfloat), (void*)0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4*sizeof(GLfloat), (void*)(2*sizeof(GLfloat)));
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+
+    for (GLuint i=0;i<2;i++) {
+        glBindBuffer(GL_ARRAY_BUFFER, (GLuint)oldAttribBuffer[i]);
+        glVertexAttribPointer(i, oldSize[i], (GLenum)oldType[i],
+                              (GLboolean)oldNormalized[i], oldStride[i], oldPointer[i]);
+        if (oldEnabled[i]) glEnableVertexAttribArray(i);
+        else glDisableVertexAttribArray(i);
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, (GLuint)oldArrayBuffer);
+    glUseProgram((GLuint)oldProgram);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
+    glActiveTexture((GLenum)oldActiveTexture);
+    glColorMask(colorMask[0], colorMask[1], colorMask[2], colorMask[3]);
+    if (blend) glEnable(GL_BLEND); else glDisable(GL_BLEND);
+    if (depth) glEnable(GL_DEPTH_TEST); else glDisable(GL_DEPTH_TEST);
+    if (stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
+    if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+    if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
+    glViewport(viewport[0], viewport[1], width, height);
+}
+
+void LogMsaaConfigSupport(void* rawDisplay, void* rawConfig)
+{
+    if (g_loggedMsaa) return;
+    g_loggedMsaa = true;
+    EGLDisplay display = (EGLDisplay)rawDisplay;
+    EGLConfig config = (EGLConfig)rawConfig;
+    EGLint sampleBuffers = 0, samples = 0;
+    const EGLBoolean a = eglGetConfigAttrib(display, config, EGL_SAMPLE_BUFFERS, &sampleBuffers);
+    const EGLBoolean b = eglGetConfigAttrib(display, config, EGL_SAMPLES, &samples);
+    FILE* f = fopen("/sdcard/Rendering.log", "a");
+    if (f) {
+        fprintf(f, "[MSAA] EGL config query: %s | sample_buffers=%d | samples=%d\n",
+                (a == EGL_TRUE && b == EGL_TRUE) ? "OK" : "FAILED",
+                sampleBuffers, samples);
+        fprintf(f, "[MSAA] Hardware multisampling on game surface: %s\n",
+                (a == EGL_TRUE && b == EGL_TRUE && sampleBuffers > 0 && samples > 1)
+                    ? "AVAILABLE" : "NOT AVAILABLE");
+        fclose(f);
+    }
+}
