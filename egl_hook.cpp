@@ -3,9 +3,52 @@
 #include <EGL/egl.h>
 #include <GLES3/gl32.h>
 #include <cstring>
+#include <cstdio>
 #include "renderer_config.h"
 #include "fsr_engine.h"
 #include "render_trace.h"
+
+static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, const char* computeError)
+{
+    char path[1200] = {};
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
+    FILE* file = fopen(path, "a");
+    if (!file) return;
+
+    const char* shading = (const char*)glGetString(GL_SHADING_LANGUAGE_VERSION);
+    const char* extensions = (const char*)glGetString(GL_EXTENSIONS);
+    GLint maxTexture = 0, maxImageUnits = 0, maxComputeTextureUnits = 0;
+    GLint maxComputeInvocations = 0, maxComputeCount[3] = {}, maxComputeSize[3] = {};
+    glGetIntegerv(GL_MAX_TEXTURE_SIZE, &maxTexture);
+    glGetIntegerv(GL_MAX_IMAGE_UNITS, &maxImageUnits);
+    glGetIntegerv(GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS, &maxComputeTextureUnits);
+    glGetIntegerv(GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS, &maxComputeInvocations);
+    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 0, &maxComputeCount[0]);
+    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 1, &maxComputeCount[1]);
+    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_COUNT, 2, &maxComputeCount[2]);
+    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 0, &maxComputeSize[0]);
+    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 1, &maxComputeSize[1]);
+    glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 2, &maxComputeSize[2]);
+
+    fprintf(file, "\\n[OpenGL ES 3.2 Compute Capability]\n");
+    fprintf(file, "GLSL version: %s\\n", shading ? shading : "NOT AVAILABLE");
+    fprintf(file, "FSR compute initialization attempted: %s\\n", computeAttempted ? "YES" : "NO");
+    fprintf(file, "FSR compute shader initialization: %s\\n", computeReady ? "SUCCESS" : (computeAttempted ? "FAILED" : "NOT ATTEMPTED"));
+    if (computeAttempted && !computeReady)
+        fprintf(file, "FSR initialization error: %s\\n", (computeError && computeError[0]) ? computeError : "no error string");
+    fprintf(file, "GL_MAX_TEXTURE_SIZE: %d\\nGL_MAX_IMAGE_UNITS: %d\\n", maxTexture, maxImageUnits);
+    fprintf(file, "GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS: %d\\n", maxComputeTextureUnits);
+    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS: %d\\n", maxComputeInvocations);
+    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_COUNT: %d, %d, %d\\n",
+        maxComputeCount[0], maxComputeCount[1], maxComputeCount[2]);
+    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_SIZE: %d, %d, %d\\n",
+        maxComputeSize[0], maxComputeSize[1], maxComputeSize[2]);
+    fprintf(file, "GL_EXT_color_buffer_float: %s\\n",
+        (extensions && strstr(extensions, "GL_EXT_color_buffer_float")) ? "YES" : "NO");
+    fprintf(file, "GL_EXT_color_buffer_half_float: %s\\n",
+        (extensions && strstr(extensions, "GL_EXT_color_buffer_half_float")) ? "YES" : "NO");
+    fclose(file);
+}
 
 static bool g_contextProbeDone = false;
 static bool g_renderTraceInstalled = false;
@@ -42,16 +85,22 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
             g_contextProbeDone = true;
             logger->Info("[AML FSR] Current game GL context: %s | %s | %s",
                 version, renderer ? renderer : "unknown", vendor ? vendor : "unknown");
+            bool computeAttempted = false;
+            bool computeReady = false;
+            const char* computeError = NULL;
             if (strstr(version, "OpenGL ES 3.2") != NULL)
             {
-                bool ready = FSR_Initialize();
+                computeAttempted = true;
+                computeReady = FSR_Initialize();
+                computeError = FSR_GetLastError();
                 logger->Info("[AML FSR] FSR compute shader initialization: %s%s",
-                    ready ? "SUCCESS" : "FAILED", ready ? "" : FSR_GetLastError());
+                    computeReady ? "SUCCESS" : "FAILED", computeReady ? "" : (computeError ? computeError : ""));
                 InstallGameGLTrace();
             }
             else
                 logger->Error("[AML FSR] Refusing FSR initialization: runtime is not OpenGL ES 3.2");
             WriteRendererDiagnostic("GL_CONTEXT_READY", version, renderer, vendor, true, false);
+            AppendRuntimeCapabilities(computeAttempted, computeReady, computeError);
         }
     }
     return result;
