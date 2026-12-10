@@ -7,6 +7,40 @@ void InstallEGLCreateContextHook();
 
 static ISAUtils* g_saUtils = nullptr;
 
+static int g_fxaa = 0;
+static int g_msaa = 0;
+static int g_postProcessing = 0;
+
+static const char* kFxaaOptions[] = {
+    "OFF", "LOW", "MEDIUM", "HIGH"
+};
+
+static const char* kMsaaOptions[] = {
+    "OFF", "2X", "4X", "8X"
+};
+
+static const char* kPostProcessingOptions[] = {
+    "OFF", "LOW", "MEDIUM", "HIGH"
+};
+
+static void OnFxaaChanged(int, int newValue, void*)
+{
+    g_fxaa = newValue;
+    logger->Info("[Opengl_3.2] FXAA setting changed: %d", newValue);
+}
+
+static void OnMsaaChanged(int, int newValue, void*)
+{
+    g_msaa = newValue;
+    logger->Info("[Opengl_3.2] MSAA setting changed: %d", newValue);
+}
+
+static void OnPostProcessingChanged(int, int newValue, void*)
+{
+    g_postProcessing = newValue;
+    logger->Info("[Opengl_3.2] Post Processing setting changed: %d", newValue);
+}
+
 MYMOD(
     net.drezz.opengles32,
     Opengl_3.2,
@@ -31,20 +65,36 @@ ON_MOD_LOAD()
 {
     logger->SetTag("Opengl_3.2");
 
-    logger->Info(
-        "[Opengl_3.2] Native OpenGL ES 3.2 module loaded"
-    );
+    logger->Info("[Opengl_3.2] Native OpenGL ES 3.2 module loaded");
 
-    if (!g_saUtils)
+    if (g_saUtils)
+    {
+        g_saUtils->AddClickableItem(
+            SetType_Display, "FXAA", 0, 0, 3,
+            kFxaaOptions, OnFxaaChanged, nullptr
+        );
+
+        g_saUtils->AddClickableItem(
+            SetType_Display, "MSAA", 0, 0, 3,
+            kMsaaOptions, OnMsaaChanged, nullptr
+        );
+
+        g_saUtils->AddClickableItem(
+            SetType_Display, "Post Processing", 0, 0, 3,
+            kPostProcessingOptions, OnPostProcessingChanged, nullptr
+        );
+
+        logger->Info(
+            "[Opengl_3.2] FXAA, MSAA and Post Processing added to Display settings"
+        );
+    }
+    else
     {
         logger->Error(
-            "[Opengl_3.2] SAUtils interface unavailable; graphics settings cannot be registered"
+            "[Opengl_3.2] SAUtils interface unavailable; graphics settings were not registered"
         );
     }
 
-    logger->Info(
-        "[Opengl_3.2] Installing EGL context hook"
-    );
-
+    logger->Info("[Opengl_3.2] Installing EGL context hook");
     InstallEGLCreateContextHook();
 }
