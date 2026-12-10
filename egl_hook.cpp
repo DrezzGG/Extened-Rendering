@@ -62,24 +62,9 @@ static void WriteRenderingLog(const char* event,
                               EGLint eglError,
                               const char* note)
 {
-    char path[1024] = {0};
-    const char* root = aml->GetAndroidDataRootPath();
-
-    if (root && root[0])
-        snprintf(path, sizeof(path), "%s/Rendering.log", root);
-    else
-    {
-        root = aml->GetDataPath();
-        if (root && root[0])
-            snprintf(path, sizeof(path), "%s/Rendering.log", root);
-    }
-
-    if (!path[0])
-    {
-        logger->Error("[OpenGL3.2] Cannot determine Rendering.log path");
-        return;
-    }
-
+    if (!IsRenderingLogEnabled()) return;
+    const char* path = GetRenderingLogPath();
+    if (!path || !path[0]) return;
     FILE* file = fopen(path, "a");
     if (!file)
     {
@@ -345,20 +330,10 @@ SDECL_HOOK(
     // Aggregate frame behavior every 10 seconds; never write one line per frame.
     if (now - g_lastFrameReport >= 10)
     {
-        char path[1024] = {0};
-        const char* root = aml->GetAndroidDataRootPath();
-        if (root && root[0])
-            snprintf(path, sizeof(path), "%s/Rendering.log", root);
-        else
+        if (IsRenderingLogEnabled())
         {
-            root = aml->GetDataPath();
-            if (root && root[0])
-                snprintf(path, sizeof(path), "%s/Rendering.log", root);
-        }
-
-        if (path[0])
-        {
-            FILE* file = fopen(path, "a");
+            const char* path = GetRenderingLogPath();
+            FILE* file = path && path[0] ? fopen(path, "a") : nullptr;
             if (file)
             {
                 const double elapsed = (double)(now - g_lastFrameReport);
