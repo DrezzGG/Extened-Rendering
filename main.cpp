@@ -10,6 +10,23 @@ void InstallEGLCreateContextHook();
 static ISAUtils* g_utils=nullptr;
 static bool g_registered=false;
 static char g_path[1024]={0};
+static char g_alt_path[1024]="/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/rendering.ini";
+
+static FILE* OpenDiagnosticLog(){
+    const char* root=aml->GetAndroidDataPath();
+    char path[1024];
+    if(root&&root[0]){
+        int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
+        if(n>0&&(size_t)n<sizeof(path)){
+            FILE* f=fopen(path,"a");
+            if(f)return f;
+        }
+    }
+    snprintf(path,sizeof(path),"%s",g_alt_path);
+    char* slash=strrchr(path,'/');
+    if(slash)strcpy(slash+1,"Rendering.log");
+    return fopen(path,"a");
+}
 static const char* kToggle[]={"OFF","ON"};
 static const char* kPresets[]={"Performance","Balanced","Quality","Ultra Quality","Native"};
 
@@ -36,11 +53,13 @@ static void SaveConfig(){
 
 static void LoadConfig(){
     const char* root=aml->GetAndroidDataPath();
-    if(!root||!root[0]){logger->Error("[GLES3.2] AML data path unavailable");return;}
-    int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",root);
-    if(n<=0||(size_t)n>=sizeof(g_path)){g_path[0]=0;return;}
-    FILE* f=fopen(g_path,"r");
-    if(!f){SaveConfig();return;}
+    if(root&&root[0]){
+        int n=snprintf(g_path,sizeof(g_path),"%s/rendering.ini",root);
+        if(n<=0||(size_t)n>=sizeof(g_path))g_path[0]=0;
+    }
+    FILE* f=g_path[0]?fopen(g_path,"r"):nullptr;
+    if(!f){f=fopen(g_alt_path,"r");if(f)snprintf(g_path,sizeof(g_path),"%s",g_alt_path);}
+    if(!f){if(!g_path[0])snprintf(g_path,sizeof(g_path),"%s",g_alt_path);SaveConfig();return;}
     char line[128];
     while(fgets(line,sizeof(line),f)){
         int v;
@@ -64,12 +83,7 @@ static void LoadConfig(){
 
 static void WriteSettingDiagnostic(const char* event){
     if(!GetDiagnosticLogEnabled()||!g_path[0])return;
-    const char* root=aml->GetAndroidDataPath();
-    if(!root||!root[0])return;
-    char path[1024];
-    int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
-    if(n<=0||(size_t)n>=sizeof(path))return;
-    FILE* f=fopen(path,"a");
+    FILE* f=OpenDiagnosticLog();
     if(!f)return;
     fprintf(f,"\n=== Rendering Setting Changed ===\nEvent: %s\nFSR enabled: %d\nPreset: %s\nRender scale target: %d%%\nSharpness: %d\n",
         event?event:"unknown",GetFsrEnabled()?1:0,GetFsrPresetName(GetFsrPreset()),
@@ -79,12 +93,7 @@ static void WriteSettingDiagnostic(const char* event){
 
 static void WriteStartupDiagnostic(){
     if(!GetDiagnosticLogEnabled()||!g_path[0])return;
-    const char* root=aml->GetAndroidDataPath();
-    if(!root||!root[0])return;
-    char path[1024];
-    int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
-    if(n<=0||(size_t)n>=sizeof(path))return;
-    FILE* f=fopen(path,"a");
+    FILE* f=OpenDiagnosticLog();
     if(!f)return;
 #if defined(__aarch64__)
     const char* abi="arm64-v8a";
