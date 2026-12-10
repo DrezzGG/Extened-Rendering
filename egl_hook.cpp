@@ -103,16 +103,16 @@ static void AppendPresentationBoundaryDiagnostic()
     if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
     FILE* file = fopen(path, "a");
     if (!file) return;
-    fprintf(file, "\\n[Presentation Boundary - before eglSwapBuffers]\\n");
-    fprintf(file, "EGL surface: %d x %d\\n", g_presentSurfaceWidth, g_presentSurfaceHeight);
-    fprintf(file, "GL draw FBO: %d | read FBO: %d\\n", g_presentDrawFbo, g_presentReadFbo);
-    fprintf(file, "Viewport: %d, %d, %d, %d\\n", g_presentViewport[0], g_presentViewport[1], g_presentViewport[2], g_presentViewport[3]);
-    fprintf(file, "Scissor: %d, %d, %d, %d\\n", g_presentScissor[0], g_presentScissor[1], g_presentScissor[2], g_presentScissor[3]);
-    fprintf(file, "Samples: buffers=%d samples=%d\\n", g_presentSampleBuffers, g_presentSamples);
-    fprintf(file, "Color bits RGBA: %d, %d, %d, %d | depth=%d stencil=%d\\n",
+    fprintf(file, "\n[Presentation Boundary - before eglSwapBuffers]\n");
+    fprintf(file, "EGL surface: %d x %d\n", g_presentSurfaceWidth, g_presentSurfaceHeight);
+    fprintf(file, "GL draw FBO: %d | read FBO: %d\n", g_presentDrawFbo, g_presentReadFbo);
+    fprintf(file, "Viewport: %d, %d, %d, %d\n", g_presentViewport[0], g_presentViewport[1], g_presentViewport[2], g_presentViewport[3]);
+    fprintf(file, "Scissor: %d, %d, %d, %d\n", g_presentScissor[0], g_presentScissor[1], g_presentScissor[2], g_presentScissor[3]);
+    fprintf(file, "Samples: buffers=%d samples=%d\n", g_presentSampleBuffers, g_presentSamples);
+    fprintf(file, "Color bits RGBA: %d, %d, %d, %d | depth=%d stencil=%d\n",
         g_presentRedBits, g_presentGreenBits, g_presentBlueBits, g_presentAlphaBits,
         g_presentDepthBits, g_presentStencilBits);
-    fprintf(file, "GL error after read-only probe: 0x%X\\n", (unsigned int)g_presentGlError);
+    fprintf(file, "GL error after read-only probe: 0x%X\n", (unsigned int)g_presentGlError);
     fclose(file);
 }
 
@@ -183,11 +183,11 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
                     FILE* file = fopen(path, "a");
                     if (file)
                     {
-                        fprintf(file, "\\n[FSR GPU Self-Test]\\n");
-                        fprintf(file, "Attempted: %s\\n", g_fsrSelfTestDone ? "YES" : "NO");
-                        fprintf(file, "Result: %s\\n", g_fsrSelfTestDone ?
+                        fprintf(file, "\n[FSR GPU Self-Test]\n");
+                        fprintf(file, "Attempted: %s\n", g_fsrSelfTestDone ? "YES" : "NO");
+                        fprintf(file, "Result: %s\n", g_fsrSelfTestDone ?
                             (g_fsrSelfTestPassed ? "PASSED" : "FAILED") : "NOT RUN");
-                        fprintf(file, "Details: %s\\n", g_fsrSelfTestDetails);
+                        fprintf(file, "Details: %s\n", g_fsrSelfTestDetails);
                         fclose(file);
                     }
                 }
