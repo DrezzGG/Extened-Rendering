@@ -249,24 +249,14 @@ SDECL_HOOK(void, GlBindTexture, GLenum target, GLuint texture)
     if(target==GL_TEXTURE_2D && g_activeTextureUnit>=GL_TEXTURE0 &&
        g_activeTextureUnit<GL_TEXTURE0+8) {
         g_boundTexture2D[g_activeTextureUnit-GL_TEXTURE0]=texture;
-        // Some game textures may have been allocated before our hooks were
-        // installed. Query level-zero metadata on bind without changing GL state.
+        // GLES does not expose glGetTexLevelParameteriv in the NDK GLES API.
+        // Dimensions are recorded by the glTexImage2D/glTexStorage2D hooks.
+        // Textures first observed after allocation remain explicitly unresolved.
         if(texture) {
             TextureInfo* info=FindTexture(texture,true);
             if(info && (info->width<=0 || info->height<=0)) {
                 ++g_textureMetadataQueries;
-                GLint width=0, height=0, internalFormat=0;
-                glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_WIDTH,&width);
-                glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_HEIGHT,&height);
-                glGetTexLevelParameteriv(GL_TEXTURE_2D,0,GL_TEXTURE_INTERNAL_FORMAT,&internalFormat);
-                if(width>0 && height>0) {
-                    info->width=width;
-                    info->height=height;
-                    if(internalFormat) info->format=(GLenum)internalFormat;
-                    ++g_textureMetadataRecovered;
-                } else {
-                    ++g_textureMetadataMisses;
-                }
+                ++g_textureMetadataMisses;
             }
         }
     }
@@ -708,7 +698,7 @@ void AppendRenderTraceDiagnostic()
         g_lastScissor[0],g_lastScissor[1],g_lastScissor[2],g_lastScissor[3]);
     fprintf(f,"glDrawArrays calls: %u\nglDrawElements calls: %u\n",
         g_drawArraysCalls,g_drawElementsCalls);
-    fprintf(f,"Texture metadata lazy queries: %u recovered: %u unresolved: %u\n",
+    fprintf(f,"Texture metadata late observations: %u recovered by query: %u unresolved: %u\n",
         g_textureMetadataQueries,g_textureMetadataRecovered,g_textureMetadataMisses);
     fprintf(f,"Texture unit snapshot (2D): active=0x%X\n",(unsigned int)g_activeTextureUnit);
     for(unsigned int unit=0;unit<8;++unit)
