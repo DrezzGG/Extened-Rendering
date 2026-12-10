@@ -28,7 +28,7 @@ static const char* FSR_MODE_OPTIONS[] = {
 };
 static const int SHARPNESS_VALUES[] = { 0, 10, 20, 30, 40, 50, 75, 100 };
 static const char* SHARPNESS_OPTIONS[] = {
-    "0% (Soft)", "10% (Light)", "20% (Default)",
+    "0% (Off)", "10% (Default)", "20% (Light)",
     "30% (Medium)", "40% (Strong)", "50% (Very Strong)",
     "75% (Extreme)", "100% (Maximum)"
 };
