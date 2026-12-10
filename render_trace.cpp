@@ -629,6 +629,24 @@ SDECL_HOOK(void, GlGenFramebuffers, GLsizei count, GLuint* framebuffers)
     for (GLsizei i=0; i<count; ++i) RecordFramebufferGeneration(framebuffers[i], caller);
 }
 
+SDECL_HOOK(void, GlDeleteFramebuffers, GLsizei count, const GLuint* framebuffers)
+{
+    if (!g_captureRenderDiagnostics) { GlDeleteFramebuffers(count, framebuffers); return; }
+    GlDeleteFramebuffers(count, framebuffers);
+    if (!framebuffers || count <= 0) return;
+    for (GLsizei n = 0; n < count; ++n) {
+        const GLuint id = framebuffers[n];
+        for (unsigned int i = 0; i < 128; ++i) {
+            if (g_framebuffers[i].used && g_framebuffers[i].id == id)
+                memset(&g_framebuffers[i], 0, sizeof(g_framebuffers[i]));
+        }
+        for (unsigned int i = 0; i < 128; ++i) {
+            if (g_attachments[i].used && g_attachments[i].fbo == id)
+                memset(&g_attachments[i], 0, sizeof(g_attachments[i]));
+        }
+    }
+}
+
 static RenderbufferInfo* FindRenderbuffer(GLuint id, bool create)
 {
     if (!id) return NULL;
@@ -776,6 +794,7 @@ void InstallRenderTraceHooks(void* glHandle)
         drawFbo, readFbo, viewport[2], viewport[3], (unsigned int)active, program);
 
     HOOKSYM(GlGenFramebuffers, glHandle, "glGenFramebuffers");
+    HOOKSYM(GlDeleteFramebuffers, glHandle, "glDeleteFramebuffers");
     HOOKSYM(GlBindFramebuffer, glHandle, "glBindFramebuffer");
     HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
     HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
