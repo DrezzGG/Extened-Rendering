@@ -43,6 +43,7 @@ struct FramebufferInfo {
 };
 
 static TextureInfo* FindTexture(GLuint id, bool create);
+static FramebufferInfo* FindFramebuffer(GLuint id, bool create);
 
 static TextureInfo g_textures[1024] = {};
 static AttachmentInfo g_attachments[128] = {};
