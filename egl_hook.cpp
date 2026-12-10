@@ -62,6 +62,7 @@ static bool g_contextProbeDone = false;
 static bool g_renderTraceInstalled = false;
 static unsigned int g_presentedFrames = 0;
 static bool g_traceSnapshotWritten = false;
+static bool g_fsrSelfTestDone = false;
 
 static void InstallGameGLTrace()
 {
@@ -103,6 +104,28 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
                 computeError = FSR_GetLastError();
                 logger->Info("[AML FSR] FSR compute shader initialization: %s%s",
                     computeReady ? "SUCCESS" : "FAILED", computeReady ? "" : (computeError ? computeError : ""));
+                if (computeReady && !g_fsrSelfTestDone)
+                {
+                    g_fsrSelfTestDone = true;
+                    bool selfTestPassed = FSR_RunSelfTest();
+                    computeError = FSR_GetLastError();
+                    logger->Info("[AML FSR] Standalone EASU/RCAS GPU self-test: %s%s",
+                        selfTestPassed ? "PASSED" : "FAILED",
+                        selfTestPassed ? "" : (computeError ? computeError : ""));
+                    char path[1200] = {};
+                    if (GetRendererFilePath("Rendering.log", path, sizeof(path)))
+                    {
+                        FILE* file = fopen(path, "a");
+                        if (file)
+                        {
+                            fprintf(file, "\n[FSR GPU Self-Test]\n");
+                            fprintf(file, "Attempted: YES\n");
+                            fprintf(file, "Result: %s\n", selfTestPassed ? "PASSED" : "FAILED");
+                            fprintf(file, "Details: %s\n", computeError ? computeError : "none");
+                            fclose(file);
+                        }
+                    }
+                }
                 InstallGameGLTrace();
             }
             else
