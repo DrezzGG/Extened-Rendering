@@ -188,7 +188,7 @@ static bool EnsureRenderer(int width, int height)
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
     if (fboStatus != GL_FRAMEBUFFER_COMPLETE) {
-        WriteRenderLog("[Renderer] Resolve framebuffer incomplete: 0x%04X\\n", fboStatus);
+        WriteRenderLog("[Renderer] Resolve framebuffer incomplete: 0x%04X\n", fboStatus);
         if (g_resolveFbo) glDeleteFramebuffers(1, &g_resolveFbo);
         if (g_texture) glDeleteTextures(1, &g_texture);
         if (g_vbo) glDeleteBuffers(1, &g_vbo);
@@ -202,9 +202,9 @@ static bool EnsureRenderer(int width, int height)
     const char* renderer = (const char*)glGetString(GL_RENDERER);
     const char* vendor = (const char*)glGetString(GL_VENDOR);
     const char* version = (const char*)glGetString(GL_VERSION);
-    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u | resolveFBO=%u\\n",
+    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u | resolveFBO=%u\n",
                    width, height, g_program, g_texture, g_vbo, g_resolveFbo);
-    WriteRenderLog("[Renderer] GL_VENDOR=%s | GL_RENDERER=%s | GL_VERSION=%s\\n",
+    WriteRenderLog("[Renderer] GL_VENDOR=%s | GL_RENDERER=%s | GL_VERSION=%s\n",
                    vendor ? vendor : "UNKNOWN",
                    renderer ? renderer : "UNKNOWN",
                    version ? version : "UNKNOWN");
@@ -278,7 +278,7 @@ void RenderPostProcessingFrame()
     if (resolveError != GL_NO_ERROR) {
         static bool loggedResolveFailure = false;
         if (!loggedResolveFailure) {
-            WriteRenderLog("[PostFX] Frame resolve failed: 0x%04X; effects bypassed; original frame preserved.\\n",
+            WriteRenderLog("[PostFX] Frame resolve failed: 0x%04X; effects bypassed; original frame preserved.\n",
                            resolveError);
             loggedResolveFailure = true;
         }
@@ -340,7 +340,7 @@ void RenderPostProcessingFrame()
     if (postFxError != GL_NO_ERROR) {
         static bool loggedPostFxError = false;
         if (!loggedPostFxError) {
-            WriteRenderLog("[PostFX] Fullscreen shader pass GL error: 0x%04X\\n", postFxError);
+            WriteRenderLog("[PostFX] Fullscreen shader pass GL error: 0x%04X\n", postFxError);
             loggedPostFxError = true;
         }
     }
