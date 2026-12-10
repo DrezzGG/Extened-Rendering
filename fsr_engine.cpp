@@ -11,6 +11,63 @@
 #include "third_party/amd_fsr/ffx_a.h"
 #include "third_party/amd_fsr/ffx_fsr1.h"
 
+/*
+ * Resolve GLES entry points dynamically. Android's GLESv2 link library does
+ * not export every GLES 3.1/3.2 symbol for ARM32, even when the runtime
+ * context supports those APIs.
+ */
+typedef void (GL_APIENTRYP PFN_DREZZ_TEXSTORAGE2D)(GLenum, GLsizei, GLenum, GLsizei, GLsizei);
+typedef void (GL_APIENTRYP PFN_DREZZ_GETINTEGERI_V)(GLenum, GLuint, GLint*);
+typedef void (GL_APIENTRYP PFN_DREZZ_BINDSAMPLER)(GLuint, GLuint);
+typedef void (GL_APIENTRYP PFN_DREZZ_BINDBUFFERBASE)(GLenum, GLuint, GLuint);
+typedef void (GL_APIENTRYP PFN_DREZZ_BINDIMAGETEXTURE)(GLuint, GLuint, GLint, GLboolean, GLint, GLenum, GLenum);
+typedef void (GL_APIENTRYP PFN_DREZZ_DISPATCHCOMPUTE)(GLuint, GLuint, GLuint);
+typedef void (GL_APIENTRYP PFN_DREZZ_MEMORYBARRIER)(GLbitfield);
+typedef void (GL_APIENTRYP PFN_DREZZ_BLITFRAMEBUFFER)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+
+static PFN_DREZZ_TEXSTORAGE2D p_glTexStorage2D = NULL;
+static PFN_DREZZ_GETINTEGERI_V p_glGetIntegeri_v = NULL;
+static PFN_DREZZ_BINDSAMPLER p_glBindSampler = NULL;
+static PFN_DREZZ_BINDBUFFERBASE p_glBindBufferBase = NULL;
+static PFN_DREZZ_BINDIMAGETEXTURE p_glBindImageTexture = NULL;
+static PFN_DREZZ_DISPATCHCOMPUTE p_glDispatchCompute = NULL;
+static PFN_DREZZ_MEMORYBARRIER p_glMemoryBarrier = NULL;
+static PFN_DREZZ_BLITFRAMEBUFFER p_glBlitFramebuffer = NULL;
+
+#define glTexStorage2D p_glTexStorage2D
+#define glGetIntegeri_v p_glGetIntegeri_v
+#define glBindSampler p_glBindSampler
+#define glBindBufferBase p_glBindBufferBase
+#define glBindImageTexture p_glBindImageTexture
+#define glDispatchCompute p_glDispatchCompute
+#define glMemoryBarrier p_glMemoryBarrier
+#define glBlitFramebuffer p_glBlitFramebuffer
+
+static bool LoadFsrGlesEntryPoints()
+{
+    if (p_glTexStorage2D && p_glGetIntegeri_v && p_glBindSampler &&
+        p_glBindBufferBase && p_glBindImageTexture && p_glDispatchCompute &&
+        p_glMemoryBarrier && p_glBlitFramebuffer) return true;
+
+    p_glTexStorage2D = (PFN_DREZZ_TEXSTORAGE2D)eglGetProcAddress("glTexStorage2D");
+    p_glGetIntegeri_v = (PFN_DREZZ_GETINTEGERI_V)eglGetProcAddress("glGetIntegeri_v");
+    p_glBindSampler = (PFN_DREZZ_BINDSAMPLER)eglGetProcAddress("glBindSampler");
+    p_glBindBufferBase = (PFN_DREZZ_BINDBUFFERBASE)eglGetProcAddress("glBindBufferBase");
+    p_glBindImageTexture = (PFN_DREZZ_BINDIMAGETEXTURE)eglGetProcAddress("glBindImageTexture");
+    p_glDispatchCompute = (PFN_DREZZ_DISPATCHCOMPUTE)eglGetProcAddress("glDispatchCompute");
+    p_glMemoryBarrier = (PFN_DREZZ_MEMORYBARRIER)eglGetProcAddress("glMemoryBarrier");
+    p_glBlitFramebuffer = (PFN_DREZZ_BLITFRAMEBUFFER)eglGetProcAddress("glBlitFramebuffer");
+
+    if (!p_glTexStorage2D || !p_glGetIntegeri_v || !p_glBindSampler ||
+        !p_glBindBufferBase || !p_glBindImageTexture || !p_glDispatchCompute ||
+        !p_glMemoryBarrier || !p_glBlitFramebuffer)
+    {
+        SetError("Required GLES 3.2 entry point unavailable through eglGetProcAddress");
+        return false;
+    }
+    return true;
+}
+
 struct FSRConstants
 {
     uint32_t const0[4];
@@ -151,6 +208,7 @@ static bool EnsureOutputTargets(int width, int height)
 bool FSR_Initialize()
 {
     if (g_initialized) return true;
+    if (!LoadFsrGlesEntryPoints()) return false;
 
     GLint major = 0, minor = 0;
     glGetIntegerv(GL_MAJOR_VERSION, &major);
