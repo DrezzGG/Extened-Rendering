@@ -6,6 +6,7 @@
 #include "renderer_config.h"
 
 void InstallEGLCreateContextHook();
+void InstallRwCameraProbe();
 
 static ISAUtils* g_utils=nullptr;
 static bool g_registered=false;
@@ -114,4 +115,5 @@ ON_MOD_LOAD(){
     RegisterSettings();
     if(!g_registered)logger->Error("[GLES3.2] SAUtils interface unavailable");
     InstallEGLCreateContextHook();
+    InstallRwCameraProbe();
 }
