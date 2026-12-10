@@ -1,5 +1,6 @@
 #include "fsr_engine.h"
 #include "fsr_shaders_embedded.h"
+#include "renderer_config.h"
 #include <mod/logger.h>
 #include <cstdio>
 #include <cstring>
@@ -477,7 +478,7 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
                (float)sourceWidth, (float)sourceHeight,
                (float)outputWidth, (float)outputHeight);
     memcpy(constants.const0RCAS, constants.const0, sizeof(constants.const0));
-    FsrRcasCon(constants.const0RCAS, 0.20f);
+    FsrRcasCon(constants.const0RCAS, GetFSRSharpness());
 
     GLint oldRead = 0, oldDraw = 0, oldProgram = 0, oldActive = 0;
     GLint oldTexture = 0, oldGenericUbo = 0, oldIndexedUbo = 0;
