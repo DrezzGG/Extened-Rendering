@@ -56,7 +56,7 @@ static void LoadConfig(){
             if(v>100)v=100;
             SetFsrSharpness(v);
         } else if(strncmp(line,"Log=",4)==0){
-            size_t z=strcspn(line+4,"\\r\\n");
+            size_t z=strcspn(line+4,"\r\n");
             if(z>=sizeof(g_log))z=sizeof(g_log)-1;
             memcpy(g_log,line+4,z);
             g_log[z]=0;
@@ -83,16 +83,12 @@ static void OnPresetChanged(int,int value,void*){
 static void OnSharpnessChanged(int,int value,void*){
     if(SetFsrSharpness(value))SaveConfig();
 }
-static void OnRestart(uintptr_t){
-    logger->Info("[GLES3.2] Restart required. Close GTA SA completely and launch it again; this plugin cannot relaunch the game process by itself.");
-}
 static void RegisterSettings(){
     if(!g_utils||g_registered)return;
     eTypeOfSettings tab=g_utils->AddSettingsTab("Rendering Setting");
     g_utils->AddClickableItem(tab,"FSR Enable",GetFsrEnabled()?1:0,0,1,kToggle,OnFsrChanged);
     g_utils->AddClickableItem(tab,"FSR Preset",(int)GetFsrPreset(),0,4,kPresets,OnPresetChanged);
     g_utils->AddSliderItem(tab,"FSR Sharpness",GetFsrSharpness(),0,100,OnSharpnessChanged,nullptr);
-    g_utils->AddButton(tab,"Restart Required",OnRestart);
     g_registered=true;
 }
 
