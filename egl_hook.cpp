@@ -235,7 +235,6 @@ SDECL_HOOK(
 void InstallEGLCreateContextHook()
 {
     void* eglHandle = aml->GetLibHandle("libEGL.so");
-    void* glHandle = aml->GetLibHandle("libGLESv2.so");
 
     if (!eglHandle)
     {
@@ -243,22 +242,11 @@ void InstallEGLCreateContextHook()
         return;
     }
 
+    // Startup isolation: keep only context creation and activation hooks.
+    // GL draw/FBO hooks and swap-buffer sampling are disabled until the game
+    // reaches its menu reliably on the target device.
     HOOKSYM(EglCreateContext, eglHandle, "eglCreateContext");
     HOOKSYM(EglMakeCurrent, eglHandle, "eglMakeCurrent");
-    HOOKSYM(EglSwapBuffers, eglHandle, "eglSwapBuffers");
 
-    if (glHandle)
-    {
-        HOOKSYM(GlBindFramebuffer, glHandle, "glBindFramebuffer");
-        HOOKSYM(GlViewport, glHandle, "glViewport");
-        HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
-        HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
-        // Temporarily disable resource-trace hooks to isolate the startup crash.
-        // Keep the implementation compiled for re-enabling after the safe hook path is verified.
-        logger->Info("[GLES3.2] GL render instrumentation hooks requested");
-    }
-    else
-        logger->Error("[GLES3.2] libGLESv2.so not found; render counters unavailable");
-
-    logger->Info("[GLES3.2] EGL hooks installed");
+    logger->Info("[GLES3.2] Minimal EGL context diagnostic hooks installed");
 }
