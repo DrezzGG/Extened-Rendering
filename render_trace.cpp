@@ -83,6 +83,13 @@ static GLint g_lastScissor[4] = {};
 static GLenum g_activeTextureUnit = GL_TEXTURE0;
 static GLuint g_boundTexture2D[8] = {};
 static unsigned int g_drawArraysCalls = 0, g_drawElementsCalls = 0;
+// Keep hooks installed for ABI safety, but stop expensive per-draw analysis once the one-shot trace is saved.
+static bool g_captureDrawDiagnostics = true;
+
+void DisableRenderTraceCapture()
+{
+    g_captureDrawDiagnostics = false;
+}
 static GLuint g_lastDrawFbo = 0;
 static GLint g_lastDrawViewport[4] = {};
 static GLuint g_lastDrawProgram = 0;
@@ -356,6 +363,7 @@ SDECL_HOOK(void, GlUseProgram, GLuint program)
 
 SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 {
+    if (!g_captureDrawDiagnostics) { GlDrawArrays(mode, first, count); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlDrawArrays(mode, first, count);
     ++g_drawArraysCalls;
@@ -364,6 +372,7 @@ SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 }
 SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
+    if (!g_captureDrawDiagnostics) { GlDrawElements(mode, count, type, indices); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlDrawElements(mode, count, type, indices);
     ++g_drawElementsCalls;
