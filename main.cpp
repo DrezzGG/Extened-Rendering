@@ -13,7 +13,7 @@ END_DEPLIST()
 MYMOD(
     net.drezz.amlfsr,
     FSR Setting,
-    0.2.0,
+    0.2.1,
     Drezz
 )
 
@@ -26,7 +26,32 @@ static const char* FSR_MODE_OPTIONS[] = {
     "Balanced - 67%",
     "Performance - 50%"
 };
-static char g_sharpnessText[24];
+static const int SHARPNESS_VALUES[] = { 0, 10, 20, 30, 40, 50, 75, 100 };
+static const char* SHARPNESS_OPTIONS[] = {
+    "0% (Soft)", "10% (Light)", "20% (Default)",
+    "30% (Medium)", "40% (Strong)", "50% (Very Strong)",
+    "75% (Extreme)", "100% (Maximum)"
+};
+static const int SHARPNESS_OPTION_COUNT =
+    sizeof(SHARPNESS_VALUES) / sizeof(SHARPNESS_VALUES[0]);
+
+static int GetSharpnessOptionIndex()
+{
+    const int current = GetFSRSharpnessPercent();
+    int bestIndex = 0;
+    int bestDistance = 1000;
+    for (int i = 0; i < SHARPNESS_OPTION_COUNT; ++i)
+    {
+        int distance = current - SHARPNESS_VALUES[i];
+        if (distance < 0) distance = -distance;
+        if (distance < bestDistance)
+        {
+            bestDistance = distance;
+            bestIndex = i;
+        }
+    }
+    return bestIndex;
+}
 
 static void SaveChangedSetting(const char* settingName)
 {
@@ -43,23 +68,18 @@ static void OnFSRModeChanged(int oldValue, int newValue, void* data)
         logger->Error("[AML FSR] Invalid FSR mode: %d", newValue);
         return;
     }
-    SaveChangedSetting("FSR mode");
+    SaveChangedSetting("FSR preset");
 }
 
-static void OnFSRSharpnessChanged(int oldValue, int newValue, void* data)
+static void OnSharpnessChanged(int oldValue, int newValue, void* data)
 {
-    if (!SetFSRSharpnessPercent(newValue))
+    if (newValue < 0 || newValue >= SHARPNESS_OPTION_COUNT ||
+        !SetFSRSharpnessPercent(SHARPNESS_VALUES[newValue]))
     {
-        logger->Error("[AML FSR] Invalid RCAS sharpness: %d", newValue);
+        logger->Error("[AML FSR] Invalid RCAS sharpness option: %d", newValue);
         return;
     }
     SaveChangedSetting("RCAS sharpness");
-}
-
-static const char* DrawSharpnessValue(int value, void* data)
-{
-    snprintf(g_sharpnessText, sizeof(g_sharpnessText), "%d%%", value);
-    return g_sharpnessText;
 }
 
 static void RegisterSettings()
@@ -75,10 +95,10 @@ static void RegisterSettings()
     g_saUtils->AddClickableItem(tab, "Author", 0, 0, 0, AUTHOR_OPTIONS, NULL);
     g_saUtils->AddClickableItem(tab, "FSR Preset", GetFSRMode(), 0, FSR_PRESET_COUNT,
         FSR_MODE_OPTIONS, OnFSRModeChanged);
-    g_saUtils->AddSliderItem(tab, "RCAS Sharpness", GetFSRSharpnessPercent(), 0, 100,
-        OnFSRSharpnessChanged, DrawSharpnessValue);
+    g_saUtils->AddClickableItem(tab, "RCAS Sharpness", GetSharpnessOptionIndex(),
+        0, SHARPNESS_OPTION_COUNT - 1, SHARPNESS_OPTIONS, OnSharpnessChanged);
 
-    logger->Info("[AML FSR] Simplified FSR Setting tab registered; settings auto-save");
+    logger->Info("[AML FSR] Simplified FSR Setting tab registered; changes auto-save");
 }
 
 ON_MOD_LOAD()
