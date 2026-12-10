@@ -86,6 +86,8 @@ layout(binding=0) uniform const_buffer
 
 void CurrFilter(AU2 pos)
 {
+    // Workgroups cover 16x16 regions; clip the edge groups to the actual output extent.
+    if (pos.x >= Extents.z || pos.y >= Extents.w) return;
 #if SAMPLE_BILINEAR
     AF2 pp = (AF2(pos) * AF2_AU2(Const0.xy) + AF2_AU2(Const0.zw)) * AF2_AU2(Const1.xy) + AF2(0.5, -0.5) * AF2_AU2(Const1.zw);
     imageStore(OutputTexture, ASU2(pos), textureLod(InputTexture, pp, 0.0));
