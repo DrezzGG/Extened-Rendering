@@ -30,22 +30,22 @@ static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, 
     glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 1, &maxComputeSize[1]);
     glGetIntegeri_v(GL_MAX_COMPUTE_WORK_GROUP_SIZE, 2, &maxComputeSize[2]);
 
-    fprintf(file, "\\n[OpenGL ES 3.2 Compute Capability]\n");
-    fprintf(file, "GLSL version: %s\\n", shading ? shading : "NOT AVAILABLE");
-    fprintf(file, "FSR compute initialization attempted: %s\\n", computeAttempted ? "YES" : "NO");
-    fprintf(file, "FSR compute shader initialization: %s\\n", computeReady ? "SUCCESS" : (computeAttempted ? "FAILED" : "NOT ATTEMPTED"));
+    fprintf(file, "\n[OpenGL ES 3.2 Compute Capability]\n");
+    fprintf(file, "GLSL version: %s\n", shading ? shading : "NOT AVAILABLE");
+    fprintf(file, "FSR compute initialization attempted: %s\n", computeAttempted ? "YES" : "NO");
+    fprintf(file, "FSR compute shader initialization: %s\n", computeReady ? "SUCCESS" : (computeAttempted ? "FAILED" : "NOT ATTEMPTED"));
     if (computeAttempted && !computeReady)
-        fprintf(file, "FSR initialization error: %s\\n", (computeError && computeError[0]) ? computeError : "no error string");
-    fprintf(file, "GL_MAX_TEXTURE_SIZE: %d\\nGL_MAX_IMAGE_UNITS: %d\\n", maxTexture, maxImageUnits);
-    fprintf(file, "GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS: %d\\n", maxComputeTextureUnits);
-    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS: %d\\n", maxComputeInvocations);
-    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_COUNT: %d, %d, %d\\n",
+        fprintf(file, "FSR initialization error: %s\n", (computeError && computeError[0]) ? computeError : "no error string");
+    fprintf(file, "GL_MAX_TEXTURE_SIZE: %d\nGL_MAX_IMAGE_UNITS: %d\n", maxTexture, maxImageUnits);
+    fprintf(file, "GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS: %d\n", maxComputeTextureUnits);
+    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS: %d\n", maxComputeInvocations);
+    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_COUNT: %d, %d, %d\n",
         maxComputeCount[0], maxComputeCount[1], maxComputeCount[2]);
-    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_SIZE: %d, %d, %d\\n",
+    fprintf(file, "GL_MAX_COMPUTE_WORK_GROUP_SIZE: %d, %d, %d\n",
         maxComputeSize[0], maxComputeSize[1], maxComputeSize[2]);
-    fprintf(file, "GL_EXT_color_buffer_float: %s\\n",
+    fprintf(file, "GL_EXT_color_buffer_float: %s\n",
         (extensions && strstr(extensions, "GL_EXT_color_buffer_float")) ? "YES" : "NO");
-    fprintf(file, "GL_EXT_color_buffer_half_float: %s\\n",
+    fprintf(file, "GL_EXT_color_buffer_half_float: %s\n",
         (extensions && strstr(extensions, "GL_EXT_color_buffer_half_float")) ? "YES" : "NO");
     fclose(file);
 }
