@@ -57,6 +57,8 @@ static GLuint g_currentDrawFbo = 0, g_currentReadFbo = 0, g_currentProgram = 0;
 static GLint g_currentViewport[4] = {};
 static uintptr_t g_currentRwTarget = 0;
 static uintptr_t g_lastRwTargetSelected = 0;
+static uintptr_t g_lastRwTargetArgument = 0;
+static bool g_lastRwTargetClear = false;
 static uintptr_t g_activeCamera = 0;
 static uintptr_t g_lastCameraBegin = 0, g_lastCameraEnd = 0;
 static unsigned int g_cameraBeginCalls = 0, g_cameraEndCalls = 0;
@@ -264,8 +266,14 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
 {
     RqRenderTargetSelect(self, target, clear);
     ++g_rqSelectCalls;
-    g_lastRwTargetSelected = (uintptr_t)target;
-    g_currentRwTarget = (uintptr_t)target;
+    // RQRenderTarget::Select stores its `this` object as the selected target.
+    // The explicit `target` argument is a separate selector/sentinel (often 0x1).
+    // Track the actual selected object for draw grouping, and retain the argument
+    // separately for diagnostics.
+    g_lastRwTargetSelected = (uintptr_t)self;
+    g_currentRwTarget = (uintptr_t)self;
+    g_lastRwTargetArgument = (uintptr_t)target;
+    g_lastRwTargetClear = clear;
 }
 
 // The public camera wrappers are 4-byte stubs in this binary.
@@ -520,7 +528,7 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
     fprintf(f,"RQRenderTarget::Select calls: %u\n", g_rqSelectCalls);
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
-    fprintf(f,"RQRenderTarget selected=%p current=%p\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget);
+    fprintf(f,"RQRenderTarget selected(this)=%p current=%p argument=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, (void*)g_lastRwTargetArgument, g_lastRwTargetClear ? "YES" : "NO");
     fprintf(f,"RwCameraBeginUpdate calls: %u last camera=%p\n", g_cameraBeginCalls, (void*)g_lastCameraBegin);
     fprintf(f,"RwCameraEndUpdate calls: %u last camera=%p\n", g_cameraEndCalls, (void*)g_lastCameraEnd);
     fprintf(f,"Active camera at snapshot: %p\n", (void*)g_activeCamera);
@@ -627,6 +635,8 @@ void AppendRenderTraceDiagnostic()
     g_currentDrawFbo=g_currentReadFbo=g_currentProgram=0;
     g_currentRwTarget=0;
     g_lastRwTargetSelected=0;
+    g_lastRwTargetArgument=0;
+    g_lastRwTargetClear=false;
     g_activeCamera=0;
     g_lastCameraBegin=g_lastCameraEnd=0;
     g_cameraBeginCalls=g_cameraEndCalls=0;
