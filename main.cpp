@@ -17,25 +17,7 @@ MYMOD(
 )
 
 static ISAUtils* g_saUtils = NULL;
-static const char* RENDER_API_OPTIONS[] = {
-    "OpenGL ES 2.0",
-    "OpenGL ES 3.0",
-    "OpenGL ES 3.1",
-    "OpenGL ES 3.2"
-};
 static const char* FSR_OPTIONS[] = { "Off", "On" };
-
-static void OnRenderAPIChanged(int oldValue, int newValue, void* data)
-{
-    if (newValue < 0 || newValue > 3)
-        return;
-
-    if (SetRenderAPI(static_cast<RenderAPI>(newValue)))
-        logger->Info("[GLES3.2] Rendering API setting saved: %s",
-            GetRenderAPIName(static_cast<RenderAPI>(newValue)));
-    else
-        logger->Error("[GLES3.2] Failed to save Rendering API setting");
-}
 
 static void OnFSRChanged(int oldValue, int newValue, void* data)
 {
@@ -72,12 +54,6 @@ static void RegisterSettings()
     eTypeOfSettings tab = g_saUtils->AddSettingsTab("GLES3.2");
 
     g_saUtils->AddClickableItem(
-        tab, "Rendering Setting",
-        (int)GetRenderAPI(), 0, 3,
-        RENDER_API_OPTIONS, OnRenderAPIChanged
-    );
-
-    g_saUtils->AddClickableItem(
         tab, "FSR",
         IsFSRConfigured() ? 1 : 0, 0, 1,
         FSR_OPTIONS, OnFSRChanged
@@ -95,7 +71,7 @@ static void RegisterSettings()
 ON_MOD_LOAD()
 {
     logger->SetTag("GLES3.2");
-    logger->Info("[GLES3.2] Native OpenGL ES 3.2 module loaded");
+    logger->Info("[GLES3.2] Native OpenGL ES 3.2 module loaded; ES 3.2 is the fixed target");
 
     InitializeRendererConfig();
     WriteRendererDiagnostic("MOD_LOAD", NULL, NULL, NULL, false, false);
