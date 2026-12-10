@@ -253,7 +253,8 @@ void InstallEGLCreateContextHook()
         HOOKSYM(GlViewport, glHandle, "glViewport");
         HOOKSYM(GlDrawArrays, glHandle, "glDrawArrays");
         HOOKSYM(GlDrawElements, glHandle, "glDrawElements");
-        InstallRenderTraceHooks(glHandle);
+        // Temporarily disable resource-trace hooks to isolate the startup crash.
+        // Keep the implementation compiled for re-enabling after the safe hook path is verified.
         logger->Info("[GLES3.2] GL render instrumentation hooks requested");
     }
     else
