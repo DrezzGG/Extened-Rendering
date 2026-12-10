@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - main
+      - 'diagnostic/**'
 
 permissions:
   contents: read
@@ -36,6 +37,8 @@ jobs:
           test -f Application.mk
           test -f main.cpp
           test -f egl_hook.cpp
+          test -f render_trace.cpp
+          test -f render_trace.h
           test -f .deps/SAUtils/isautils.h
           test -f mod/amlmod.h
           test -f mod/logger.h
