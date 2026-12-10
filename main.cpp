@@ -46,7 +46,7 @@ static void RegisterSettings(){
  g_utils->AddClickableItem(tab,"Graphics API",(int)GetRenderAPI(),0,4,kApi,OnApiChanged);
  g_utils->AddClickableItem(tab,"FSR Enable (UI/config stage)",GetFsrEnabled()?1:0,0,1,kToggle,OnFsrChanged);
  g_utils->AddClickableItem(tab,"FSR Preset",(int)GetFsrPreset(),0,4,kPresets,OnPresetChanged);
- g_utils->AddClickableItem(tab,"FSR Sharpness",GetFsrSharpness(),0,100,nullptr,OnSharpnessChanged);
+ g_utils->AddSliderItem(tab,"FSR Sharpness",GetFsrSharpness(),0,100,OnSharpnessChanged,nullptr);
  g_utils->AddButton(tab,"Restart Required (close and reopen GTA)",OnRestart);
  g_registered=true;
 }
