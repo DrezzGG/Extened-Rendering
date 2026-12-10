@@ -380,7 +380,7 @@ SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 }
 SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
-    if (!g_captureDrawDiagnostics) { GlDrawElements(mode, count, type, indices); return; }
+    if (!g_captureRenderDiagnostics) { GlDrawElements(mode, count, type, indices); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlDrawElements(mode, count, type, indices);
     ++g_drawElementsCalls;
