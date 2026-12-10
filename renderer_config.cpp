@@ -194,19 +194,19 @@ bool SaveRendererConfig()
             {
                 if (strcmp(key, "RenderingAPI") == 0)
                 {
-                    fprintf(file, "RenderingAPI=%d\\n", (int)g_renderAPI);
+                    fprintf(file, "RenderingAPI=%d\n", (int)g_renderAPI);
                     hasRenderingAPI = true;
                     continue;
                 }
                 if (strcmp(key, "FSR") == 0)
                 {
-                    fprintf(file, "FSR=%d\\n", g_fsrEnabled ? 1 : 0);
+                    fprintf(file, "FSR=%d\n", g_fsrEnabled ? 1 : 0);
                     hasFSR = true;
                     continue;
                 }
                 if (strcmp(key, "FSRScale") == 0)
                 {
-                    fprintf(file, "FSRScale=%.2f\\n", g_fsrScale);
+                    fprintf(file, "FSRScale=%.2f\n", g_fsrScale);
                     hasFSRScale = true;
                     continue;
                 }
@@ -219,10 +219,10 @@ bool SaveRendererConfig()
     if (!hasRenderingAPI || !hasFSR || !hasFSRScale)
     {
         fseek(file, 0, SEEK_END);
-        fprintf(file, "\\n[Graphics]\\n");
-        if (!hasRenderingAPI) fprintf(file, "RenderingAPI=%d\\n", (int)g_renderAPI);
-        if (!hasFSR) fprintf(file, "FSR=%d\\n", g_fsrEnabled ? 1 : 0);
-        if (!hasFSRScale) fprintf(file, "FSRScale=%.2f\\n", g_fsrScale);
+        fprintf(file, "\n[Graphics]\n");
+        if (!hasRenderingAPI) fprintf(file, "RenderingAPI=%d\n", (int)g_renderAPI);
+        if (!hasFSR) fprintf(file, "FSR=%d\n", g_fsrEnabled ? 1 : 0);
+        if (!hasFSRScale) fprintf(file, "FSRScale=%.2f\n", g_fsrScale);
     }
 
     bool writeOk = fflush(file) == 0;
@@ -262,7 +262,27 @@ const char* GetRenderAPIName(RenderAPI api)
 }
 
 bool IsFSRConfigured() { return g_fsrEnabled; }
+
+bool SetFSREnabled(bool enabled)
+{
+    bool previous = g_fsrEnabled;
+    g_fsrEnabled = enabled;
+    if (SaveRendererConfig()) return true;
+    g_fsrEnabled = previous;
+    return false;
+}
+
 float GetFSRScale() { return g_fsrScale; }
+
+bool SetFSRScale(float scale)
+{
+    if (scale < 0.50f || scale > 1.0f) return false;
+    float previous = g_fsrScale;
+    g_fsrScale = scale;
+    if (SaveRendererConfig()) return true;
+    g_fsrScale = previous;
+    return false;
+}
 
 void WriteRendererDiagnostic(const char* stage, const char* version,
     const char* renderer, const char* vendor, bool contextCreated, bool fallback)
