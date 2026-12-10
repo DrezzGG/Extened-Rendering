@@ -224,7 +224,7 @@ void InitializeRendererConfig()
         // (A separate presence flag is handled by the initial default below.)
         g_fsrPreset = best;
     }
-    logger->Info("[BetterRendering] Config loaded: FSR %s", GetFSRPresetName(g_fsrPreset));
+    logger->Info("[AML FSR] Config loaded: FSR %s", GetFSRPresetName(g_fsrPreset));
 }
 
 bool SaveRendererConfig()
@@ -277,7 +277,7 @@ bool SaveRendererConfig()
         unlink(tempPath);
         return false;
     }
-    logger->Info("[BetterRendering] Saved FSR preset: %s", GetFSRPresetName(g_fsrPreset));
+    logger->Info("[AML FSR] Saved FSR preset: %s", GetFSRPresetName(g_fsrPreset));
     return true;
 }
 
@@ -314,7 +314,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     fprintf(file, "FSR preset: %s\n", GetFSRPresetName(g_fsrPreset));
     fprintf(file, "FSR render scale target: %.0f%%\n", GetFSRScale() * 100.0f);
     fprintf(file, "FSR runtime: NOT INTEGRATED (EASU/RCAS render pass pending)\n");
-    fprintf(file, "OpenGL ES 3.2 runtime: %s\\n", (version && strstr(version, "OpenGL ES 3.2")) ? "VERIFIED" : "NOT VERIFIED");
+    fprintf(file, "OpenGL ES 3.2 runtime: %s\n", (version && strstr(version, "OpenGL ES 3.2")) ? "VERIFIED" : "NOT VERIFIED");
     fclose(file);
-    logger->Info("[BetterRendering] Diagnostic log written: %s", path);
+    logger->Info("[AML FSR] Diagnostic log written: %s", path);
 }
