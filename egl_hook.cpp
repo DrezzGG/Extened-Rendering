@@ -100,6 +100,7 @@ static void CapturePresentationBoundary(EGLDisplay display, EGLSurface surface)
 
 static bool g_liveFrameProbeAttempted = false;
 static bool g_liveFrameProbePassed = false;
+static char g_liveFrameProbeDetails[512] = "NOT RUN";
 static GLuint g_liveFrameTexture = 0;
 static GLuint g_liveFrameFramebuffer = 0;
 static EGLint g_liveFrameWidth = 0, g_liveFrameHeight = 0;
@@ -110,12 +111,37 @@ static PFN_DREZZ_EGL_BLIT_FRAMEBUFFER g_liveBlitFramebuffer = NULL;
 // One-shot presentation-boundary integration probe. It copies the completed
 // back buffer into a private low-resolution RGBA8 target, runs EASU+RCAS,
 // and presents the result. It never redirects or edits GTA's scene rendering.
+static void SetLiveProbeFailure(const char* stage, GLenum glError, EGLint eglError)
+{
+    snprintf(g_liveFrameProbeDetails, sizeof(g_liveFrameProbeDetails),
+        "%s | GL=0x%X EGL=0x%X", stage ? stage : "unknown", (unsigned int)glError, (unsigned int)eglError);
+    logger->Error("[AML FSR] Live-frame probe: %s", g_liveFrameProbeDetails);
+}
+
+// One-shot presentation-boundary probe. It copies the completed back buffer
+// into a private low-resolution RGBA8 target, runs EASU+RCAS, and presents it.
+// It never redirects or edits GTA's scene rendering.
 static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
 {
     EGLint width = 0, height = 0;
-    if (!eglQuerySurface(display, surface, EGL_WIDTH, &width) ||
-        !eglQuerySurface(display, surface, EGL_HEIGHT, &height) ||
-        width <= 0 || height <= 0) return false;
+    while (glGetError() != GL_NO_ERROR) {}
+    if (!eglQuerySurface(display, surface, EGL_WIDTH, &width))
+    {
+        SetLiveProbeFailure("eglQuerySurface(EGL_WIDTH) failed", glGetError(), eglGetError());
+        return false;
+    }
+    if (!eglQuerySurface(display, surface, EGL_HEIGHT, &height))
+    {
+        SetLiveProbeFailure("eglQuerySurface(EGL_HEIGHT) failed", glGetError(), eglGetError());
+        return false;
+    }
+    g_liveFrameWidth = width;
+    g_liveFrameHeight = height;
+    if (width <= 0 || height <= 0)
+    {
+        SetLiveProbeFailure("invalid EGL surface dimensions", glGetError(), eglGetError());
+        return false;
+    }
 
     GLint readFbo = -1, drawFbo = -1, viewport[4] = {};
     GLint samples = -1, sampleBuffers = -1, activeTexture = GL_TEXTURE0, textureBinding = 0;
@@ -125,22 +151,42 @@ static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
     glGetIntegerv(GL_SAMPLES, &samples);
     glGetIntegerv(GL_SAMPLE_BUFFERS, &sampleBuffers);
     glGetIntegerv(GL_ACTIVE_TEXTURE, &activeTexture);
-
-    // Only proceed when the game's completed frame is the ordinary,
-    // single-sample EGL back buffer at the full surface viewport.
-    if (readFbo != 0 || drawFbo != 0 || samples != 0 || sampleBuffers != 0 ||
-        viewport[0] != 0 || viewport[1] != 0 ||
-        viewport[2] != width || viewport[3] != height)
+    GLenum stateError = glGetError();
+    if (stateError != GL_NO_ERROR)
+    {
+        SetLiveProbeFailure("presentation state query failed", stateError, eglGetError());
         return false;
+    }
+
+    if (readFbo != 0 || drawFbo != 0)
+    {
+        char msg[160]; snprintf(msg, sizeof(msg), "presentation source is not EGL back buffer (readFBO=%d drawFBO=%d)", readFbo, drawFbo);
+        SetLiveProbeFailure(msg, GL_NO_ERROR, EGL_SUCCESS); return false;
+    }
+    if (samples != 0 || sampleBuffers != 0)
+    {
+        char msg[160]; snprintf(msg, sizeof(msg), "multisampled EGL back buffer unsupported by probe (samples=%d buffers=%d)", samples, sampleBuffers);
+        SetLiveProbeFailure(msg, GL_NO_ERROR, EGL_SUCCESS); return false;
+    }
+    if (viewport[0] != 0 || viewport[1] != 0 || viewport[2] != width || viewport[3] != height)
+    {
+        char msg[192]; snprintf(msg, sizeof(msg), "viewport does not match EGL surface (vp=%d,%d %dx%d surface=%dx%d)",
+            viewport[0], viewport[1], viewport[2], viewport[3], width, height);
+        SetLiveProbeFailure(msg, GL_NO_ERROR, EGL_SUCCESS); return false;
+    }
 
     const float scale = GetFSRScale();
     const int lowWidth = (int)(width * scale + 0.5f);
     const int lowHeight = (int)(height * scale + 0.5f);
     if (lowWidth <= 0 || lowHeight <= 0 || lowWidth >= width || lowHeight >= height)
+    {
+        SetLiveProbeFailure("invalid low-resolution dimensions from selected preset", GL_NO_ERROR, EGL_SUCCESS);
         return false;
+    }
 
     if (!g_liveFrameTexture || !g_liveFrameFramebuffer ||
-        g_liveFrameWidth != width || g_liveFrameHeight != height)
+        g_liveFrameWidth != width || g_liveFrameHeight != height ||
+        g_liveLowWidth != lowWidth || g_liveLowHeight != lowHeight)
     {
         if (g_liveFrameFramebuffer) glDeleteFramebuffers(1, &g_liveFrameFramebuffer);
         if (g_liveFrameTexture) glDeleteTextures(1, &g_liveFrameTexture);
@@ -171,22 +217,23 @@ static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
         if (!g_liveFrameTexture || !g_liveFrameFramebuffer ||
             status != GL_FRAMEBUFFER_COMPLETE || setupError != GL_NO_ERROR)
         {
-            logger->Error("[AML FSR] Live-frame probe target creation failed: FBO=0x%X GL=0x%X",
-                          (unsigned int)status, (unsigned int)setupError);
+            char msg[192]; snprintf(msg, sizeof(msg), "private RGBA8 source target setup failed (FBO=0x%X)",
+                (unsigned int)status);
+            SetLiveProbeFailure(msg, setupError, eglGetError());
             return false;
         }
-        g_liveFrameWidth = width;
-        g_liveFrameHeight = height;
         g_liveLowWidth = lowWidth;
         g_liveLowHeight = lowHeight;
     }
 
-    // Resolve the GLES 3 entry point dynamically for ARM32 compatibility.
     if (!g_liveBlitFramebuffer)
         g_liveBlitFramebuffer = (PFN_DREZZ_EGL_BLIT_FRAMEBUFFER)eglGetProcAddress("glBlitFramebuffer");
-    if (!g_liveBlitFramebuffer) return false;
+    if (!g_liveBlitFramebuffer)
+    {
+        SetLiveProbeFailure("glBlitFramebuffer entry point unavailable", glGetError(), eglGetError());
+        return false;
+    }
 
-    // Downsample the finished game frame into our private source texture.
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_liveFrameFramebuffer);
     g_liveBlitFramebuffer(0, 0, width, height, 0, 0, lowWidth, lowHeight,
@@ -196,28 +243,28 @@ static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
     {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
-        logger->Error("[AML FSR] Live-frame capture blit failed: GL=0x%X",
-                      (unsigned int)captureError);
+        SetLiveProbeFailure("back-buffer downsample blit failed", captureError, eglGetError());
         return false;
     }
 
-    // FSR_Process restores the state it changes and writes only at its final
-    // blit. The original back buffer remains intact if setup/capture fails.
     const bool processed = FSR_Process(g_liveFrameTexture, lowWidth, lowHeight,
                                        0, width, height);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, 0);
     if (!processed)
     {
-        logger->Error("[AML FSR] Live-frame EASU/RCAS probe failed: %s", FSR_GetLastError());
+        snprintf(g_liveFrameProbeDetails, sizeof(g_liveFrameProbeDetails),
+            "FSR_Process failed: %s", FSR_GetLastError());
+        logger->Error("[AML FSR] Live-frame probe: %s", g_liveFrameProbeDetails);
         return false;
     }
 
-    logger->Info("[AML FSR] LIVE GTA FRAME PROBE PASSED: %dx%d -> %dx%d -> %dx%d",
-                 width, height, lowWidth, lowHeight, width, height);
+    snprintf(g_liveFrameProbeDetails, sizeof(g_liveFrameProbeDetails),
+        "PASSED: back buffer %dx%d -> private %dx%d -> EASU+RCAS -> back buffer",
+        width, height, lowWidth, lowHeight);
+    logger->Info("[AML FSR] Live-frame probe: %s", g_liveFrameProbeDetails);
     return true;
 }
-
 static void AppendPresentationBoundaryDiagnostic()
 {
     char path[1200] = {};
@@ -335,12 +382,12 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
             FILE* file = fopen(path, "a");
             if (file)
             {
-                fprintf(file, "\\n[Live GTA Frame FSR Probe]\\n");
-                fprintf(file, "Attempted: YES\\n");
-                fprintf(file, "Result: %s\\n", g_liveFrameProbePassed ? "PASSED" : "FAILED");
-                fprintf(file, "Source: %d x %d\\n", g_liveFrameWidth, g_liveFrameHeight);
-                fprintf(file, "Low resolution: %d x %d\\n", g_liveLowWidth, g_liveLowHeight);
-                fprintf(file, "Details: %s\\n", g_liveFrameProbePassed ? "EASU + RCAS processed a captured GTA back buffer" : FSR_GetLastError());
+                fprintf(file, "\n[Live GTA Frame FSR Probe]\n");
+                fprintf(file, "Attempted: YES\n");
+                fprintf(file, "Result: %s\n", g_liveFrameProbePassed ? "PASSED" : "FAILED");
+                fprintf(file, "Source: %d x %d\n", g_liveFrameWidth, g_liveFrameHeight);
+                fprintf(file, "Low resolution: %d x %d\n", g_liveLowWidth, g_liveLowHeight);
+                fprintf(file, "Details: %s\n", g_liveFrameProbeDetails);
                 fclose(file);
             }
         }
