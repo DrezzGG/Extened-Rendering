@@ -10,3 +10,9 @@ enum class RenderAPI {
 RenderAPI GetRenderAPI();
 bool SetRenderAPI(RenderAPI api);
 const char* GetRenderAPIName(RenderAPI api);
+
+// Resolves a writable plugin file path. Creates the configs directory when needed.
+bool GetRendererFilePath(const char* relativePath, char* output, unsigned int outputSize);
+void InitializeRendererConfig();
+bool IsFSRConfigured();
+float GetFSRScale();
