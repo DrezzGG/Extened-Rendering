@@ -7,6 +7,18 @@
 #include <dlfcn.h>
 #include "renderer_config.h"
 
+// GLES headers on some Android NDK revisions omit these query tokens.
+// Values are defined by the OpenGL ES specification.
+#ifndef GL_TEXTURE_WIDTH
+#define GL_TEXTURE_WIDTH 0x1000
+#endif
+#ifndef GL_TEXTURE_HEIGHT
+#define GL_TEXTURE_HEIGHT 0x1001
+#endif
+#ifndef GL_TEXTURE_INTERNAL_FORMAT
+#define GL_TEXTURE_INTERNAL_FORMAT 0x1003
+#endif
+
 // Bounded diagnostic-only state. No GL resources are created or modified.
 struct TextureInfo {
     GLuint id; GLsizei width, height; GLenum format;
