@@ -118,6 +118,16 @@ static bool EnsureRenderer(int width, int height)
     return g_program && g_texture && g_vbo;
 }
 
+void NotifyPostFxContextChanged()
+{
+    // The previous context is no longer current; forget its GL names without deleting them.
+    g_program = 0;
+    g_texture = 0;
+    g_vbo = 0;
+    g_width = 0;
+    g_height = 0;
+}
+
 void SetPostFxSettings(int fxaa, int postProcessing)
 {
     g_fxaaLevel = fxaa < 0 ? 0 : (fxaa > 3 ? 3 : fxaa);
