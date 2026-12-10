@@ -1,9 +1,8 @@
-
 LOCAL_PATH := $(call my-dir)
 
 include $(CLEAR_VARS)
 
-LOCAL_MODULE := Opengl_3.2
+LOCAL_MODULE := GLES3.2
 
 LOCAL_SRC_FILES := \
     main.cpp \
