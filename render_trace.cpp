@@ -12,6 +12,8 @@ struct TextureInfo { GLuint id; GLsizei width, height; GLenum format; bool used;
 struct AttachmentInfo { GLuint fbo; GLenum attachment; GLuint object; GLenum objectType; bool used; };
 struct RenderbufferInfo { GLuint id; GLsizei width, height; GLenum format; bool used; };
 
+static TextureInfo* FindTexture(GLuint id, bool create);
+
 static TextureInfo g_textures[256] = {};
 static AttachmentInfo g_attachments[128] = {};
 static RenderbufferInfo g_renderbuffers[64] = {};
