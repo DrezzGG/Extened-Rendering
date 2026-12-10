@@ -5,7 +5,9 @@ void ConfigureRenderingLog(const char* root, const char* setting);
 bool IsRenderingLogEnabled();
 const char* GetRenderingLogPath();
 
-void SetPostFxSettings(int fxaa, int postProcessing);
+void SetFxaaLevel(int level);
+void SetUnlockFramerate(int enabled);
+bool IsUnlockFramerateEnabled();
 void SetMsaaLevel(int level);
 int GetMsaaSampleCount();
 void NotifyPostFxContextChanged();
