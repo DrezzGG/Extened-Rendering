@@ -41,7 +41,7 @@ static GLuint g_lastDrawFbo = 0;
 static GLint g_lastDrawViewport[4] = {};
 static GLuint g_lastDrawProgram = 0;
 
-static void RecordDrawTarget(GLenum mode, GLsizei count)
+static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 {
     GLint fbo=0, vp[4]={}, program=0;
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
@@ -64,7 +64,7 @@ static void RecordDrawTarget(GLenum mode, GLsizei count)
         empty->used=true; empty->fbo=(GLuint)fbo; empty->program=(GLuint)program;
         for(int i=0;i<4;++i) empty->viewport[i]=vp[i];
         empty->draws=1; empty->lastMode=mode; empty->lastCount=count;
-        empty->firstCaller=(uintptr_t)__builtin_return_address(0);
+        empty->firstCaller=caller;
     }
 }
 
@@ -77,7 +77,7 @@ SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 {
     GlDrawArrays(mode, first, count);
     ++g_drawArraysCalls;
-    RecordDrawTarget(mode,count);
+    RecordDrawTarget(mode,count,(uintptr_t)__builtin_return_address(0));
 }
 SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
