@@ -1,39 +1,175 @@
 #include "renderer_config.h"
+#include <mod/amlmod.h>
+#include <mod/logger.h>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <cerrno>
+#include <sys/stat.h>
+#include <unistd.h>
 
 static RenderAPI g_renderAPI = RenderAPI::OPENGL_ES_2_0;
+static bool g_fsrEnabled = false;
+static float g_fsrScale = 0.75f;
+static bool g_configInitialized = false;
 
-RenderAPI GetRenderAPI()
+static bool MakeDirectory(const char* path)
 {
-    return g_renderAPI;
+    if (mkdir(path, 0771) == 0 || errno == EEXIST)
+        return true;
+    return false;
 }
+
+bool GetRendererFilePath(const char* relativePath, char* output, unsigned int outputSize)
+{
+    if (!relativePath || !output || outputSize == 0 || !aml)
+        return false;
+
+    const char* roots[2] = {
+        aml->GetAndroidDataRootPath(),
+        aml->GetDataPath()
+    };
+
+    for (int i = 0; i < 2; ++i)
+    {
+        if (!roots[i] || !roots[i][0])
+            continue;
+
+        char configDir[1024] = {};
+        int n = snprintf(configDir, sizeof(configDir), "%s/configs", roots[i]);
+        if (n <= 0 || (size_t)n >= sizeof(configDir))
+            continue;
+
+        if (!MakeDirectory(configDir))
+        {
+            logger->Error("[BetterRendering] mkdir failed: %s (errno=%d)", configDir, errno);
+            continue;
+        }
+
+        int written;
+        if (strncmp(relativePath, "configs/", 8) == 0)
+            written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
+        else
+            written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
+
+        if (written > 0 && (unsigned int)written < outputSize)
+            return true;
+    }
+    return false;
+}
+
+static void WriteDefaultConfig(FILE* file)
+{
+    fprintf(file,
+        "; Better Rendering configuration\n"
+        "; Values are loaded at plugin startup.\n"
+        "[Graphics]\n"
+        "RenderingAPI=0\n"
+        "FSR=0\n"
+        "FSRScale=0.75\n");
+}
+
+void InitializeRendererConfig()
+{
+    if (g_configInitialized)
+        return;
+    g_configInitialized = true;
+
+    char path[1200] = {};
+    if (!GetRendererFilePath("configs/renderer.ini", path, sizeof(path)))
+    {
+        logger->Error("[BetterRendering] Cannot resolve writable config path");
+        return;
+    }
+
+    FILE* file = fopen(path, "r");
+    if (!file)
+    {
+        file = fopen(path, "w");
+        if (!file)
+        {
+            logger->Error("[BetterRendering] Cannot create config: %s (errno=%d)", path, errno);
+            return;
+        }
+        WriteDefaultConfig(file);
+        fclose(file);
+        logger->Info("[BetterRendering] Created config: %s", path);
+        return;
+    }
+
+    char line[256];
+    while (fgets(line, sizeof(line), file))
+    {
+        char key[64] = {};
+        char value[128] = {};
+        if (sscanf(line, " %63[^=]=%127s", key, value) != 2)
+            continue;
+
+        if (strcmp(key, "RenderingAPI") == 0)
+        {
+            int api = atoi(value);
+            if (api >= 0 && api <= 3)
+                g_renderAPI = static_cast<RenderAPI>(api);
+        }
+        else if (strcmp(key, "FSR") == 0)
+            g_fsrEnabled = atoi(value) != 0;
+        else if (strcmp(key, "FSRScale") == 0)
+        {
+            float scale = (float)atof(value);
+            if (scale >= 0.50f && scale <= 1.0f)
+                g_fsrScale = scale;
+        }
+    }
+    fclose(file);
+    logger->Info("[BetterRendering] Config loaded: %s", path);
+}
+
+bool SaveRendererConfig()
+{
+    char path[1200] = {};
+    if (!GetRendererFilePath("configs/renderer.ini", path, sizeof(path)))
+        return false;
+
+    FILE* file = fopen(path, "w");
+    if (!file)
+    {
+        logger->Error("[BetterRendering] Config write failed: %s (errno=%d)", path, errno);
+        return false;
+    }
+
+    fprintf(file,
+        "; Better Rendering configuration\n"
+        "[Graphics]\n"
+        "RenderingAPI=%d\n"
+        "FSR=%d\n"
+        "FSRScale=%.2f\n",
+        (int)g_renderAPI, g_fsrEnabled ? 1 : 0, g_fsrScale);
+    fclose(file);
+    logger->Info("[BetterRendering] Config saved: %s", path);
+    return true;
+}
+
+RenderAPI GetRenderAPI() { return g_renderAPI; }
 
 bool SetRenderAPI(RenderAPI api)
 {
     int value = static_cast<int>(api);
-
     if (value < 0 || value > 3)
         return false;
-
     g_renderAPI = api;
-    return true;
+    return SaveRendererConfig();
 }
 
 const char* GetRenderAPIName(RenderAPI api)
 {
     switch (api) {
-        case RenderAPI::OPENGL_ES_2_0:
-            return "OpenGL ES 2.0";
-
-        case RenderAPI::OPENGL_ES_3_0:
-            return "OpenGL ES 3.0";
-
-        case RenderAPI::OPENGL_ES_3_1:
-            return "OpenGL ES 3.1";
-
-        case RenderAPI::OPENGL_ES_3_2:
-            return "OpenGL ES 3.2";
-
-        default:
-            return "Unknown";
+        case RenderAPI::OPENGL_ES_2_0: return "OpenGL ES 2.0";
+        case RenderAPI::OPENGL_ES_3_0: return "OpenGL ES 3.0";
+        case RenderAPI::OPENGL_ES_3_1: return "OpenGL ES 3.1";
+        case RenderAPI::OPENGL_ES_3_2: return "OpenGL ES 3.2";
+        default: return "Unknown";
     }
 }
+
+bool IsFSRConfigured() { return g_fsrEnabled; }
+float GetFSRScale() { return g_fsrScale; }
