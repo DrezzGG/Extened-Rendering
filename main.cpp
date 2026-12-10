@@ -21,7 +21,6 @@ static void SaveConfig(){
     if(!f){logger->Error("[GLES3.2] Cannot open config for writing");return;}
     fprintf(f,
         "# Extened Rendering settings\n"
-        "[Rendering]\nAPI=OpenGL_ES_3_2\n"
         "[FSR]\nEnabled=%d\nPreset=%d\nSharpness=%d\n"
         "[Utility]\nLog=%s\n",
         GetFsrEnabled()?1:0,(int)GetFsrPreset(),GetFsrSharpness(),
