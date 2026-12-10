@@ -46,3 +46,7 @@ bool SetFsrSharpness(int percent){
     g_fsrSharpness=percent;
     return true;
 }
+
+static bool g_diagnosticLogEnabled=true;
+bool GetDiagnosticLogEnabled(){return g_diagnosticLogEnabled;}
+void SetDiagnosticLogEnabled(bool enabled){g_diagnosticLogEnabled=enabled;}
