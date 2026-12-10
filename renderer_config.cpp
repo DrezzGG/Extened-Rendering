@@ -9,6 +9,7 @@
 #include <unistd.h>
 
 static int g_fsrPreset = FSR_PRESET_QUALITY;
+static bool g_fsrEnabled = true;
 static bool g_configInitialized = false;
 
 static bool MakeDirectory(const char* path)
@@ -88,6 +89,7 @@ float GetFSRScale()
     return scales[g_fsrPreset];
 }
 
+bool IsFSREnabled() { return g_fsrEnabled; }
 int GetFSRPreset() { return g_fsrPreset; }
 
 static bool EnsureConfigHeader(const char* path)
@@ -148,6 +150,7 @@ static void WriteDefaultConfig(FILE* file)
         "; Credits : AML, RusJJ, OpenAI ChatGPT, AMD FidelityFX FSR\n"
         "; AML FSR configuration; render integration is a separate runtime stage.\n"
         "[Graphics]\n"
+        "FSREnabled=1\n"
         "FSRPreset=1\n");
 }
 
@@ -197,7 +200,11 @@ void InitializeRendererConfig()
         char value[128] = {};
         if (sscanf(line, " %63[^=]=%127s", key, value) != 2) continue;
 
-        if (strcmp(key, "FSRPreset") == 0)
+        if (strcmp(key, "FSREnabled") == 0)
+        {
+            g_fsrEnabled = atoi(value) != 0;
+        }
+        else if (strcmp(key, "FSRPreset") == 0)
         {
             int preset = atoi(value);
             if (preset >= 0 && preset < FSR_PRESET_COUNT) { g_fsrPreset = preset; hasExplicitPreset = true; }
@@ -245,6 +252,7 @@ bool SaveRendererConfig()
     }
 
     bool wrotePreset = false;
+    bool wroteEnabled = false;
     char line[512];
     if (oldFile)
     {
@@ -254,7 +262,13 @@ bool SaveRendererConfig()
             if (sscanf(line, " %63[^=]=", key) == 1)
             {
                 if (strcmp(key, "FSR") == 0 || strcmp(key, "FSRScale") == 0)
-                    continue; // Remove obsolete toggle and scale keys.
+                    continue; // Remove obsolete keys.
+                if (strcmp(key, "FSREnabled") == 0)
+                {
+                    fprintf(file, "FSREnabled=%d\n", g_fsrEnabled ? 1 : 0);
+                    wroteEnabled = true;
+                    continue;
+                }
                 if (strcmp(key, "FSRPreset") == 0)
                 {
                     fprintf(file, "FSRPreset=%d\n", g_fsrPreset);
@@ -267,8 +281,12 @@ bool SaveRendererConfig()
         fclose(oldFile);
     }
 
-    if (!wrotePreset)
-        fprintf(file, "\n[Graphics]\nFSRPreset=%d\n", g_fsrPreset);
+    if (!wroteEnabled || !wrotePreset)
+    {
+        fprintf(file, "\n[Graphics]\n");
+        if (!wroteEnabled) fprintf(file, "FSREnabled=%d\n", g_fsrEnabled ? 1 : 0);
+        if (!wrotePreset) fprintf(file, "FSRPreset=%d\n", g_fsrPreset);
+    }
 
     bool writeOk = fflush(file) == 0;
     if (fclose(file) != 0) writeOk = false;
@@ -279,6 +297,15 @@ bool SaveRendererConfig()
     }
     logger->Info("[AML FSR] Saved FSR preset: %s", GetFSRPresetName(g_fsrPreset));
     return true;
+}
+
+bool SetFSREnabled(bool enabled)
+{
+    bool previous = g_fsrEnabled;
+    g_fsrEnabled = enabled;
+    if (SaveRendererConfig()) return true;
+    g_fsrEnabled = previous;
+    return false;
 }
 
 bool SetFSRPreset(int preset)
@@ -311,6 +338,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     fprintf(file, "GL version: %s\n", version ? version : "NOT AVAILABLE YET");
     fprintf(file, "GL renderer: %s\n", renderer ? renderer : "NOT AVAILABLE YET");
     fprintf(file, "GL vendor: %s\n", vendor ? vendor : "NOT AVAILABLE YET");
+    fprintf(file, "FSR enabled: %s\n", g_fsrEnabled ? "YES" : "NO");
     fprintf(file, "FSR preset: %s\n", GetFSRPresetName(g_fsrPreset));
     fprintf(file, "FSR render scale target: %.0f%%\n", GetFSRScale() * 100.0f);
     fprintf(file, "FSR runtime: PRESENTATION PROBE AVAILABLE; scene resolution redirection pending\n");
