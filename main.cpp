@@ -42,12 +42,6 @@ static void OnFSRScaleChanged(int oldValue, int newValue, void* data)
         logger->Error("[GLES3.2] Failed to save FSR scale");
 }
 
-static void OnRestartRequired(uintptr_t)
-{
-    // SAUtils has no supported API to relaunch GTA. Never terminate the game here.
-    logger->Info("[GLES3.2] Restart required: close GTA San Andreas completely, then open it again.");
-}
-
 static void RegisterSettings()
 {
     g_saUtils = (ISAUtils*)GetInterface("SAUtils");
@@ -70,9 +64,6 @@ static void RegisterSettings()
         (int)(GetFSRScale() * 100.0f), 50, 100,
         OnFSRScaleChanged, NULL
     );
-
-    g_saUtils->AddButton(tab, "Restart Required (close and reopen GTA)",
-        OnRestartRequired);
 
     logger->Info("[GLES3.2] SAUtils Settings tab registered");
 }
