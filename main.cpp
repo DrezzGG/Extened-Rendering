@@ -14,13 +14,13 @@ static bool g_settingsRegistered = false;
 
 static int g_fxaa = 0;
 static int g_msaa = 0;
-static int g_postProcessing = 1;
+static int g_unlockFramerate = 1;
 static char g_logSetting[16] = "1";
 static char g_configPath[1024] = {0};
 
 static const char* kFxaaOptions[] = {"OFF", "LOW", "MEDIUM", "HIGH"};
 static const char* kMsaaOptions[] = {"OFF", "2X", "4X", "8X"};
-static const char* kPostProcessingOptions[] = {"OFF", "LOW", "MEDIUM", "HIGH"};
+static const char* kToggleOptions[] = {"OFF", "ON"};
 
 static void SaveGraphicsConfig()
 {
@@ -30,8 +30,8 @@ static void SaveGraphicsConfig()
         logger->Error("[BetterRenderingES3.2] Cannot write drezzbetterES3_2.ini");
         return;
     }
-    fprintf(file, "[Graphics]\nFXAA=%d\nMSAA=%d\nPostProcessing=%d\n\n[Utility]\nLog=%s\n",
-            g_fxaa, g_msaa, g_postProcessing, g_logSetting);
+    fprintf(file, "[Graphics]\nFXAA=%d\nMSAA=%d\nUnlockFramerate=%d\n\n[Utility]\nLog=%s\n",
+            g_fxaa, g_msaa, g_unlockFramerate, g_logSetting);
     fclose(file);
 }
 
@@ -48,8 +48,9 @@ static void LoadGraphicsConfig()
     if (!file) {
         ConfigureRenderingLog(root, g_logSetting);
         SaveGraphicsConfig();
-        SetPostFxSettings(g_fxaa, g_postProcessing);
+        SetFxaaLevel(g_fxaa);
         SetMsaaLevel(g_msaa);
+        SetUnlockFramerate(g_unlockFramerate);
         return;
     }
 
@@ -60,8 +61,8 @@ static void LoadGraphicsConfig()
             g_fxaa = value < 0 ? 0 : (value > 3 ? 3 : value);
         else if (sscanf(line, "MSAA=%d", &value) == 1)
             g_msaa = value < 0 ? 0 : (value > 3 ? 3 : value);
-        else if (sscanf(line, "PostProcessing=%d", &value) == 1)
-            g_postProcessing = value < 0 ? 0 : (value > 3 ? 3 : value);
+        else if (sscanf(line, "UnlockFramerate=%d", &value) == 1)
+            g_unlockFramerate = value != 0 ? 1 : 0;
         else if (strncmp(line, "Log=", 4) == 0) {
             size_t length = strcspn(line + 4, "\r\n");
             if (length >= sizeof(g_logSetting)) length = sizeof(g_logSetting) - 1;
@@ -71,15 +72,16 @@ static void LoadGraphicsConfig()
     }
     fclose(file);
     ConfigureRenderingLog(root, g_logSetting);
-    SetPostFxSettings(g_fxaa, g_postProcessing);
+    SetFxaaLevel(g_fxaa);
     SetMsaaLevel(g_msaa);
+    SetUnlockFramerate(g_unlockFramerate);
     logger->Info("[BetterRenderingES3.2] Loaded config: %s", g_configPath);
 }
 
 static void OnFxaaChanged(int, int newValue, void*)
 {
     g_fxaa = newValue < 0 ? 0 : (newValue > 3 ? 3 : newValue);
-    SetPostFxSettings(g_fxaa, g_postProcessing);
+    SetFxaaLevel(g_fxaa);
     SaveGraphicsConfig();
     logger->Info("[BetterRenderingES3.2] FXAA setting changed: %d", g_fxaa);
 }
@@ -92,13 +94,13 @@ static void OnMsaaChanged(int, int newValue, void*)
     logger->Info("[BetterRenderingES3.2] MSAA setting changed: %d", g_msaa);
 }
 
-static void OnPostProcessingChanged(int, int newValue, void*)
+static void OnUnlockFramerateChanged(int, int newValue, void*)
 {
-    g_postProcessing = newValue < 0 ? 0 : (newValue > 3 ? 3 : newValue);
-    SetPostFxSettings(g_fxaa, g_postProcessing);
+    g_unlockFramerate = newValue != 0 ? 1 : 0;
+    SetUnlockFramerate(g_unlockFramerate);
     SaveGraphicsConfig();
-    logger->Info("[BetterRenderingES3.2] Post Processing setting changed: %d",
-                 g_postProcessing);
+    logger->Info("[BetterRenderingES3.2] Unlock Framerate: %s",
+                 g_unlockFramerate ? "ON" : "OFF");
 }
 
 static void RegisterExtendedVisualSettings()
@@ -110,10 +112,10 @@ static void RegisterExtendedVisualSettings()
                                 kFxaaOptions, OnFxaaChanged, nullptr);
     g_saUtils->AddClickableItem(extendedVisualTab, "MSAA", g_msaa, 0, 3,
                                 kMsaaOptions, OnMsaaChanged, nullptr);
-    g_saUtils->AddClickableItem(extendedVisualTab, "Post Processing",
-                                g_postProcessing, 0, 3,
-                                kPostProcessingOptions,
-                                OnPostProcessingChanged, nullptr);
+    g_saUtils->AddClickableItem(extendedVisualTab, "Unlock Framerate",
+                                g_unlockFramerate, 0, 1,
+                                kToggleOptions,
+                                OnUnlockFramerateChanged, nullptr);
 
     g_settingsRegistered = true;
     logger->Info("[BetterRenderingES3.2] Extended Visual settings registered");
