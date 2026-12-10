@@ -90,15 +90,19 @@ SDECL_HOOK(void, GlUseProgram, GLuint program)
 
 SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 {
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlDrawArrays(mode, first, count);
     ++g_drawArraysCalls;
-    RecordDrawTarget(mode,count,(uintptr_t)__builtin_return_address(0));
+    RecordCaller((void*)caller);
+    RecordDrawTarget(mode, count, caller);
 }
 SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
-    GlDrawElements(mode,count,type,indices);
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    GlDrawElements(mode, count, type, indices);
     ++g_drawElementsCalls;
-    RecordDrawTarget(mode,count);
+    RecordCaller((void*)caller);
+    RecordDrawTarget(mode, count, caller);
 }
 
 
