@@ -522,8 +522,60 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     const GLuint groupsY = (GLuint)((outputHeight + 15) / 16);
 
     // Pass 1: AMD EASU edge-adaptive spatial upsampling.
+    // Verify the program object immediately before binding it. This separates
+    // an invalid/deleted program from an error left by earlier host GL work.
+    GLint easuLinked = GL_FALSE;
+    const GLboolean easuIsProgram = glIsProgram(g_easuProgram);
+    GLenum beforeUseError = glGetError();
+    if (beforeUseError != GL_NO_ERROR) {
+        GLenum extra = GL_NO_ERROR;
+        while ((extra = glGetError()) != GL_NO_ERROR) {}
+        char message[192] = {};
+        snprintf(message, sizeof(message),
+            "Pre-existing GL error before EASU glUseProgram: 0x%X (EASU id=%u isProgram=%s)",
+            (unsigned int)beforeUseError, (unsigned int)g_easuProgram,
+            easuIsProgram ? "YES" : "NO");
+        SetError(message);
+        firstPipelineError = beforeUseError;
+        snprintf(firstPipelineStage, sizeof(firstPipelineStage), "pre-EASU program check");
+    }
+    if (easuIsProgram) {
+        glGetProgramiv(g_easuProgram, GL_LINK_STATUS, &easuLinked);
+        CheckPipelineStage("query EASU GL_LINK_STATUS");
+    }
+    if (!easuIsProgram || easuLinked != GL_TRUE) {
+        char message[192] = {};
+        snprintf(message, sizeof(message),
+            "EASU program invalid before use (id=%u isProgram=%s linked=%s)",
+            (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
+            easuLinked == GL_TRUE ? "YES" : "NO");
+        SetError(message);
+        if (firstPipelineError == GL_NO_ERROR) {
+            firstPipelineError = GL_INVALID_OPERATION;
+            snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU program validity");
+        }
+    }
     glUseProgram(g_easuProgram);
-    CheckPipelineStage("EASU glUseProgram");
+    GLint boundEasuProgram = 0;
+    glGetIntegerv(GL_CURRENT_PROGRAM, &boundEasuProgram);
+    GLenum useProgramError = glGetError();
+    if (useProgramError != GL_NO_ERROR && firstPipelineError == GL_NO_ERROR) {
+        firstPipelineError = useProgramError;
+        snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU glUseProgram");
+    }
+    if ((GLuint)boundEasuProgram != g_easuProgram && firstPipelineError == GL_NO_ERROR) {
+        firstPipelineError = GL_INVALID_OPERATION;
+        snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU program bind verification");
+    }
+    if (useProgramError != GL_NO_ERROR || (GLuint)boundEasuProgram != g_easuProgram) {
+        char message[192] = {};
+        snprintf(message, sizeof(message),
+            "EASU bind check failed: id=%u isProgram=%s linked=%s current=%d GL=0x%X",
+            (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
+            easuLinked == GL_TRUE ? "YES" : "NO", boundEasuProgram,
+            (unsigned int)useProgramError);
+        SetError(message);
+    }
     glBindTexture(GL_TEXTURE_2D, sourceTexture);
     CheckPipelineStage("EASU bind source texture");
     glBindImageTexture(2, g_intermediateTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
