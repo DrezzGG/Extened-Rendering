@@ -3,6 +3,7 @@
 #include <mod/logger.h>
 #include <EGL/egl.h>
 #include <GLES2/gl2.h>
+#include "renderer_config.h"
 #include <cstdio>
 #include <cstring>
 
@@ -20,87 +21,10 @@ static bool g_es32ContextCreated = false;
 static bool g_contextFallback = false;
 static char g_lastVersion[128] = {0};
 
-static void SaveRenderingLog(const char* version,
-                             const char* renderer,
-                             const char* vendor)
+static void SaveRenderingLog(const char* version, const char* renderer, const char* vendor)
 {
-    char path[1024] = {0};
-
-    const char* root = aml->GetAndroidDataRootPath();
-
-    if (root && root[0])
-    {
-        snprintf(path, sizeof(path), "%s/Rendering.log", root);
-    }
-    else
-    {
-        root = aml->GetDataPath();
-
-        if (root && root[0])
-            snprintf(path, sizeof(path), "%s/Rendering.log", root);
-    }
-
-    if (!path[0])
-    {
-        logger->Error("[OpenGL3.2] Cannot determine log path");
-        return;
-    }
-
-    FILE* file = fopen(path, "w");
-
-    if (!file)
-    {
-        logger->Error("[OpenGL3.2] Cannot create Rendering.log");
-        return;
-    }
-
-    void* gameLib = aml->GetLibHandle("libGTASA.so");
-    void* eglLib = aml->GetLibHandle("libEGL.so");
-
-    fprintf(file, "================================\n");
-    fprintf(file, "OpenGL ES 3.2 Rendering Diagnostic\n");
-    fprintf(file, "================================\n\n");
-
-    fprintf(file, "libGTASA.so: %s\n",
-            gameLib ? "FOUND" : "NOT FOUND");
-
-    fprintf(file, "libEGL.so: %s\n",
-            eglLib ? "FOUND" : "NOT FOUND");
-
-    fprintf(file, "Requested API: OpenGL ES 3.2\n");
-    fprintf(file, "EGL Context: %s\n",
-            g_es32ContextCreated ? "CREATED" : "NOT CREATED");
-
-    fprintf(file, "Fallback: %s\n",
-            g_contextFallback ? "YES" : "NO");
-
-    fprintf(file, "Actual GL Version: %s\n",
-            version ? version : "UNKNOWN");
-
-    fprintf(file, "GL Renderer: %s\n",
-            renderer ? renderer : "UNKNOWN");
-
-    fprintf(file, "GL Vendor: %s\n",
-            vendor ? vendor : "UNKNOWN");
-
-    if (version && strstr(version, "3.2"))
-    {
-        fprintf(file, "\nES 3.2 context: CONFIRMED\n");
-    }
-    else
-    {
-        fprintf(file, "\nES 3.2 context: NOT CONFIRMED\n");
-    }
-
-    fprintf(file, "\nNote: Context version does not prove that\n");
-    fprintf(file, "all GTA SA rendering calls use ES 3.2.\n");
-
-    fprintf(file, "\nDiagnostic: COMPLETED\n");
-    fprintf(file, "================================\n");
-
-    fclose(file);
-
-    logger->Info("[OpenGL3.2] Rendering.log saved: %s", path);
+    WriteRendererDiagnostic("EGL_MAKE_CURRENT", version, renderer, vendor,
+        g_es32ContextCreated, g_contextFallback);
 }
 
 SDECL_HOOK(
