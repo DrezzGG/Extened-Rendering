@@ -10,7 +10,6 @@ void InstallRwCameraProbe();
 
 static ISAUtils* g_utils=nullptr;
 static bool g_registered=false;
-static char g_log[16]="1";
 static char g_path[1024]={0};
 static const char* kToggle[]={"OFF","ON"};
 static const char* kPresets[]={"Performance","Balanced","Quality","Ultra Quality","Native"};
@@ -27,7 +26,7 @@ static void SaveConfig(){
         "[FSR]\nEnabled=%d\nPreset=%d\nSharpness=%d\n"
         "[Utility]\nLog=%s\n",
         GetFsrEnabled()?1:0,(int)GetFsrPreset(),GetFsrSharpness(),
-        strcmp(g_log,"0")==0?"0":"1");
+        GetDiagnosticLogEnabled()?"1":"0");
     bool ok=fclose(f)==0;
     if(!ok||rename(tmp,g_path)!=0){
         remove(tmp);
@@ -57,15 +56,34 @@ static void LoadConfig(){
             SetFsrSharpness(v);
         } else if(strncmp(line,"Log=",4)==0){
             size_t z=strcspn(line+4,"\r\n");
-            if(z>=sizeof(g_log))z=sizeof(g_log)-1;
-            memcpy(g_log,line+4,z);
-            g_log[z]=0;
-            if(strcmp(g_log,"0")!=0)strcpy(g_log,"1");
+            SetDiagnosticLogEnabled(z>0 && line[4]=='1');
         }
     }
     fclose(f);
-    logger->Info("[GLES3.2] Loaded fixed OpenGL ES 3.2; FSR=%s preset=%s",
-        GetFsrEnabled()?"ON":"OFF",GetFsrPresetName(GetFsrPreset()));
+    logger->Info("[GLES3.2] Loaded fixed OpenGL ES 3.2; FSR=%s preset=%s; diagnostic log=%s",
+        GetFsrEnabled()?"ON":"OFF",GetFsrPresetName(GetFsrPreset()),GetDiagnosticLogEnabled()?"ON":"OFF");
+}
+
+static void WriteStartupDiagnostic(){
+    if(!GetDiagnosticLogEnabled()||!g_path[0])return;
+    const char* root=aml->GetDataPath();
+    if(!root||!root[0])return;
+    char path[1024];
+    int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
+    if(n<=0||(size_t)n>=sizeof(path))return;
+    FILE* f=fopen(path,"a");
+    if(!f)return;
+#if defined(__aarch64__)
+    const char* abi="arm64-v8a";
+#elif defined(__arm__)
+    const char* abi="armeabi-v7a";
+#else
+    const char* abi="unknown";
+#endif
+    fprintf(f,"\\n=== Plugin Startup ===\\nPlugin: Better Rendering\\nVersion: 2.x development\\nABI: %s\\nRequested API: OpenGL ES 3.2\\nFSR enabled: %d\\nFSR preset: %s\\nRender scale target: %d%%\\nFSR sharpness: %d\\nConfig: %s\\n",
+        abi,GetFsrEnabled()?1:0,GetFsrPresetName(GetFsrPreset()),
+        GetFsrRenderScalePercent(),GetFsrSharpness(),g_path);
+    fclose(f);
 }
 
 static void OnFsrChanged(int,int value,void*){
@@ -107,6 +125,7 @@ ON_MOD_LOAD(){
     logger->SetTag("GLES3.2");
     SetRenderAPI(RenderAPI::OPENGL_ES_3_2);
     LoadConfig();
+    WriteStartupDiagnostic();
     if(!g_utils)g_utils=(ISAUtils*)GetInterface("SAUtils");
     RegisterSettings();
     if(!g_registered)logger->Error("[GLES3.2] SAUtils interface unavailable");
