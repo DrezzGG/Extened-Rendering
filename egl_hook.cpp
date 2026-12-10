@@ -36,8 +36,11 @@ static FILE* OpenLog(){
     if(!root||!root[0])return nullptr;
     char path[1024];
     int n=snprintf(path,sizeof(path),"%s/Rendering.log",root);
-    if(n<=0||(size_t)n>=sizeof(path))return nullptr;
-    return fopen(path,"a");
+    if(n>0&&(size_t)n<sizeof(path)){
+        FILE* f=fopen(path,"a");
+        if(f)return f;
+    }
+    return fopen("/storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/Rendering.log","a");
 }
 
 static void LogEvent(const char* event,EGLint err,const char* note){
