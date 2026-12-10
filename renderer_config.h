@@ -17,3 +17,6 @@ const char* GetFsrPresetName(FsrPreset preset);
 int GetFsrRenderScalePercent();
 int GetFsrSharpness();
 bool SetFsrSharpness(int percent);
+
+bool GetDiagnosticLogEnabled();
+void SetDiagnosticLogEnabled(bool enabled);
