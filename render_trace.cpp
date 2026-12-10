@@ -27,6 +27,8 @@ struct TextureInfo {
     uintptr_t firstUseCamera, lastUseCamera, firstUseRwTarget, lastUseRwTarget;
     uintptr_t firstUseCaller, lastUseCaller;
     uintptr_t firstAllocationCaller, lastAllocationCaller;
+    uintptr_t allocationModuleOffset;
+    char allocationModule[64];
     unsigned int firstUseUnit, lastUseUnit;
     bool hasDrawUse, used;
 };
@@ -614,7 +616,17 @@ SDECL_HOOK(void, GlTexImage2D, GLenum target, GLint level, GLint internalformat,
         TextureInfo* t=FindTexture((GLuint)bound, true);
         if (t) {
             t->width=width; t->height=height; t->format=(GLenum)internalformat;
-            if (!t->firstAllocationCaller) t->firstAllocationCaller=caller;
+            if (!t->firstAllocationCaller) {
+                t->firstAllocationCaller=caller;
+                Dl_info allocationInfo = {};
+                if (dladdr((void*)caller, &allocationInfo) != 0 && allocationInfo.dli_fname) {
+                    const char* moduleName = strrchr(allocationInfo.dli_fname, '/');
+                    moduleName = moduleName ? moduleName + 1 : allocationInfo.dli_fname;
+                    snprintf(t->allocationModule, sizeof(t->allocationModule), "%s", moduleName);
+                    if (allocationInfo.dli_fbase)
+                        t->allocationModuleOffset = caller - (uintptr_t)allocationInfo.dli_fbase;
+                }
+            }
             t->lastAllocationCaller=caller;
         }
         g_lastTexture=(GLuint)bound;
@@ -979,10 +991,12 @@ void AppendRenderTraceDiagnostic()
         if (best<0) break;
         textureRankPrinted[best]=true;
         TextureInfo& t=g_textures[best];
-        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X allocFirst=%p allocLast=%p first(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p) last(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p)\n",
+        fprintf(f,"  #%u TEX=%u size=%dx%d format=0x%X samples=%u units=0x%X allocFirst=%p allocLast=%p allocSite=%s+0x%lx first(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p) last(FBO=%u VP=%dx%d P=%u U=%u CAM=%p RW=%p CALLER=%p)\n",
             rank+1,t.id,t.width,t.height,(unsigned int)t.format,
             t.sampleBindings,t.sampledUnitMask,
             (void*)t.firstAllocationCaller,(void*)t.lastAllocationCaller,
+            t.allocationModule[0] ? t.allocationModule : "unknown",
+            (unsigned long)t.allocationModuleOffset,
             t.firstUseFbo,t.firstUseViewport[2],t.firstUseViewport[3],t.firstUseProgram,t.firstUseUnit,
             (void*)t.firstUseCamera,(void*)t.firstUseRwTarget,(void*)t.firstUseCaller,
             t.lastUseFbo,t.lastUseViewport[2],t.lastUseViewport[3],t.lastUseProgram,t.lastUseUnit,
