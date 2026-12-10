@@ -128,6 +128,7 @@ void InitializeRendererConfig()
 
     char line[256];
     int legacyScale = -1;
+    bool hasExplicitPreset = false;
     while (fgets(line, sizeof(line), file))
     {
         char key[64] = {};
@@ -137,7 +138,7 @@ void InitializeRendererConfig()
         if (strcmp(key, "FSRPreset") == 0)
         {
             int preset = atoi(value);
-            if (preset >= 0 && preset < FSR_PRESET_COUNT) g_fsrPreset = preset;
+            if (preset >= 0 && preset < FSR_PRESET_COUNT) { g_fsrPreset = preset; hasExplicitPreset = true; }
         }
         else if (strcmp(key, "FSRScale") == 0)
         {
@@ -148,7 +149,7 @@ void InitializeRendererConfig()
 
     // Migrate the previous free-form scale into the closest supported preset.
     // Old FSR=0/1 is intentionally not carried forward: the new menu is preset-only.
-    if (legacyScale >= 0)
+    if (legacyScale >= 0 && !hasExplicitPreset)
     {
         const int scales[FSR_PRESET_COUNT] = { 85, 75, 67, 50 };
         int best = 0, bestDistance = 1000;
