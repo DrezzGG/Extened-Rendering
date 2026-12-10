@@ -18,7 +18,14 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     const char* renderer, const char* vendor, bool contextCreated, bool fallback);
 bool IsFSREnabled();
 bool SetFSREnabled(bool enabled);
+int GetFSRMode();
+bool SetFSRMode(int mode);
 int GetFSRPreset();
 const char* GetFSRPresetName(int preset);
 float GetFSRScale();
 bool SetFSRPreset(int preset);
+int GetFSRSharpnessPercent();
+bool SetFSRSharpnessPercent(int percent);
+int GetFSRScalePercent();
+bool SetFSRScalePercent(int percent);
+float GetFSRSharpness();
