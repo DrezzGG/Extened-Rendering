@@ -240,6 +240,17 @@ void RenderPostProcessingFrame()
     // Only run on a valid current GLES context and viewport.
     const GLubyte* glVersion = glGetString(GL_VERSION);
     if (!glVersion) return;
+    int glMajor = 0, glMinor = 0;
+    if (sscanf((const char*)glVersion, "OpenGL ES %d.%d", &glMajor, &glMinor) != 2 ||
+        glMajor < 3) {
+        static bool loggedUnsupportedContext = false;
+        if (!loggedUnsupportedContext) {
+            WriteRenderLog("[PostFX] OpenGL ES 3.0+ required for framebuffer resolve; effects bypassed. Actual=%s\n",
+                           (const char*)glVersion);
+            loggedUnsupportedContext = true;
+        }
+        return;
+    }
 
     GLint viewport[4] = {0,0,0,0};
     glGetIntegerv(GL_VIEWPORT, viewport);
