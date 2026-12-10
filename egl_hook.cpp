@@ -422,6 +422,7 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
+            DisableRenderTraceCapture();
             g_traceSnapshotWritten = true;
             logger->Info("[AML FSR] Render trace and pre-swap boundary snapshot written after %u frames",
                 g_presentedFrames);
