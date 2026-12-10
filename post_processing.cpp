@@ -6,7 +6,7 @@
 #include <cstdarg>
 
 static int g_fxaaLevel = 0;
-static int g_postLevel = 0;
+static bool g_unlockFramerate = true;
 static int g_msaaLevel = 0;
 static GLuint g_program = 0;
 static GLuint g_texture = 0;
@@ -67,7 +67,7 @@ static const char* kVertexShader =
 
 static const char* kFragmentShader =
     "precision mediump float; varying vec2 vUv; uniform sampler2D uScene;"
-    "uniform vec2 uTexel; uniform float uFxaa; uniform float uPost;"
+    "uniform vec2 uTexel; uniform float uFxaa;"
     "void main(){"
     " vec3 c=texture2D(uScene,vUv).rgb;"
     " if(uFxaa>0.0){"
@@ -83,13 +83,6 @@ static const char* kFragmentShader =
     "  float edge=max(max(abs(ln-ls),abs(le-lw)),0.0001);"
     "  float blend=clamp((abs(lc-(ln+ls+le+lw)*0.25)/edge)*0.35,0.0,0.5);"
     "  c=mix(c,(n+s+e+w)*0.25,blend*(uFxaa/3.0));"
-    " }"
-    " if(uPost>0.0){"
-    "  float lum=dot(c,vec3(0.299,0.587,0.114));"
-    "  c=mix(vec3(lum),c,1.0+0.12*uPost);"
-    "  c=(c-0.5)*(1.0+0.06*uPost)+0.5;"
-    "  float vignette=1.0-0.10*uPost* smoothstep(0.35,0.85,distance(vUv,vec2(0.5)));"
-    "  c*=vignette;"
     " }"
     " gl_FragColor=vec4(clamp(c,0.0,1.0),1.0);"
     "}";
@@ -202,7 +195,7 @@ static bool EnsureRenderer(int width, int height)
     const char* renderer = (const char*)glGetString(GL_RENDERER);
     const char* vendor = (const char*)glGetString(GL_VENDOR);
     const char* version = (const char*)glGetString(GL_VERSION);
-    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u | resolveFBO=%u\n",
+    WriteRenderLog("[Renderer] FXAA renderer initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u | resolveFBO=%u\n",
                    width, height, g_program, g_texture, g_vbo, g_resolveFbo);
     WriteRenderLog("[Renderer] GL_VENDOR=%s | GL_RENDERER=%s | GL_VERSION=%s\n",
                    vendor ? vendor : "UNKNOWN",
@@ -223,19 +216,29 @@ void NotifyPostFxContextChanged()
     WriteRenderLog("[Renderer] GL context changed; GPU resources marked for recreation\n");
 }
 
-void SetPostFxSettings(int fxaa, int postProcessing)
+void SetFxaaLevel(int level)
 {
-    const int nextFxaa = fxaa < 0 ? 0 : (fxaa > 3 ? 3 : fxaa);
-    const int nextPost = postProcessing < 0 ? 0 : (postProcessing > 3 ? 3 : postProcessing);
-    if (nextFxaa != g_fxaaLevel || nextPost != g_postLevel)
-        WriteRenderLog("[Settings] FXAA=%d | PostProcessing=%d\n", nextFxaa, nextPost);
-    g_fxaaLevel = nextFxaa;
-    g_postLevel = nextPost;
+    const int next = level < 0 ? 0 : (level > 3 ? 3 : level);
+    if (next != g_fxaaLevel)
+        WriteRenderLog("[Settings] FXAA level changed: %d\\n", next);
+    g_fxaaLevel = next;
+}
+
+void SetUnlockFramerate(int enabled)
+{
+    g_unlockFramerate = enabled != 0;
+    WriteRenderLog("[Settings] Unlock Framerate: %s\\n",
+                   g_unlockFramerate ? "ON" : "OFF");
+}
+
+bool IsUnlockFramerateEnabled()
+{
+    return g_unlockFramerate;
 }
 
 void RenderPostProcessingFrame()
 {
-    if (g_fxaaLevel == 0 && g_postLevel == 0) return;
+    if (g_fxaaLevel == 0) return;
 
     // Only run on a valid current GLES context and viewport.
     const GLubyte* glVersion = glGetString(GL_VERSION);
@@ -245,7 +248,7 @@ void RenderPostProcessingFrame()
         glMajor < 3) {
         static bool loggedUnsupportedContext = false;
         if (!loggedUnsupportedContext) {
-            WriteRenderLog("[PostFX] OpenGL ES 3.0+ required for framebuffer resolve; effects bypassed. Actual=%s\n",
+            WriteRenderLog("[FXAA] OpenGL ES 3.0+ required for framebuffer resolve; effects bypassed. Actual=%s\n",
                            (const char*)glVersion);
             loggedUnsupportedContext = true;
         }
@@ -260,7 +263,7 @@ void RenderPostProcessingFrame()
 
     if (!EnsureRenderer(width, height)) {
         if (!g_loggedInitFailure) {
-            WriteRenderLog("[PostFX] Renderer initialization failed; original frame preserved.\n");
+            WriteRenderLog("[FXAA] Renderer initialization failed; original frame preserved.\n");
             g_loggedInitFailure = true;
         }
         return;
@@ -289,7 +292,7 @@ void RenderPostProcessingFrame()
     if (resolveError != GL_NO_ERROR) {
         static bool loggedResolveFailure = false;
         if (!loggedResolveFailure) {
-            WriteRenderLog("[PostFX] Frame resolve failed: 0x%04X; effects bypassed; original frame preserved.\n",
+            WriteRenderLog("[FXAA] Frame resolve failed: 0x%04X; effects bypassed; original frame preserved.\n",
                            resolveError);
             loggedResolveFailure = true;
         }
@@ -339,7 +342,6 @@ void RenderPostProcessingFrame()
     glUniform2f(glGetUniformLocation(g_program, "uTexel"),
                 1.0f/(GLfloat)width, 1.0f/(GLfloat)height);
     glUniform1f(glGetUniformLocation(g_program, "uFxaa"), (GLfloat)g_fxaaLevel);
-    glUniform1f(glGetUniformLocation(g_program, "uPost"), (GLfloat)g_postLevel);
 
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
     glEnableVertexAttribArray(0);
@@ -351,7 +353,7 @@ void RenderPostProcessingFrame()
     if (postFxError != GL_NO_ERROR) {
         static bool loggedPostFxError = false;
         if (!loggedPostFxError) {
-            WriteRenderLog("[PostFX] Fullscreen shader pass GL error: 0x%04X\n", postFxError);
+            WriteRenderLog("[FXAA] Fullscreen shader pass GL error: 0x%04X\n", postFxError);
             loggedPostFxError = true;
         }
     }
