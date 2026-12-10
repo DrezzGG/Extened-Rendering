@@ -93,8 +93,9 @@ int GetFSRPreset() { return g_fsrPreset; }
 static void WriteDefaultConfig(FILE* file)
 {
     fprintf(file,
-        "; Better Rendering configuration\n"
-        "; FSR preset is saved here; render integration is a separate runtime stage.\n"
+        "; Author  : Drezz\n"
+        "; Credits : AML, RusJJ, OpenAI ChatGPT, AMD FidelityFX FSR\n"
+        "; AML FSR configuration; render integration is a separate runtime stage.\n"
         "[Graphics]\n"
         "FSRPreset=1\n");
 }
@@ -117,7 +118,7 @@ void InitializeRendererConfig()
         file = fopen(path, "w");
         if (!file)
         {
-            logger->Error("[BetterRendering] Cannot create config: %s (errno=%d)", path, errno);
+            logger->Error("[AML FSR] Cannot create config: %s (errno=%d)", path, errno);
             return;
         }
         WriteDefaultConfig(file);
