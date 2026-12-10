@@ -7,6 +7,7 @@
 
 static int g_fxaaLevel = 0;
 static int g_postLevel = 0;
+static int g_msaaLevel = 0;
 static GLuint g_program = 0;
 static GLuint g_texture = 0;
 static GLuint g_vbo = 0;
@@ -32,12 +33,8 @@ static void WriteRenderLog(const char* format, ...)
 
 void ConfigureRenderingLog(const char* root, const char* setting)
 {
-    g_logEnabled = true; // Empty means AUTO: diagnostics remain enabled.
-    if (setting && setting[0] &&
-        (strcmp(setting, "0") == 0 || strcmp(setting, "off") == 0 ||
-         strcmp(setting, "OFF") == 0 || strcmp(setting, "false") == 0 ||
-         strcmp(setting, "FALSE") == 0))
-        g_logEnabled = false;
+    // Config contract: 0=OFF, 1=ON. Empty/unknown values safely default to ON.
+    g_logEnabled = !(setting && strcmp(setting, "0") == 0);
     if (root && root[0])
         snprintf(g_logPath, sizeof(g_logPath), "%s/Rendering.log", root);
     WriteRenderLog("[Log] Rendering diagnostics %s; setting='%s'\n",
@@ -47,6 +44,20 @@ void ConfigureRenderingLog(const char* root, const char* setting)
 
 bool IsRenderingLogEnabled() { return g_logEnabled; }
 const char* GetRenderingLogPath() { return g_logPath; }
+
+void SetMsaaLevel(int level)
+{
+    const int next = level < 0 ? 0 : (level > 3 ? 3 : level);
+    if (next != g_msaaLevel)
+        WriteRenderLog("[Settings] MSAA level changed: %d (samples=%d)\n",
+                       next, next == 0 ? 0 : (next == 1 ? 2 : (next == 2 ? 4 : 8)));
+    g_msaaLevel = next;
+}
+
+int GetMsaaSampleCount()
+{
+    return g_msaaLevel == 1 ? 2 : (g_msaaLevel == 2 ? 4 : (g_msaaLevel == 3 ? 8 : 0));
+}
 
 
 static const char* kVertexShader =
