@@ -1,6 +1,6 @@
 #include "post_processing.h"
 #include <EGL/egl.h>
-#include <GLES2/gl2.h>
+#include <GLES3/gl3.h>
 #include <cstdio>
 #include <cstring>
 #include <cstdarg>
@@ -11,6 +11,7 @@ static int g_msaaLevel = 0;
 static GLuint g_program = 0;
 static GLuint g_texture = 0;
 static GLuint g_vbo = 0;
+static GLuint g_resolveFbo = 0;
 static int g_width = 0;
 static int g_height = 0;
 static bool g_loggedInitFailure = false;
@@ -125,7 +126,8 @@ static bool EnsureRenderer(int width, int height)
     if (g_program) glDeleteProgram(g_program);
     if (g_texture) glDeleteTextures(1, &g_texture);
     if (g_vbo) glDeleteBuffers(1, &g_vbo);
-    g_program = g_texture = g_vbo = 0;
+    if (g_resolveFbo) glDeleteFramebuffers(1, &g_resolveFbo);
+    g_program = g_texture = g_vbo = g_resolveFbo = 0;
 
     GLuint vs = CompileShader(GL_VERTEX_SHADER, kVertexShader);
     GLuint fs = CompileShader(GL_FRAGMENT_SHADER, kFragmentShader);
@@ -167,19 +169,46 @@ static bool EnsureRenderer(int width, int height)
     glGenBuffers(1, &g_vbo);
     glBindBuffer(GL_ARRAY_BUFFER, g_vbo);
     glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    GLint previousFramebuffer = 0;
+    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &previousFramebuffer);
     glGenTextures(1, &g_texture);
     glBindTexture(GL_TEXTURE_2D, g_texture);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, width, height, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenFramebuffers(1, &g_resolveFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_resolveFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, g_texture, 0);
+    const GLenum fboStatus = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)previousFramebuffer);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    if (fboStatus != GL_FRAMEBUFFER_COMPLETE) {
+        WriteRenderLog("[Renderer] Resolve framebuffer incomplete: 0x%04X\\n", fboStatus);
+        if (g_resolveFbo) glDeleteFramebuffers(1, &g_resolveFbo);
+        if (g_texture) glDeleteTextures(1, &g_texture);
+        if (g_vbo) glDeleteBuffers(1, &g_vbo);
+        if (g_program) glDeleteProgram(g_program);
+        g_program = g_texture = g_vbo = g_resolveFbo = 0;
+        return false;
+    }
 
     g_width = width;
     g_height = height;
-    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u\n",
-                   width, height, g_program, g_texture, g_vbo);
-    return g_program && g_texture && g_vbo;
+    const char* renderer = (const char*)glGetString(GL_RENDERER);
+    const char* vendor = (const char*)glGetString(GL_VENDOR);
+    const char* version = (const char*)glGetString(GL_VERSION);
+    WriteRenderLog("[Renderer] PostFX initialized | viewport=%dx%d | program=%u | texture=%u | vbo=%u | resolveFBO=%u\\n",
+                   width, height, g_program, g_texture, g_vbo, g_resolveFbo);
+    WriteRenderLog("[Renderer] GL_VENDOR=%s | GL_RENDERER=%s | GL_VERSION=%s\\n",
+                   vendor ? vendor : "UNKNOWN",
+                   renderer ? renderer : "UNKNOWN",
+                   version ? version : "UNKNOWN");
+    return g_program && g_texture && g_vbo && g_resolveFbo;
 }
 
 void NotifyPostFxContextChanged()
@@ -188,6 +217,7 @@ void NotifyPostFxContextChanged()
     g_program = 0;
     g_texture = 0;
     g_vbo = 0;
+    g_resolveFbo = 0;
     g_width = 0;
     g_height = 0;
     WriteRenderLog("[Renderer] GL context changed; GPU resources marked for recreation\n");
@@ -225,41 +255,41 @@ void RenderPostProcessingFrame()
         return;
     }
 
-    // Copy first, before changing render state. If the source framebuffer cannot
-    // be copied (for example a multisampled or unsupported target), fail open:
-    // leave the game's original frame untouched instead of drawing a blank texture.
+    // Resolve the current draw surface into a single-sample texture.
+    // This path works for both ordinary and EGL multisampled default framebuffers.
+    GLint oldReadFramebuffer = 0, oldDrawFramebuffer = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldReadFramebuffer);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDrawFramebuffer);
+    GLint oldProgram = 0, oldArrayBuffer = 0;
+    GLint oldViewport[4] = {0,0,0,0};
+    glGetIntegerv(GL_CURRENT_PROGRAM, &oldProgram);
+    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &oldArrayBuffer);
+    glGetIntegerv(GL_VIEWPORT, oldViewport);
+
+    while (glGetError() != GL_NO_ERROR) {}
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, g_resolveFbo);
+    glBlitFramebuffer(viewport[0], viewport[1], viewport[0] + width,
+                      viewport[1] + height, 0, 0, width, height,
+                      GL_COLOR_BUFFER_BIT, GL_NEAREST);
+    const GLenum resolveError = glGetError();
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldReadFramebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDrawFramebuffer);
+    if (resolveError != GL_NO_ERROR) {
+        static bool loggedResolveFailure = false;
+        if (!loggedResolveFailure) {
+            WriteRenderLog("[PostFX] Frame resolve failed: 0x%04X; effects bypassed; original frame preserved.\\n",
+                           resolveError);
+            loggedResolveFailure = true;
+        }
+        return;
+    }
+
     GLint oldActiveTexture = GL_TEXTURE0;
     glGetIntegerv(GL_ACTIVE_TEXTURE, &oldActiveTexture);
     glActiveTexture(GL_TEXTURE0);
     GLint oldTexture0 = 0;
     glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture0);
-
-    // Drain stale errors so the next error belongs to this copy operation.
-    while (glGetError() != GL_NO_ERROR) {}
-    glBindTexture(GL_TEXTURE_2D, g_texture);
-    glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, viewport[0], viewport[1],
-                     width, height, 0);
-    const GLenum copyError = glGetError();
-
-    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture0);
-    glActiveTexture((GLenum)oldActiveTexture);
-
-    if (copyError != GL_NO_ERROR) {
-        static bool loggedCopyFailure = false;
-        if (!loggedCopyFailure) {
-            WriteRenderLog("[PostFX] Frame copy failed: 0x%04X; effects bypassed; original frame preserved.\n",
-                           copyError);
-            loggedCopyFailure = true;
-        }
-        return;
-    }
-
-    GLint oldProgram = 0, oldArrayBuffer = 0, oldFramebuffer = 0;
-    GLint oldViewport[4] = {0,0,0,0};
-    glGetIntegerv(GL_CURRENT_PROGRAM, &oldProgram);
-    glGetIntegerv(GL_ARRAY_BUFFER_BINDING, &oldArrayBuffer);
-    glGetIntegerv(GL_FRAMEBUFFER_BINDING, &oldFramebuffer);
-    glGetIntegerv(GL_VIEWPORT, oldViewport);
 
     const GLboolean blend = glIsEnabled(GL_BLEND);
     const GLboolean depth = glIsEnabled(GL_DEPTH_TEST);
@@ -282,7 +312,7 @@ void RenderPostProcessingFrame()
         glGetVertexAttribPointerv(i, GL_VERTEX_ATTRIB_ARRAY_POINTER, &oldPointer[i]);
     }
 
-    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)oldFramebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDrawFramebuffer);
     glViewport(viewport[0], viewport[1], width, height);
     glDisable(GL_BLEND);
     glDisable(GL_DEPTH_TEST);
@@ -306,6 +336,14 @@ void RenderPostProcessingFrame()
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 4*sizeof(GLfloat), (void*)0);
     glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 4*sizeof(GLfloat), (void*)(2*sizeof(GLfloat)));
     glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    const GLenum postFxError = glGetError();
+    if (postFxError != GL_NO_ERROR) {
+        static bool loggedPostFxError = false;
+        if (!loggedPostFxError) {
+            WriteRenderLog("[PostFX] Fullscreen shader pass GL error: 0x%04X\\n", postFxError);
+            loggedPostFxError = true;
+        }
+    }
 
     for (GLuint i=0;i<2;i++) {
         glBindBuffer(GL_ARRAY_BUFFER, (GLuint)oldAttribBuffer[i]);
@@ -324,7 +362,8 @@ void RenderPostProcessingFrame()
     if (stencil) glEnable(GL_STENCIL_TEST); else glDisable(GL_STENCIL_TEST);
     if (scissor) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
     if (cull) glEnable(GL_CULL_FACE); else glDisable(GL_CULL_FACE);
-    glBindFramebuffer(GL_FRAMEBUFFER, (GLuint)oldFramebuffer);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldReadFramebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDrawFramebuffer);
     glViewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3]);
 }
 
