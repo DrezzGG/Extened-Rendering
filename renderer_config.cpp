@@ -46,6 +46,17 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
             continue;
         }
 
+        char probePath[1100] = {};
+        snprintf(probePath, sizeof(probePath), "%s/.br_write_test", configDir);
+        FILE* probe = fopen(probePath, "w");
+        if (!probe)
+        {
+            logger->Error("[BetterRendering] storage not writable: %s (errno=%d)", configDir, errno);
+            continue;
+        }
+        fclose(probe);
+        unlink(probePath);
+
         int written;
         if (strncmp(relativePath, "configs/", 8) == 0)
             written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
@@ -193,19 +204,19 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
 
     void* gameLib = aml ? aml->GetLibHandle("libGTASA.so") : NULL;
     void* eglLib = aml ? aml->GetLibHandle("libEGL.so") : NULL;
-    fprintf(file, "Better Rendering diagnostic\\n");
-    fprintf(file, "Stage: %s\\n", stage ? stage : "UNKNOWN");
-    fprintf(file, "Plugin: loaded\\n");
-    fprintf(file, "libGTASA.so: %s\\n", gameLib ? "FOUND" : "NOT FOUND");
-    fprintf(file, "libEGL.so: %s\\n", eglLib ? "FOUND" : "NOT FOUND");
-    fprintf(file, "EGL context: %s\\n", contextCreated ? "CREATED" : "NOT CONFIRMED");
-    fprintf(file, "Fallback: %s\\n", fallback ? "YES" : "NO");
-    fprintf(file, "GL version: %s\\n", version ? version : "NOT AVAILABLE YET");
-    fprintf(file, "GL renderer: %s\\n", renderer ? renderer : "NOT AVAILABLE YET");
-    fprintf(file, "GL vendor: %s\\n", vendor ? vendor : "NOT AVAILABLE YET");
-    fprintf(file, "FSR configured: %s\\n", g_fsrEnabled ? "YES (configuration only)" : "NO");
-    fprintf(file, "FSR scale: %.2f\\n", g_fsrScale);
-    fprintf(file, "Note: FSR is not active until a render-pass integration is implemented.\\n");
+    fprintf(file, "Better Rendering diagnostic\n");
+    fprintf(file, "Stage: %s\n", stage ? stage : "UNKNOWN");
+    fprintf(file, "Plugin: loaded\n");
+    fprintf(file, "libGTASA.so: %s\n", gameLib ? "FOUND" : "NOT FOUND");
+    fprintf(file, "libEGL.so: %s\n", eglLib ? "FOUND" : "NOT FOUND");
+    fprintf(file, "EGL context: %s\n", contextCreated ? "CREATED" : "NOT CONFIRMED");
+    fprintf(file, "Fallback: %s\n", fallback ? "YES" : "NO");
+    fprintf(file, "GL version: %s\n", version ? version : "NOT AVAILABLE YET");
+    fprintf(file, "GL renderer: %s\n", renderer ? renderer : "NOT AVAILABLE YET");
+    fprintf(file, "GL vendor: %s\n", vendor ? vendor : "NOT AVAILABLE YET");
+    fprintf(file, "FSR configured: %s\n", g_fsrEnabled ? "YES (configuration only)" : "NO");
+    fprintf(file, "FSR scale: %.2f\n", g_fsrScale);
+    fprintf(file, "Note: FSR is not active until a render-pass integration is implemented.\n");
     fclose(file);
     logger->Info("[BetterRendering] Diagnostic log written: %s", path);
 }
