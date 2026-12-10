@@ -49,7 +49,7 @@ struct DrawTargetInfo {
     GLuint lastSampledTextures[8];
     bool used;
 };
-static DrawTargetInfo g_drawTargets[96] = {};
+static DrawTargetInfo g_drawTargets[512] = {};
 static unsigned int g_drawTargetOverflow = 0;
 static unsigned int g_framebufferBindCalls = 0;
 static unsigned int g_viewportCalls = 0, g_activeTextureCalls = 0, g_bindTextureCalls = 0;
@@ -177,7 +177,7 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
     for(int i=0;i<4;++i) g_lastDrawViewport[i]=vp[i];
     g_lastDrawProgram=(GLuint)program;
     DrawTargetInfo* empty=NULL;
-    for(unsigned int i=0;i<96;++i) {
+    for(unsigned int i=0;i<512;++i) {
         DrawTargetInfo& d=g_drawTargets[i];
         if(d.used && d.fbo==fbo && d.viewport[0]==vp[0] &&
            d.viewport[1]==vp[1] && d.viewport[2]==vp[2] && d.viewport[3]==vp[3] &&
@@ -681,9 +681,17 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Last draw target: FBO=%u viewport=%d,%d %dx%d program=%u\n",
         g_lastDrawFbo,g_lastDrawViewport[0],g_lastDrawViewport[1],
         g_lastDrawViewport[2],g_lastDrawViewport[3],g_lastDrawProgram);
-    fprintf(f,"Draw target groups (FBO + viewport + program): overflow=%u capacity=96\n",g_drawTargetOverflow);
-    for(unsigned int i=0;i<32;++i) if(g_drawTargets[i].used) {
-        DrawTargetInfo& d=g_drawTargets[i];
+    fprintf(f,"Draw target groups (FBO + viewport + program): overflow=%u capacity=512; top 32 by draw count\n",g_drawTargetOverflow);
+    bool drawTargetPrinted[512] = {};
+    for(unsigned int rank=0;rank<32;++rank) {
+        int best=-1;
+        for(unsigned int i=0;i<512;++i) {
+            if(!g_drawTargets[i].used || drawTargetPrinted[i]) continue;
+            if(best<0 || g_drawTargets[i].draws>g_drawTargets[best].draws) best=(int)i;
+        }
+        if(best<0) break;
+        drawTargetPrinted[best]=true;
+        DrawTargetInfo& d=g_drawTargets[best];
         Dl_info callerInfo={};
         const char* caller="unknown";
         if(d.firstCaller && dladdr((void*)d.firstCaller,&callerInfo)!=0 && callerInfo.dli_fname)
