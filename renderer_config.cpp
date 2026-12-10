@@ -42,6 +42,23 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
         }
     }
 
+    // Keep using the location that already contains the user's config/log.
+    // Otherwise a newly-created Android_unprotected folder could hide old settings.
+    for (int i = 0; i < 3; ++i)
+    {
+        if (!roots[i] || !roots[i][0])
+            continue;
+        char existingPath[1200] = {};
+        int n = snprintf(existingPath, sizeof(existingPath), "%s/%s", roots[i], relativePath);
+        if (n > 0 && (size_t)n < sizeof(existingPath) && access(existingPath, F_OK) == 0)
+        {
+            int copied = snprintf(output, outputSize, "%s", existingPath);
+            if (copied > 0 && (unsigned int)copied < outputSize)
+                return true;
+        }
+    }
+
+    // No existing file: choose the first writable candidate.
     for (int i = 0; i < 3; ++i)
     {
         if (!roots[i] || !roots[i][0])
@@ -54,7 +71,7 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
 
         if (!MakeDirectory(configDir))
         {
-            logger->Error("[BetterRendering] mkdir failed: %s (errno=%d)", configDir, errno);
+            logger->Error("[GLES3.2] mkdir failed: %s (errno=%d)", configDir, errno);
             continue;
         }
 
@@ -63,18 +80,13 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
         FILE* probe = fopen(probePath, "w");
         if (!probe)
         {
-            logger->Error("[BetterRendering] storage not writable: %s (errno=%d)", configDir, errno);
+            logger->Error("[GLES3.2] storage not writable: %s (errno=%d)", configDir, errno);
             continue;
         }
         fclose(probe);
         unlink(probePath);
 
-        int written;
-        if (strncmp(relativePath, "configs/", 8) == 0)
-            written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
-        else
-            written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
-
+        int written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
         if (written > 0 && (unsigned int)written < outputSize)
             return true;
     }
