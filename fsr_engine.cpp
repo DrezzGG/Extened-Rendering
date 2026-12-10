@@ -1,0 +1,325 @@
+#include "fsr_engine.h"
+#include "fsr_shaders_embedded.h"
+#include <mod/logger.h>
+#include <cstdio>
+#include <cstring>
+#include <cstdint>
+
+#define A_CPU 1
+#include "third_party/amd_fsr/ffx_a.h"
+#include "third_party/amd_fsr/ffx_fsr1.h"
+
+struct FSRConstants
+{
+    uint32_t const0[4];
+    uint32_t const1[4];
+    uint32_t const2[4];
+    uint32_t const3[4];
+    uint32_t const0RCAS[4];
+    struct { uint32_t width, height; } input;
+    struct { uint32_t width, height; } output;
+    uint32_t Sample[4];
+};
+
+static GLuint g_easuProgram = 0;
+static GLuint g_rcasProgram = 0;
+static GLuint g_constantsBuffer = 0;
+static GLuint g_sampler = 0;
+static GLuint g_intermediateTexture = 0;
+static GLuint g_outputTexture = 0;
+static GLuint g_outputFramebuffer = 0;
+static int g_outputWidth = 0;
+static int g_outputHeight = 0;
+static bool g_initialized = false;
+static char g_lastError[256] = "FSR compute pipeline not initialized";
+
+static void SetError(const char* message)
+{
+    snprintf(g_lastError, sizeof(g_lastError), "%s", message ? message : "unknown error");
+    logger->Error("[FSR] %s", g_lastError);
+}
+
+const char* FSR_GetLastError() { return g_lastError; }
+
+static GLuint CompileComputeProgram(const char* source, const char* label)
+{
+    GLuint shader = glCreateShader(GL_COMPUTE_SHADER);
+    if (!shader) { SetError("glCreateShader(COMPUTE) failed"); return 0; }
+
+    glShaderSource(shader, 1, &source, NULL);
+    glCompileShader(shader);
+
+    GLint compiled = GL_FALSE;
+    glGetShaderiv(shader, GL_COMPILE_STATUS, &compiled);
+    if (compiled != GL_TRUE)
+    {
+        char log[2048] = {};
+        GLsizei length = 0;
+        glGetShaderInfoLog(shader, sizeof(log) - 1, &length, log);
+        char message[2400] = {};
+        snprintf(message, sizeof(message), "%s shader compile failed: %s", label, log);
+        SetError(message);
+        glDeleteShader(shader);
+        return 0;
+    }
+
+    GLuint program = glCreateProgram();
+    if (!program)
+    {
+        glDeleteShader(shader);
+        SetError("glCreateProgram failed");
+        return 0;
+    }
+
+    glAttachShader(program, shader);
+    glLinkProgram(program);
+    glDeleteShader(shader);
+
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (linked != GL_TRUE)
+    {
+        char log[2048] = {};
+        GLsizei length = 0;
+        glGetProgramInfoLog(program, sizeof(log) - 1, &length, log);
+        char message[2400] = {};
+        snprintf(message, sizeof(message), "%s program link failed: %s", label, log);
+        SetError(message);
+        glDeleteProgram(program);
+        return 0;
+    }
+    return program;
+}
+
+static GLuint CreateStorageTexture(int width, int height)
+{
+    GLuint texture = 0;
+    glGenTextures(1, &texture);
+    glBindTexture(GL_TEXTURE_2D, texture);
+    glTexStorage2D(GL_TEXTURE_2D, 1, GL_RGBA16F, width, height);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    return texture;
+}
+
+static bool EnsureOutputTargets(int width, int height)
+{
+    if (g_outputWidth == width && g_outputHeight == height &&
+        g_intermediateTexture && g_outputTexture && g_outputFramebuffer)
+        return true;
+
+    GLint oldActive = 0, oldTexture = 0, oldRead = 0, oldDraw = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &oldActive);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
+
+    if (g_intermediateTexture) glDeleteTextures(1, &g_intermediateTexture);
+    if (g_outputTexture) glDeleteTextures(1, &g_outputTexture);
+    if (g_outputFramebuffer) glDeleteFramebuffers(1, &g_outputFramebuffer);
+
+    g_intermediateTexture = CreateStorageTexture(width, height);
+    g_outputTexture = CreateStorageTexture(width, height);
+    glGenFramebuffers(1, &g_outputFramebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_outputFramebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D,
+                           g_outputTexture, 0);
+    GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
+    glActiveTexture((GLenum)oldActive);
+
+    if (!g_intermediateTexture || !g_outputTexture ||
+        !g_outputFramebuffer || status != GL_FRAMEBUFFER_COMPLETE)
+    {
+        SetError("Could not create complete RGBA16F FSR output targets");
+        return false;
+    }
+
+    g_outputWidth = width;
+    g_outputHeight = height;
+    logger->Info("[FSR] Allocated two %dx%d RGBA16F compute targets", width, height);
+    return true;
+}
+
+bool FSR_Initialize()
+{
+    if (g_initialized) return true;
+
+    GLint major = 0, minor = 0;
+    glGetIntegerv(GL_MAJOR_VERSION, &major);
+    glGetIntegerv(GL_MINOR_VERSION, &minor);
+    if (major < 3 || (major == 3 && minor < 2))
+    {
+        SetError("OpenGL ES 3.2 is required; compute pipeline was not initialized");
+        return false;
+    }
+
+    g_easuProgram = CompileComputeProgram(kFsrEasuComputeShader, "EASU");
+    if (!g_easuProgram) return false;
+
+    g_rcasProgram = CompileComputeProgram(kFsrRcasComputeShader, "RCAS");
+    if (!g_rcasProgram)
+    {
+        glDeleteProgram(g_easuProgram);
+        g_easuProgram = 0;
+        return false;
+    }
+
+    glGenBuffers(1, &g_constantsBuffer);
+    glGenSamplers(1, &g_sampler);
+    if (!g_constantsBuffer || !g_sampler)
+    {
+        SetError("Could not allocate FSR uniform buffer or sampler");
+        FSR_Shutdown();
+        return false;
+    }
+
+    glSamplerParameteri(g_sampler, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glSamplerParameteri(g_sampler, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glSamplerParameteri(g_sampler, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glSamplerParameteri(g_sampler, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+
+    g_initialized = true;
+    snprintf(g_lastError, sizeof(g_lastError), "Ready; awaiting the game's low-resolution scene texture");
+    logger->Info("[FSR] EASU and RCAS compute programs compiled for OpenGL ES %d.%d", major, minor);
+    return true;
+}
+
+void FSR_Shutdown()
+{
+    if (g_intermediateTexture) glDeleteTextures(1, &g_intermediateTexture);
+    if (g_outputTexture) glDeleteTextures(1, &g_outputTexture);
+    if (g_outputFramebuffer) glDeleteFramebuffers(1, &g_outputFramebuffer);
+    if (g_constantsBuffer) glDeleteBuffers(1, &g_constantsBuffer);
+    if (g_sampler) glDeleteSamplers(1, &g_sampler);
+    if (g_easuProgram) glDeleteProgram(g_easuProgram);
+    if (g_rcasProgram) glDeleteProgram(g_rcasProgram);
+
+    g_intermediateTexture = g_outputTexture = g_outputFramebuffer = 0;
+    g_constantsBuffer = g_sampler = g_easuProgram = g_rcasProgram = 0;
+    g_outputWidth = g_outputHeight = 0;
+    g_initialized = false;
+}
+
+bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
+                 GLuint destinationFramebuffer, int outputWidth, int outputHeight)
+{
+    if (!g_initialized && !FSR_Initialize()) return false;
+    if (!sourceTexture || sourceWidth <= 0 || sourceHeight <= 0 ||
+        outputWidth <= sourceWidth || outputHeight <= sourceHeight)
+    {
+        SetError("Invalid FSR source or output dimensions; output must be larger than input");
+        return false;
+    }
+    if (destinationFramebuffer == g_outputFramebuffer)
+    {
+        SetError("Destination framebuffer aliases the FSR output framebuffer");
+        return false;
+    }
+    if (!EnsureOutputTargets(outputWidth, outputHeight)) return false;
+
+    FSRConstants constants = {};
+    constants.input.width = (uint32_t)sourceWidth;
+    constants.input.height = (uint32_t)sourceHeight;
+    constants.output.width = (uint32_t)outputWidth;
+    constants.output.height = (uint32_t)outputHeight;
+    FsrEasuCon(constants.const0, constants.const1, constants.const2, constants.const3,
+               (float)sourceWidth, (float)sourceHeight,
+               (float)sourceWidth, (float)sourceHeight,
+               (float)outputWidth, (float)outputHeight);
+    memcpy(constants.const0RCAS, constants.const0, sizeof(constants.const0));
+    FsrRcasCon(constants.const0RCAS, 0.20f);
+
+    GLint oldRead = 0, oldDraw = 0, oldProgram = 0, oldActive = 0;
+    GLint oldTexture = 0, oldSampler = 0, oldGenericUbo = 0, oldIndexedUbo = 0;
+    GLint oldViewport[4] = {}, oldScissorBox[4] = {};
+    GLint oldImageName = 0, oldImageLevel = 0, oldImageLayered = 0, oldImageLayer = 0;
+    GLint oldImageAccess = 0, oldImageFormat = 0;
+    GLboolean scissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
+
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &oldProgram);
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &oldActive);
+    glGetIntegerv(GL_VIEWPORT, oldViewport);
+    glGetIntegerv(GL_SCISSOR_BOX, oldScissorBox);
+    glGetIntegerv(GL_UNIFORM_BUFFER_BINDING, &oldGenericUbo);
+    glGetIntegeri_v(GL_UNIFORM_BUFFER_BINDING, 0, &oldIndexedUbo);
+    glGetIntegeri_v(GL_IMAGE_BINDING_NAME, 2, &oldImageName);
+    glGetIntegeri_v(GL_IMAGE_BINDING_LEVEL, 2, &oldImageLevel);
+    glGetIntegeri_v(GL_IMAGE_BINDING_LAYERED, 2, &oldImageLayered);
+    glGetIntegeri_v(GL_IMAGE_BINDING_LAYER, 2, &oldImageLayer);
+    glGetIntegeri_v(GL_IMAGE_BINDING_ACCESS, 2, &oldImageAccess);
+    glGetIntegeri_v(GL_IMAGE_BINDING_FORMAT, 2, &oldImageFormat);
+
+    glActiveTexture(GL_TEXTURE1);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
+    glGetIntegeri_v(GL_SAMPLER_BINDING, 1, &oldSampler);
+
+    glBindBuffer(GL_UNIFORM_BUFFER, g_constantsBuffer);
+    glBufferData(GL_UNIFORM_BUFFER, sizeof(constants), &constants, GL_STREAM_DRAW);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, g_constantsBuffer);
+    glBindSampler(1, g_sampler);
+
+    const GLuint groupsX = (GLuint)((outputWidth + 15) / 16);
+    const GLuint groupsY = (GLuint)((outputHeight + 15) / 16);
+
+    // Pass 1: AMD EASU edge-adaptive spatial upsampling.
+    glUseProgram(g_easuProgram);
+    glBindTexture(GL_TEXTURE_2D, sourceTexture);
+    glBindImageTexture(2, g_intermediateTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    glDispatchCompute(groupsX, groupsY, 1);
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+
+    // Pass 2: AMD RCAS contrast-adaptive sharpening, writing to a distinct target.
+    glUseProgram(g_rcasProgram);
+    glBindTexture(GL_TEXTURE_2D, g_intermediateTexture);
+    glBindImageTexture(2, g_outputTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+    glDispatchCompute(groupsX, groupsY, 1);
+    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT |
+                    GL_TEXTURE_FETCH_BARRIER_BIT);
+
+    // Present the upscaled result into the caller-selected framebuffer.
+    glDisable(GL_SCISSOR_TEST);
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, g_outputFramebuffer);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, destinationFramebuffer);
+    glBlitFramebuffer(0, 0, outputWidth, outputHeight,
+                      0, 0, outputWidth, outputHeight,
+                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
+
+    // Restore the GL state touched by the two compute passes and final blit.
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
+    glBindImageTexture(2, (GLuint)oldImageName, oldImageLevel,
+                       oldImageLayered ? GL_TRUE : GL_FALSE, oldImageLayer,
+                       oldImageAccess ? (GLenum)oldImageAccess : GL_READ_ONLY,
+                       oldImageFormat ? (GLenum)oldImageFormat : GL_RGBA16F);
+    glBindBufferBase(GL_UNIFORM_BUFFER, 0, (GLuint)oldIndexedUbo);
+    glBindBuffer(GL_UNIFORM_BUFFER, (GLuint)oldGenericUbo);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
+    glBindSampler(1, (GLuint)oldSampler);
+    glActiveTexture((GLenum)oldActive);
+    glUseProgram((GLuint)oldProgram);
+    glViewport(oldViewport[0], oldViewport[1], oldViewport[2], oldViewport[3]);
+    glScissor(oldScissorBox[0], oldScissorBox[1], oldScissorBox[2], oldScissorBox[3]);
+    if (scissorEnabled) glEnable(GL_SCISSOR_TEST); else glDisable(GL_SCISSOR_TEST);
+
+    GLenum error = glGetError();
+    if (error != GL_NO_ERROR)
+    {
+        char message[128] = {};
+        snprintf(message, sizeof(message), "OpenGL error after EASU/RCAS pipeline: 0x%X", (unsigned int)error);
+        SetError(message);
+        return false;
+    }
+
+    snprintf(g_lastError, sizeof(g_lastError), "EASU + RCAS completed: %dx%d -> %dx%d",
+             sourceWidth, sourceHeight, outputWidth, outputHeight);
+    return true;
+}
