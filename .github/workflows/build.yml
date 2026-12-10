@@ -6,6 +6,7 @@ on:
     branches:
       - main
       - 'diagnostic/**'
+      - 'experiment/**'
 
 permissions:
   contents: read
