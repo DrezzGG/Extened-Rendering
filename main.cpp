@@ -18,9 +18,9 @@ MYMOD(
 
 static ISAUtils* g_saUtils = NULL;
 static const char* FSR_PRESET_OPTIONS[] = {
-    "Ultra Quality (85%)",
-    "Quality (75%)",
-    "Balanced (67%)",
+    "Ultra Quality (77%)",
+    "Quality (67%)",
+    "Balanced (59%)",
     "Performance (50%)"
 };
 
