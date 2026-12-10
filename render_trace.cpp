@@ -564,12 +564,16 @@ void InstallRenderWareTraceHooks(void* gameHandle)
 
     const char* createSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType";
     const char* createDepthSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_";
-    if (aml->GetSym(gameHandle, createSymbol))
+    if (aml->GetSym(gameHandle, createSymbol)) {
         HOOKSYM(RqRenderTargetCreate, gameHandle, createSymbol);
-    else logger->Info("[AML FSR] RQRenderTarget::Create(width,height,color,depthType) absent");
-    if (aml->GetSym(gameHandle, createDepthSymbol))
+    } else {
+        logger->Info("[AML FSR] RQRenderTarget::Create(width,height,color,depthType) absent");
+    }
+    if (aml->GetSym(gameHandle, createDepthSymbol)) {
         HOOKSYM(RqRenderTargetCreateWithDepth, gameHandle, createDepthSymbol);
-    else logger->Info("[AML FSR] RQRenderTarget::Create(width,height,color,depthTarget) absent");
+    } else {
+        logger->Info("[AML FSR] RQRenderTarget::Create(width,height,color,depthTarget) absent");
+    }
 
     if (viewportAddress) { HOOKSYM(RqRenderTargetViewport, gameHandle, viewportSymbol); }
     else logger->Info("[AML FSR] RQRenderTarget::Viewport symbol absent");
