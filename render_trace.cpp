@@ -291,6 +291,7 @@ SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
     glGetIntegerv(GL_VIEWPORT, g_cameraBeginViewport);
     g_cameraBeginFbo = (GLuint)fbo;
+    if (g_activeCameraSession) g_activeCameraSession->beginFbo = (GLuint)fbo;
     return result;
 }
 
