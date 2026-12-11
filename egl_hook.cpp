@@ -423,10 +423,10 @@ static void AppendRenderTraceProgressDiagnostic()
     if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path))) return;
     FILE* file = fopen(path, "a");
     if (!file) return;
-    fprintf(file, "\\n[FSR Render Trace Progress]\\n");
-    fprintf(file, "Successful eglSwapBuffers captured: %u\\n", g_presentedFrames);
-    fprintf(file, "Render trace hooks installed: %s\\n", g_renderTraceInstalled ? "YES" : "NO");
-    fprintf(file, "Final snapshot written: %s\\n", g_traceSnapshotWritten ? "YES" : "NO");
+    fprintf(file, "\n[FSR Render Trace Progress]\n");
+    fprintf(file, "Successful eglSwapBuffers captured: %u\n", g_presentedFrames);
+    fprintf(file, "Render trace hooks installed: %s\n", g_renderTraceInstalled ? "YES" : "NO");
+    fprintf(file, "Final snapshot written: %s\n", g_traceSnapshotWritten ? "YES" : "NO");
     bool flushOk = fflush(file) == 0;
     int closeResult = fclose(file);
     if (logger && (!flushOk || closeResult != 0))
