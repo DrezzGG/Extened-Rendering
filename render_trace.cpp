@@ -654,8 +654,11 @@ static void RecordGameBlitTrace(uintptr_t caller,
     if (clock_gettime(CLOCK_MONOTONIC, &eventTime) == 0)
         event.timestampNs = (unsigned long long)eventTime.tv_sec * 1000000000ULL +
                             (unsigned long long)eventTime.tv_nsec;
-    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, (GLint*)&event.readFbo);
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, (GLint*)&event.drawFbo);
+    GLint readFbo = 0, drawFbo = 0;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    event.readFbo = (GLuint)readFbo;
+    event.drawFbo = (GLuint)drawFbo;
     event.src[0] = sx0; event.src[1] = sy0; event.src[2] = sx1; event.src[3] = sy1;
     event.dst[0] = dx0; event.dst[1] = dy0; event.dst[2] = dx1; event.dst[3] = dy1;
     event.mask = mask;
