@@ -612,9 +612,8 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     if (useProgramError != GL_NO_ERROR || (GLuint)boundEasuProgram != g_easuProgram) {
         char message[192] = {};
         snprintf(message, sizeof(message),
-            "EASU bind check failed: id=%u isProgram=%s linked=%s current=%d GL=0x%X",
-            (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
-            easuLinked == GL_TRUE ? "YES" : "NO", boundEasuProgram,
+            "EASU bind check failed after prevalidation: id=%u current=%d GL=0x%X",
+            (unsigned int)g_easuProgram, boundEasuProgram,
             (unsigned int)useProgramError);
         SetError(message);
     }
