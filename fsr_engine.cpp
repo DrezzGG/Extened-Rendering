@@ -273,7 +273,20 @@ bool FSR_Initialize()
 // failure into a generic FBO/GL error message.
 bool FSR_RunSelfTest()
 {
-    if (!g_initialized && !FSR_Initialize()) return false;
+    // Programs and all other GL object names are owned by one EGL context.
+    // A self-test must never reuse objects left behind by a previous context.
+    const EGLContext testContext = eglGetCurrentContext();
+    if (testContext == EGL_NO_CONTEXT) {
+        SetError("FSR_RunSelfTest called without a current EGL context");
+        return false;
+    }
+    if (!g_initialized || g_initializedContext != testContext) {
+        if (!FSR_Initialize()) return false;
+    }
+    if (g_initializedContext != eglGetCurrentContext()) {
+        SetError("EGL context changed before FSR GPU self-test");
+        return false;
+    }
 
     const int inW = 32, inH = 32, outW = 64, outH = 64;
     GLubyte pixels[inW * inH * 4];
@@ -429,9 +442,17 @@ void FSR_Shutdown()
 bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
                  GLuint destinationFramebuffer, int outputWidth, int outputHeight)
 {
-    if (!g_initialized && !FSR_Initialize()) return false;
     const EGLContext processContext = eglGetCurrentContext();
-    if (processContext == EGL_NO_CONTEXT || processContext != g_initializedContext) {
+    if (processContext == EGL_NO_CONTEXT) {
+        SetError("FSR_Process called without a current EGL context");
+        return false;
+    }
+    // Recover automatically if the caller is now running in a different
+    // current context. FSR_Initialize abandons old context-local names safely.
+    if (!g_initialized || g_initializedContext != processContext) {
+        if (!FSR_Initialize()) return false;
+    }
+    if (processContext != g_initializedContext || processContext != eglGetCurrentContext()) {
         char contextMessage[192] = {};
         snprintf(contextMessage, sizeof(contextMessage),
             "EGL context mismatch before FSR_Process (initialized=%p current=%p)",
