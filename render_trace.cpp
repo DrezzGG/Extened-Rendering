@@ -218,7 +218,29 @@ static volatile unsigned int g_fsrOutputSourceBlits = 0;
 static volatile unsigned int g_fsrOutputToDefaultBlits = 0;
 static GLuint g_fsrLastConsumerFbo = 0;
 static GLuint g_fsrLastConsumerProgram = 0;
+
 static uintptr_t g_fsrLastConsumerCaller = 0;
+
+// Per-present correlation records associate FSR work and later consumers with
+// individual EGL swap boundaries instead of relying only on session aggregates.
+struct FsrPresentCorrelationEvent {
+    volatile unsigned int ready;
+    unsigned int frame, fsrCompletedDelta, sampledDrawDelta;
+    unsigned int defaultFboDrawDelta, otherFboDrawDelta;
+    uintptr_t context;
+    GLuint destinationFbo, destinationColorTexture;
+    GLuint actualDrawFbo, actualProgram;
+    GLenum drawFboStatus;
+    GLint viewport[4];
+};
+static const unsigned int kFsrPresentCorrelationCapacity = 32;
+static FsrPresentCorrelationEvent g_fsrPresentCorrelationEvents[kFsrPresentCorrelationCapacity] = {};
+static volatile unsigned int g_fsrPresentCorrelationReserved = 0;
+static unsigned int g_fsrPresentFrameNumber = 0;
+static unsigned int g_fsrPresentLastCompleted = 0;
+static unsigned int g_fsrPresentLastSampled = 0;
+static unsigned int g_fsrPresentLastDefaultDraws = 0;
+static unsigned int g_fsrPresentLastOtherDraws = 0;
 // The previous bind-time gate never reached BeginSceneResolutionRedirect on-device.
 // Record the exact viewport-target matching stages and also retry at the first
 // full-size viewport, after RenderWare has established its real draw target.
@@ -605,6 +627,51 @@ static void EndSceneResolutionRedirect()
     frame.active = false;
 }
 
+
+
+void RecordFsrPresentationFrameBoundary()
+{
+    if (!g_captureRenderDiagnostics || eglGetCurrentContext() == EGL_NO_CONTEXT)
+        return;
+
+    ++g_fsrPresentFrameNumber;
+    const unsigned int completed = __atomic_load_n(&g_sceneRedirectFsrCompleted, __ATOMIC_RELAXED);
+    const unsigned int sampled = __atomic_load_n(&g_fsrOutputTextureSampleDraws, __ATOMIC_RELAXED);
+    const unsigned int defaultDraws = __atomic_load_n(&g_fsrOutputTextureDefaultFboDraws, __ATOMIC_RELAXED);
+    const unsigned int otherDraws = __atomic_load_n(&g_fsrOutputTextureOtherFboDraws, __ATOMIC_RELAXED);
+    const unsigned int completedDelta = completed - g_fsrPresentLastCompleted;
+    const unsigned int sampledDelta = sampled - g_fsrPresentLastSampled;
+    const unsigned int defaultDelta = defaultDraws - g_fsrPresentLastDefaultDraws;
+    const unsigned int otherDelta = otherDraws - g_fsrPresentLastOtherDraws;
+
+    g_fsrPresentLastCompleted = completed;
+    g_fsrPresentLastSampled = sampled;
+    g_fsrPresentLastDefaultDraws = defaultDraws;
+    g_fsrPresentLastOtherDraws = otherDraws;
+    if (completedDelta == 0 && sampledDelta == 0) return;
+
+    const unsigned int sequence = __sync_fetch_and_add(&g_fsrPresentCorrelationReserved, 1u);
+    FsrPresentCorrelationEvent& event =
+        g_fsrPresentCorrelationEvents[sequence % kFsrPresentCorrelationCapacity];
+    __atomic_store_n(&event.ready, 0u, __ATOMIC_RELAXED);
+    event.frame = g_fsrPresentFrameNumber;
+    event.fsrCompletedDelta = completedDelta;
+    event.sampledDrawDelta = sampledDelta;
+    event.defaultFboDrawDelta = defaultDelta;
+    event.otherFboDrawDelta = otherDelta;
+    event.context = (uintptr_t)eglGetCurrentContext();
+    event.destinationFbo = g_fsrPresentedTargetFbo;
+    event.destinationColorTexture =
+        g_fsrPresentedColorType == GL_TEXTURE ? g_fsrPresentedColorObject : 0;
+    GLint actualFbo = -1, actualProgram = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &actualFbo);
+    glGetIntegerv(GL_CURRENT_PROGRAM, &actualProgram);
+    glGetIntegerv(GL_VIEWPORT, event.viewport);
+    event.actualDrawFbo = actualFbo >= 0 ? (GLuint)actualFbo : 0;
+    event.actualProgram = actualProgram >= 0 ? (GLuint)actualProgram : 0;
+    event.drawFboStatus = glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER);
+    __atomic_store_n(&event.ready, sequence + 1u, __ATOMIC_RELEASE);
+}
 
 void DisableRenderTraceCapture()
 {
@@ -2056,6 +2123,23 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Last sampled consumer: FBO=%u program=%u callerOffset=0x%X\n",
         g_fsrLastConsumerFbo, g_fsrLastConsumerProgram,
         (unsigned int)g_fsrLastConsumerCaller);
+
+    const unsigned int presentTotal = __atomic_load_n(&g_fsrPresentCorrelationReserved, __ATOMIC_ACQUIRE);
+    const unsigned int presentStart = presentTotal > kFsrPresentCorrelationCapacity ?
+        presentTotal - kFsrPresentCorrelationCapacity : 0;
+    fprintf(f,"Per-present FSR correlation events: total=%u retained=%u frameCounter=%u\\n",
+        presentTotal, presentTotal - presentStart, g_fsrPresentFrameNumber);
+    for (unsigned int sequence = presentStart; sequence < presentTotal; ++sequence) {
+        const FsrPresentCorrelationEvent& e =
+            g_fsrPresentCorrelationEvents[sequence % kFsrPresentCorrelationCapacity];
+        if (__atomic_load_n(&e.ready, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
+        fprintf(f,"  frame=%u context=%p destFBO=%u destColorTexture=%u FSR-completions=%u sampled-draws=%u default-FBO-samples=%u other-FBO-samples=%u presentDrawFBO=%u program=%u viewport=%d,%d %dx%d status=0x%X\\n",
+            e.frame, (void*)e.context, e.destinationFbo, e.destinationColorTexture,
+            e.fsrCompletedDelta, e.sampledDrawDelta, e.defaultFboDrawDelta,
+            e.otherFboDrawDelta, e.actualDrawFbo, e.actualProgram,
+            e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
+            (unsigned int)e.drawFboStatus);
+    }
     fprintf(f,"Nonzero counters indicate later composition consumption observed in this trace.\n");
     fprintf(f,"RenderWare target-based scene redirect: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
     fprintf(f,"Selected RenderWare candidate: object=%p FBO=%u context=%p\n",
