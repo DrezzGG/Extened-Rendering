@@ -251,7 +251,7 @@ static void RecordSceneRedirectRejection(unsigned int reason,
 static const char* SceneRedirectRejectName(int reason)
 {
     switch (reason) {
-        case kSceneRejectNone: return "ACTIVE_OR_LAST_SUCCESS";
+        case kSceneRejectNone: return "NO_REJECTION_LAST_SUCCESS";
         case kSceneRejectDrawFalse: return "DRAW_FALSE";
         case kSceneRejectFsrDisabled: return "FSR_DISABLED";
         case kSceneRejectAlreadyActive: return "ALREADY_ACTIVE";
@@ -349,7 +349,10 @@ static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
 static bool BeginSceneResolutionRedirect(bool draw)
 {
     __sync_fetch_and_add(&g_sceneRedirectAttempts, 1u);
-    if (!draw) { RecordSceneRedirectRejection(kSceneRejectDrawFalse); return false; }
+    if (!draw) {
+        __sync_fetch_and_add(&g_sceneRedirectRejects[kSceneRejectDrawFalse], 1u);
+        return false;
+    }
     if (!IsFSREnabled()) { RecordSceneRedirectRejection(kSceneRejectFsrDisabled); return false; }
     if (g_sceneRedirectActive) { RecordSceneRedirectRejection(kSceneRejectAlreadyActive); return false; }
 
