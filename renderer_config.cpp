@@ -21,51 +21,50 @@ static bool MakeDirectory(const char* path)
     return false;
 }
 
-bool GetRendererFilePath(const char* fileName, char* output, unsigned int outputSize)
+bool GetRendererFilePath(const char* relativePath, char* output, unsigned int outputSize)
 {
-    if (!fileName || !fileName[0] || strchr(fileName, '/') || strstr(fileName, "..") ||
-        !output || outputSize == 0 || !aml)
+    if (!relativePath || !relativePath[0] || relativePath[0] == '/' ||
+        strstr(relativePath, "..") || !output || outputSize == 0 || !aml)
     {
-        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: invalid filename, output buffer, or AML interface");
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: invalid relative path or AML interface");
         return false;
     }
 
-    // Store both files in AML's shared per-game mods directory:
-    // /sdcard/AMLMods/<game>/ (not Android/data/<game>/files/).
-    const char* modDirectory = aml->GetInternalModsPath();
-    if (!modDirectory || !modDirectory[0])
+    // Use the existing game-specific directory provided by AML.
+    // Config is placed under Configs/; the diagnostic log stays at the root.
+    const char* gameDirectory = aml->GetAndroidDataPath();
+    if (!gameDirectory || !gameDirectory[0])
     {
-        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: AML GetInternalModsPath returned NULL/empty");
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: AML GetAndroidDataPath returned NULL/empty");
         return false;
     }
 
-    if (mkdir(modDirectory, 0771) != 0 && errno != EEXIST)
-    {
-        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: cannot create %s (errno=%d)", modDirectory, errno);
-        return false;
-    }
-
-    struct stat directoryInfo;
-    if (stat(modDirectory, &directoryInfo) != 0 || !S_ISDIR(directoryInfo.st_mode))
-    {
-        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: path is not a directory: %s", modDirectory);
-        return false;
-    }
-
-    const size_t rootLength = strlen(modDirectory);
-    const char* separator = (rootLength > 0 && modDirectory[rootLength - 1] == '/') ? "" : "/";
-    int written = snprintf(output, outputSize, "%s%s%s", modDirectory, separator, fileName);
+    int written = snprintf(output, outputSize, "%s/%s", gameDirectory, relativePath);
     if (written <= 0 || (unsigned int)written >= outputSize)
     {
-        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: path too long (root=%s file=%s)", modDirectory, fileName);
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: path too long (root=%s item=%s)", gameDirectory, relativePath);
         return false;
+    }
+
+    char parent[1200] = {};
+    snprintf(parent, sizeof(parent), "%s", output);
+    char* separator = strrchr(parent, '/');
+    if (separator)
+    {
+        *separator = '\0';
+        if (strcmp(parent, gameDirectory) != 0 && parent[0] &&
+            mkdir(parent, 0771) != 0 && errno != EEXIST)
+        {
+            if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: cannot create config directory %s (errno=%d)", parent, errno);
+            return false;
+        }
     }
 
     static bool reportedDirectory = false;
     if (!reportedDirectory)
     {
         reportedDirectory = true;
-        if (logger) logger->Info("[AML FSR] Shared mod directory resolved by AML GetInternalModsPath: %s", modDirectory);
+        if (logger) logger->Info("[AML FSR] Game directory resolved by AML GetAndroidDataPath: %s", gameDirectory);
     }
     return true;
 }
@@ -157,7 +156,7 @@ void InitializeRendererConfig()
     g_configInitialized = true;
 
     char path[1200] = {};
-    if (!GetRendererFilePath("net.drezzamlfsr.ini", path, sizeof(path)))
+    if (!GetRendererFilePath("Configs/net.drezzamlfsr.ini", path, sizeof(path)))
     {
         if (logger) logger->Error("[AML FSR] Cannot resolve shared mod config path");
         return;
@@ -206,7 +205,7 @@ void InitializeRendererConfig()
 
         if (migrated)
         {
-            logger->Info("[AML FSR] Migrated legacy config into shared mod directory: %s", path);
+            logger->Info("[AML FSR] Migrated legacy config into Configs directory: %s", path);
             file = fopen(path, "r");
         }
         else
@@ -300,7 +299,7 @@ void InitializeRendererConfig()
 bool SaveRendererConfig()
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("net.drezzamlfsr.ini", path, sizeof(path))) return false;
+    if (!GetRendererFilePath("Configs/net.drezzamlfsr.ini", path, sizeof(path))) return false;
 
     char tempPath[1240] = {};
     int tempLength = snprintf(tempPath, sizeof(tempPath), "%s.tmp", path);
@@ -434,7 +433,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     void* eglLib = aml ? aml->GetLibHandle("libEGL.so") : NULL;
     fprintf(file, "\n========== AML FSR diagnostic session ==========\n");
     fprintf(file, "Diagnostic file: %s\n", path);
-    fprintf(file, "Storage API: AML GetInternalModsPath (shared per-game mod directory)\n");
+    fprintf(file, "Storage API: AML GetAndroidDataPath (existing game-specific directory)\n");
     fprintf(file, "Stage: %s\n", stage ? stage : "UNKNOWN");
     fprintf(file, "Plugin: loaded\n");
     fprintf(file, "libGTASA.so: %s\n", gameLib ? "FOUND" : "NOT FOUND");
