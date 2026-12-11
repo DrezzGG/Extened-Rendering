@@ -573,6 +573,35 @@ static void EndSceneResolutionRedirect()
 }
 
 
+void AbandonRenderTraceContext(EGLContext context)
+{
+    if (context == EGL_NO_CONTEXT) return;
+
+    // Context-owned GL names cannot be deleted safely after the EGL context
+    // has been destroyed. Drop the names and force fresh allocation if EGL
+    // later reuses the same pointer value for another context.
+    if (g_sceneTargetContext == context) {
+        g_sceneTargetFbo = 0;
+        g_sceneTargetTexture = 0;
+        g_sceneTargetDepthStencil = 0;
+        g_sceneTargetWidth = g_sceneTargetHeight = 0;
+        g_sceneTargetLowWidth = g_sceneTargetLowHeight = 0;
+        g_sceneTargetContext = EGL_NO_CONTEXT;
+    }
+    if (g_sceneCandidateContext == context) {
+        g_sceneCandidateContext = EGL_NO_CONTEXT;
+        g_sceneCandidateRwTarget = 0;
+        g_sceneCandidateFbo = 0;
+    }
+    if (g_sceneFrame.context == context) {
+        g_sceneFrame.active = false;
+        g_sceneRedirectActive = false;
+        g_sceneRedirectTargetBound = false;
+        g_sceneInternalGl = false;
+        memset(&g_sceneFrame, 0, sizeof(g_sceneFrame));
+    }
+}
+
 void DisableRenderTraceCapture()
 {
     // Stop expensive diagnostic collection, but keep the lightweight target
