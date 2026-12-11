@@ -860,6 +860,42 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
     }
 }
 
+static bool IsMatchingRenderWareSceneFramebuffer(GLuint framebuffer,
+    unsigned int width, unsigned int height)
+{
+    if (!framebuffer || !width || !height) return false;
+    bool colorMatches = false;
+    bool depthMatches = false;
+
+    for (unsigned int i = 0; i < 128; ++i) {
+        const AttachmentInfo& attachment = g_attachments[i];
+        if (!attachment.used || attachment.fbo != framebuffer) continue;
+
+        if (attachment.attachment == GL_COLOR_ATTACHMENT0 &&
+            attachment.objectType == GL_TEXTURE) {
+            TextureInfo* texture = FindTexture(attachment.object, false);
+            if (texture && texture->width == (GLsizei)width &&
+                texture->height == (GLsizei)height &&
+                (texture->format == GL_RGB || texture->format == GL_RGB8)) {
+                colorMatches = true;
+            }
+        } else if (attachment.attachment == GL_DEPTH_ATTACHMENT &&
+                   attachment.objectType == GL_RENDERBUFFER) {
+            for (unsigned int n = 0; n < 64; ++n) {
+                const RenderbufferInfo& renderbuffer = g_renderbuffers[n];
+                if (renderbuffer.used && renderbuffer.id == attachment.object &&
+                    renderbuffer.width == (GLsizei)width &&
+                    renderbuffer.height == (GLsizei)height &&
+                    renderbuffer.format == GL_DEPTH_COMPONENT24) {
+                    depthMatches = true;
+                    break;
+                }
+            }
+        }
+    }
+    return colorMatches && depthMatches;
+}
+
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
     if (g_sceneInternalGl) { GlBindFramebuffer(target, framebuffer); return; }
@@ -890,7 +926,9 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     const bool candidateBind = !g_sceneRedirectActive && affectsDraw &&
         framebuffer != 0 && selectingTarget && selectingInfo &&
         selectingInfo->width > 0 && selectingInfo->height > 0 &&
-        ((g_rqSelectInProgressTarget != 0) ||
+        IsMatchingRenderWareSceneFramebuffer(framebuffer,
+            selectingInfo->width, selectingInfo->height) &&
+        (g_rqSelectInProgressTarget != 0 || selectingTarget == g_currentRwTarget ||
          (selectingTarget == g_sceneCandidateRwTarget &&
           framebuffer == g_sceneCandidateFbo &&
           currentContext == g_sceneCandidateContext));
