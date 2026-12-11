@@ -249,7 +249,7 @@ void InitializeRendererConfig()
 bool SaveRendererConfig()
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("configs/renderer.ini", path, sizeof(path))) return false;
+    if (!GetRendererFilePath("net.drezzamlfsr.ini", path, sizeof(path))) return false;
 
     char tempPath[1240] = {};
     int tempLength = snprintf(tempPath, sizeof(tempPath), "%s.tmp", path);
@@ -383,7 +383,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     void* eglLib = aml ? aml->GetLibHandle("libEGL.so") : NULL;
     fprintf(file, "\n========== AML FSR diagnostic session ==========\n");
     fprintf(file, "Diagnostic file: %s\n", path);
-    fprintf(file, "Storage API: AML GetAndroidDataPath (active game files directory)\n");
+    fprintf(file, "Storage API: AML GetInternalModsPath (shared per-game mod directory)\n");
     fprintf(file, "Stage: %s\n", stage ? stage : "UNKNOWN");
     fprintf(file, "Plugin: loaded\n");
     fprintf(file, "libGTASA.so: %s\n", gameLib ? "FOUND" : "NOT FOUND");
