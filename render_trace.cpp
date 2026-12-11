@@ -217,6 +217,13 @@ static volatile unsigned int g_sceneViewportBeginSuccess = 0;
 static volatile unsigned int g_sceneViewportNoTarget = 0;
 static volatile unsigned int g_sceneViewportSizeMismatch = 0;
 static volatile unsigned int g_sceneViewportAttachmentMismatch = 0;
+static volatile unsigned int g_sceneViewportLiveQuerySuccess = 0;
+static volatile unsigned int g_sceneViewportLiveQueryFailure = 0;
+static GLenum g_sceneViewportLastColorType = GL_NONE, g_sceneViewportLastDepthType = GL_NONE;
+static GLuint g_sceneViewportLastColorObject = 0, g_sceneViewportLastDepthObject = 0;
+static GLsizei g_sceneViewportLastColorWidth = 0, g_sceneViewportLastColorHeight = 0;
+static GLsizei g_sceneViewportLastDepthWidth = 0, g_sceneViewportLastDepthHeight = 0;
+static GLenum g_sceneViewportLastColorFormat = GL_NONE, g_sceneViewportLastDepthFormat = GL_NONE;
 static uintptr_t g_sceneViewportLastRwTarget = 0;
 static GLuint g_sceneViewportLastFbo = 0;
 static EGLContext g_sceneViewportLastContext = EGL_NO_CONTEXT;
@@ -875,39 +882,97 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
     }
 }
 
+struct LiveFramebufferAttachment {
+    GLenum objectType;
+    GLuint object;
+    GLsizei width;
+    GLsizei height;
+    GLenum format;
+};
+
+// Query the currently-bound framebuffer itself. The old metadata-only test
+// keyed attachments by numeric GL names globally; those names can be reused
+// in different EGL contexts, and color attachments may be renderbuffers.
+static bool QueryLiveFramebufferAttachment(GLenum attachment,
+    LiveFramebufferAttachment* result)
+{
+    if (!result) return false;
+    memset(result, 0, sizeof(*result));
+
+    GLint objectType = GL_NONE;
+    GLint objectName = 0;
+    glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, attachment,
+        GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &objectType);
+    glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER, attachment,
+        GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &objectName);
+    if (objectType == GL_NONE || objectName <= 0) return false;
+
+    result->objectType = (GLenum)objectType;
+    result->object = (GLuint)objectName;
+
+    if (result->objectType == GL_RENDERBUFFER) {
+        GLint previousRenderbuffer = 0;
+        glGetIntegerv(GL_RENDERBUFFER_BINDING, &previousRenderbuffer);
+        glBindRenderbuffer(GL_RENDERBUFFER, result->object);
+        GLint width = 0, height = 0, format = 0;
+        glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_WIDTH, &width);
+        glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_HEIGHT, &height);
+        glGetRenderbufferParameteriv(GL_RENDERBUFFER, GL_RENDERBUFFER_INTERNAL_FORMAT, &format);
+        glBindRenderbuffer(GL_RENDERBUFFER, (GLuint)previousRenderbuffer);
+        result->width = width;
+        result->height = height;
+        result->format = (GLenum)format;
+    } else if (result->objectType == GL_TEXTURE) {
+        GLint previousActiveTexture = GL_TEXTURE0;
+        GLint previousTexture = 0;
+        glGetIntegerv(GL_ACTIVE_TEXTURE, &previousActiveTexture);
+        glActiveTexture(GL_TEXTURE0);
+        glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
+        glBindTexture(GL_TEXTURE_2D, result->object);
+        GLint width = 0, height = 0, format = 0;
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
+        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+        glBindTexture(GL_TEXTURE_2D, (GLuint)previousTexture);
+        glActiveTexture((GLenum)previousActiveTexture);
+        result->width = width;
+        result->height = height;
+        result->format = (GLenum)format;
+    }
+    return result->width > 0 && result->height > 0 && result->format != GL_NONE;
+}
+
+static bool IsColorRenderableFormat(GLenum format)
+{
+    return format == GL_RGB || format == GL_RGBA ||
+        format == GL_R8 || format == GL_RG8 ||
+        format == GL_RGB8 || format == GL_RGBA8 ||
+        format == GL_RGB565 || format == GL_RGBA4 ||
+        format == GL_RGB5_A1 || format == GL_RGB10_A2 ||
+        format == GL_SRGB8_ALPHA8;
+}
+
 static bool IsMatchingRenderWareSceneFramebuffer(GLuint framebuffer,
     unsigned int width, unsigned int height)
 {
     if (!framebuffer || !width || !height) return false;
-    bool colorMatches = false;
-    bool depthMatches = false;
 
-    for (unsigned int i = 0; i < 128; ++i) {
-        const AttachmentInfo& attachment = g_attachments[i];
-        if (!attachment.used || attachment.fbo != framebuffer) continue;
+    LiveFramebufferAttachment color = {};
+    LiveFramebufferAttachment depth = {};
+    if (!QueryLiveFramebufferAttachment(GL_COLOR_ATTACHMENT0, &color))
+        return false;
 
-        if (attachment.attachment == GL_COLOR_ATTACHMENT0 &&
-            attachment.objectType == GL_TEXTURE) {
-            TextureInfo* texture = FindTexture(attachment.object, false);
-            if (texture && texture->width == (GLsizei)width &&
-                texture->height == (GLsizei)height &&
-                (texture->format == GL_RGB || texture->format == GL_RGB8)) {
-                colorMatches = true;
-            }
-        } else if (attachment.attachment == GL_DEPTH_ATTACHMENT &&
-                   attachment.objectType == GL_RENDERBUFFER) {
-            for (unsigned int n = 0; n < 64; ++n) {
-                const RenderbufferInfo& renderbuffer = g_renderbuffers[n];
-                if (renderbuffer.used && renderbuffer.id == attachment.object &&
-                    renderbuffer.width == (GLsizei)width &&
-                    renderbuffer.height == (GLsizei)height &&
-                    renderbuffer.format == GL_DEPTH_COMPONENT24) {
-                    depthMatches = true;
-                    break;
-                }
-            }
-        }
+    if (!QueryLiveFramebufferAttachment(GL_DEPTH_ATTACHMENT, &depth)) {
+        // GLES exposes packed depth/stencil storage through this attachment
+        // point on implementations that use a combined depth-stencil target.
+        if (!QueryLiveFramebufferAttachment(GL_DEPTH_STENCIL_ATTACHMENT, &depth))
+            return false;
     }
+
+    const bool colorMatches = IsColorRenderableFormat(color.format) &&
+        color.width == (GLsizei)width && color.height == (GLsizei)height;
+    const bool depthMatches = depth.width == (GLsizei)width &&
+        depth.height == (GLsizei)height;
     return colorMatches && depthMatches;
 }
 
@@ -1019,13 +1084,38 @@ static bool TryBeginSceneResolutionRedirectFromViewport(
     const EGLContext context = eglGetCurrentContext();
     g_sceneViewportLastFbo = (GLuint)drawFbo;
     g_sceneViewportLastContext = context;
-    if (drawFbo <= 0 || context == EGL_NO_CONTEXT ||
+    if (drawFbo <= 0 || context == EGL_NO_CONTEXT) {
+        __sync_fetch_and_add(&g_sceneViewportAttachmentMismatch, 1u);
+        __sync_fetch_and_add(&g_sceneViewportLiveQueryFailure, 1u);
+        return false;
+    }
+
+    LiveFramebufferAttachment liveColor = {};
+    LiveFramebufferAttachment liveDepth = {};
+    const bool colorQueried = QueryLiveFramebufferAttachment(GL_COLOR_ATTACHMENT0, &liveColor);
+    bool depthQueried = QueryLiveFramebufferAttachment(GL_DEPTH_ATTACHMENT, &liveDepth);
+    if (!depthQueried)
+        depthQueried = QueryLiveFramebufferAttachment(GL_DEPTH_STENCIL_ATTACHMENT, &liveDepth);
+    g_sceneViewportLastColorType = liveColor.objectType;
+    g_sceneViewportLastColorObject = liveColor.object;
+    g_sceneViewportLastColorWidth = liveColor.width;
+    g_sceneViewportLastColorHeight = liveColor.height;
+    g_sceneViewportLastColorFormat = liveColor.format;
+    g_sceneViewportLastDepthType = liveDepth.objectType;
+    g_sceneViewportLastDepthObject = liveDepth.object;
+    g_sceneViewportLastDepthWidth = liveDepth.width;
+    g_sceneViewportLastDepthHeight = liveDepth.height;
+    g_sceneViewportLastDepthFormat = liveDepth.format;
+
+    if (!colorQueried || !depthQueried ||
         !IsMatchingRenderWareSceneFramebuffer((GLuint)drawFbo,
             targetInfo->width, targetInfo->height)) {
         __sync_fetch_and_add(&g_sceneViewportAttachmentMismatch, 1u);
+        __sync_fetch_and_add(&g_sceneViewportLiveQueryFailure, 1u);
         return false;
     }
     __sync_fetch_and_add(&g_sceneViewportAttachmentMatches, 1u);
+    __sync_fetch_and_add(&g_sceneViewportLiveQuerySuccess, 1u);
 
     g_sceneCandidateRwTarget = selectedTarget;
     g_sceneCandidateFbo = (GLuint)drawFbo;
@@ -1855,7 +1945,7 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrInitialize], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectTargetAllocation], __ATOMIC_RELAXED));
     fprintf(f,"[Viewport Trigger Candidate Counters]\n");
-    fprintf(f,"checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u\n",
+    fprintf(f,"checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u live-query-success=%u live-query-failure=%u\\n",
         __atomic_load_n(&g_sceneViewportChecks, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportKnownTarget, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportSizeMatches, __ATOMIC_RELAXED),
@@ -1864,7 +1954,17 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneViewportBeginSuccess, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportNoTarget, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportSizeMismatch, __ATOMIC_RELAXED),
-        __atomic_load_n(&g_sceneViewportAttachmentMismatch, __ATOMIC_RELAXED));
+        __atomic_load_n(&g_sceneViewportAttachmentMismatch, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportLiveQuerySuccess, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportLiveQueryFailure, __ATOMIC_RELAXED));
+    fprintf(f,"last live color: type=0x%X object=%u size=%dx%d format=0x%X\\n",
+        (unsigned int)g_sceneViewportLastColorType, g_sceneViewportLastColorObject,
+        g_sceneViewportLastColorWidth, g_sceneViewportLastColorHeight,
+        (unsigned int)g_sceneViewportLastColorFormat);
+    fprintf(f,"last live depth: type=0x%X object=%u size=%dx%d format=0x%X\\n",
+        (unsigned int)g_sceneViewportLastDepthType, g_sceneViewportLastDepthObject,
+        g_sceneViewportLastDepthWidth, g_sceneViewportLastDepthHeight,
+        (unsigned int)g_sceneViewportLastDepthFormat);
     fprintf(f,"last candidate: RW=%p FBO=%u EGL=%p viewport=%d,%d %dx%d\n",
         (void*)g_sceneViewportLastRwTarget, g_sceneViewportLastFbo,
         (void*)g_sceneViewportLastContext, g_sceneViewportLastRect[0],
