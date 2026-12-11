@@ -4,6 +4,7 @@
 #include <GLES3/gl32.h>
 #include <cstring>
 #include <cstdio>
+#include <cerrno>
 #include "renderer_config.h"
 #include "fsr_engine.h"
 #include "render_trace.h"
@@ -11,9 +12,9 @@
 static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, const char* computeError)
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: runtime capabilities"); return; }
     FILE* file = fopen(path, "a");
-    if (!file) return;
+    if (!file) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: %s errno=%d", path, errno); return; }
 
     const char* shading = (const char*)glGetString(GL_SHADING_LANGUAGE_VERSION);
     const char* extensions = (const char*)glGetString(GL_EXTENSIONS);
@@ -55,7 +56,8 @@ static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, 
         (extensions && strstr(extensions, "GL_EXT_color_buffer_float")) ? "YES" : "NO");
     fprintf(file, "GL_EXT_color_buffer_half_float: %s\n",
         (extensions && strstr(extensions, "GL_EXT_color_buffer_half_float")) ? "YES" : "NO");
-    fclose(file);
+    bool flushOk = fflush(file) == 0; int closeResult = fclose(file);
+    if (logger && (!flushOk || closeResult != 0)) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: capabilities flush=%s close=%d errno=%d", flushOk ? "OK" : "FAILED", closeResult, errno);
 }
 
 static bool g_contextProbeDone = false;
@@ -269,9 +271,9 @@ static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
 static void AppendPresentationBoundaryDiagnostic()
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: presentation boundary"); return; }
     FILE* file = fopen(path, "a");
-    if (!file) return;
+    if (!file) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: %s errno=%d", path, errno); return; }
     fprintf(file, "\n[Presentation Boundary - before eglSwapBuffers]\n");
     fprintf(file, "EGL surface: %d x %d\n", g_presentSurfaceWidth, g_presentSurfaceHeight);
     fprintf(file, "GL draw FBO: %d | read FBO: %d\n", g_presentDrawFbo, g_presentReadFbo);
@@ -282,7 +284,8 @@ static void AppendPresentationBoundaryDiagnostic()
         g_presentRedBits, g_presentGreenBits, g_presentBlueBits, g_presentAlphaBits,
         g_presentDepthBits, g_presentStencilBits);
     fprintf(file, "GL error after read-only probe: 0x%X\n", (unsigned int)g_presentGlError);
-    fclose(file);
+    bool flushOk = fflush(file) == 0; int closeResult = fclose(file);
+    if (logger && (!flushOk || closeResult != 0)) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: presentation flush=%s close=%d errno=%d", flushOk ? "OK" : "FAILED", closeResult, errno);
 }
 
 static void InstallGameGLTrace()
@@ -377,9 +380,12 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
                         fprintf(file, "Result: %s\n", g_fsrSelfTestDone ?
                             (g_fsrSelfTestPassed ? "PASSED" : "FAILED") : "NOT RUN");
                         fprintf(file, "Details: %s\n", g_fsrSelfTestDetails);
-                        fclose(file);
+                        bool flushOk = fflush(file) == 0; int closeResult = fclose(file);
+                        if (logger && (!flushOk || closeResult != 0)) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: self-test flush=%s close=%d errno=%d", flushOk ? "OK" : "FAILED", closeResult, errno);
                     }
+                    else if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: self-test %s errno=%d", path, errno);
                 }
+                else if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: self-test results");
             }
         }
     }
@@ -409,9 +415,12 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
                 fprintf(file, "Source: %d x %d\n", g_liveFrameWidth, g_liveFrameHeight);
                 fprintf(file, "Low resolution: %d x %d\n", g_liveLowWidth, g_liveLowHeight);
                 fprintf(file, "Details: %s\n", g_liveFrameProbeDetails);
-                fclose(file);
+                bool flushOk = fflush(file) == 0; int closeResult = fclose(file);
+                if (logger && (!flushOk || closeResult != 0)) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: live probe flush=%s close=%d errno=%d", flushOk ? "OK" : "FAILED", closeResult, errno);
             }
+            else if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: live probe %s errno=%d", path, errno);
         }
+        else if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: live probe results");
     }
 
     EGLBoolean result = EglSwapBuffers(display, surface);

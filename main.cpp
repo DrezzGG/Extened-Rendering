@@ -13,7 +13,7 @@ END_DEPLIST()
 MYMOD(
     net.drezz.amlfsr,
     FSR Setting,
-    0.2.1,
+    0.2.2,
     Drezz
 )
 

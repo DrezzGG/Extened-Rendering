@@ -16,78 +16,57 @@ static bool g_configInitialized = false;
 
 static bool MakeDirectory(const char* path)
 {
-    if (mkdir(path, 0771) == 0 || errno == EEXIST)
-        return true;
+    if (!path || !path[0]) return false;
+    if (mkdir(path, 0771) == 0 || errno == EEXIST) return true;
     return false;
 }
 
 bool GetRendererFilePath(const char* relativePath, char* output, unsigned int outputSize)
 {
-    if (!relativePath || !output || outputSize == 0 || !aml)
+    if (!relativePath || !relativePath[0] || !output || outputSize == 0 || !aml)
     {
-        if (logger) logger->Error("[AML FSR] Path lookup rejected: invalid argument or AML interface unavailable");
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: invalid argument or AML interface unavailable");
         return false;
     }
 
-    const char* standardRoot = aml->GetAndroidDataRootPath();
-    const char* internalRoot = aml->GetDataPath();
-    logger->Info("[AML FSR] Storage roots: AndroidData=%s | AMLData=%s",
-        standardRoot ? standardRoot : "(null)", internalRoot ? internalRoot : "(null)");
-    char unprotectedRoot[1024] = {};
-    const char* roots[3] = { NULL, standardRoot, internalRoot };
-
-    if (standardRoot && standardRoot[0])
+    // Resolve the active game's app-specific files directory through AML.
+    // Never construct Android/data manually or fall back to unrelated roots.
+    const char* gameDirectory = aml->GetAndroidDataPath();
+    if (!gameDirectory || !gameDirectory[0])
     {
-        const char* marker = strstr(standardRoot, "/Android/data/");
-        if (marker)
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: AML GetAndroidDataPath returned NULL/empty");
+        return false;
+    }
+
+    int written = snprintf(output, outputSize, "%s/%s", gameDirectory, relativePath);
+    if (written <= 0 || (unsigned int)written >= outputSize)
+    {
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: path too long (root=%s item=%s)", gameDirectory, relativePath);
+        return false;
+    }
+
+    // Only create requested subfolders such as configs/. Rendering.log has
+    // no subfolder and is therefore written directly in the game files directory.
+    char parent[1200] = {};
+    snprintf(parent, sizeof(parent), "%s", output);
+    char* separator = strrchr(parent, '/');
+    if (separator)
+    {
+        *separator = '\\0';
+        if (parent[0] && !MakeDirectory(parent))
         {
-            size_t prefixLength = (size_t)(marker - standardRoot);
-            snprintf(unprotectedRoot, sizeof(unprotectedRoot), "%.*s/Android_unprotected/data/%s",
-                (int)prefixLength, standardRoot, marker + strlen("/Android/data/"));
-            roots[0] = unprotectedRoot;
+            if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: cannot create parent %s (errno=%d)", parent, errno);
+            return false;
         }
     }
 
-    for (int i = 0; i < 3; ++i)
+    static bool reportedDirectory = false;
+    if (!reportedDirectory)
     {
-        if (!roots[i] || !roots[i][0]) continue;
-        char existingPath[1200] = {};
-        int n = snprintf(existingPath, sizeof(existingPath), "%s/%s", roots[i], relativePath);
-        if (n > 0 && (size_t)n < sizeof(existingPath) && access(existingPath, F_OK) == 0)
-        {
-            int copied = snprintf(output, outputSize, "%s", existingPath);
-            if (copied > 0 && (unsigned int)copied < outputSize) return true;
-        }
+        reportedDirectory = true;
+        if (logger) logger->Info("[AML FSR] Game directory resolved by AML GetAndroidDataPath: %s", gameDirectory);
     }
-
-    for (int i = 0; i < 3; ++i)
-    {
-        if (!roots[i] || !roots[i][0]) continue;
-        char configDir[1024] = {};
-        int n = snprintf(configDir, sizeof(configDir), "%s/configs", roots[i]);
-        if (n <= 0 || (size_t)n >= sizeof(configDir)) continue;
-        if (!MakeDirectory(configDir))
-        {
-            logger->Error("[AML FSR] Cannot create/check directory %s (errno=%d)", configDir, errno);
-            continue;
-        }
-
-        char probePath[1100] = {};
-        snprintf(probePath, sizeof(probePath), "%s/.br_write_test", configDir);
-        FILE* probe = fopen(probePath, "w");
-        if (!probe)
-        {
-            logger->Error("[AML FSR] Storage write probe failed: %s (errno=%d)", probePath, errno);
-            continue;
-        }
-        fclose(probe);
-        unlink(probePath);
-
-        int written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
-        if (written > 0 && (unsigned int)written < outputSize) return true;
-    }
-    logger->Error("[AML FSR] No writable storage root for %s", relativePath);
-    return false;
+    return true;
 }
 
 const char* GetFSRPresetName(int preset)
@@ -388,19 +367,22 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     char path[1200] = {};
     if (!GetRendererFilePath("Rendering.log", path, sizeof(path)))
     {
-        logger->Error("[AML FSR] Rendering.log path resolution failed at stage %s", stage ? stage : "UNKNOWN");
+        if (logger) logger->Error("[AML FSR] DIAGNOSTIC_PATH_ERROR: Rendering.log path resolution failed at stage %s", stage ? stage : "UNKNOWN");
         return;
     }
-    FILE* file = fopen(path, "w");
+    const bool firstStage = stage && strcmp(stage, "MOD_LOAD") == 0;
+    FILE* file = fopen(path, firstStage ? "w" : "a");
     if (!file)
     {
-        logger->Error("[AML FSR] Cannot create Rendering.log at %s (errno=%d)", path, errno);
+        if (logger) logger->Error("[AML FSR] DIAGNOSTIC_OPEN_ERROR: cannot open %s (errno=%d)", path, errno);
         return;
     }
 
     void* gameLib = aml ? aml->GetLibHandle("libGTASA.so") : NULL;
     void* eglLib = aml ? aml->GetLibHandle("libEGL.so") : NULL;
-    fprintf(file, "AML FSR diagnostic\n");
+    fprintf(file, "\n========== AML FSR diagnostic session ==========\n");
+    fprintf(file, "Diagnostic file: %s\n", path);
+    fprintf(file, "Storage API: AML GetAndroidDataPath (active game files directory)\n");
     fprintf(file, "Stage: %s\n", stage ? stage : "UNKNOWN");
     fprintf(file, "Plugin: loaded\n");
     fprintf(file, "libGTASA.so: %s\n", gameLib ? "FOUND" : "NOT FOUND");
@@ -416,6 +398,12 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     fprintf(file, "FSR RCAS sharpness: %d%%\n", g_fsrSharpnessPercent);
     fprintf(file, "FSR runtime: PRESENTATION PROBE AVAILABLE; scene resolution redirection pending\n");
     fprintf(file, "OpenGL ES 3.2 runtime: %s\n", (version && strstr(version, "OpenGL ES 3.2")) ? "VERIFIED" : "NOT VERIFIED");
-    fclose(file);
-    logger->Info("[AML FSR] Diagnostic log written: %s", path);
+    bool flushOk = fflush(file) == 0;
+    int closeResult = fclose(file);
+    if (!flushOk || closeResult != 0)
+    {
+        if (logger) logger->Error("[AML FSR] DIAGNOSTIC_WRITE_ERROR: flush=%s close=%d path=%s errno=%d", flushOk ? "OK" : "FAILED", closeResult, path, errno);
+        return;
+    }
+    if (logger) logger->Info("[AML FSR] DIAGNOSTIC_WRITE_OK: %s", path);
 }

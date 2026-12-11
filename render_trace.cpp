@@ -2,6 +2,7 @@
 #include <mod/logger.h>
 #include <GLES3/gl3.h>
 #include <cstdio>
+#include <cerrno>
 #include <cstring>
 #include <stdint.h>
 #include <dlfcn.h>
@@ -938,12 +939,19 @@ static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
 void AppendRenderTraceDiagnostic()
 {
     char path[1200]={};
-    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
-    FILE* f=fopen(path,"a"); if (!f) return;
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: RenderWare/GL trace"); return; }
+    FILE* f=fopen(path,"a");
+    if (!f) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: render trace %s errno=%d", path, errno); return; }
     GLint drawFbo=0, readFbo=0, viewport[4]={};
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING,&drawFbo);
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFbo);
     glGetIntegerv(GL_VIEWPORT,viewport);
+    fprintf(f,"\n[FSR Settings At Render Trace Snapshot]\n");
+    fprintf(f,"FSR enabled: %s\n", IsFSREnabled() ? "YES" : "NO");
+    fprintf(f,"FSR preset: %s (%d)\n", GetFSRPresetName(GetFSRPreset()), GetFSRPreset());
+    fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
+    fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
+    fprintf(f,"Scene render resolution redirection: NOT IMPLEMENTED / NOT VERIFIED\n");
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
     fprintf(f,"RQRenderTarget::Select calls: %u (null-this=%u nonnull-this=%u first-this=%p first-clear=%s)\n",
         g_rqSelectCalls, g_rqSelectNullThisCalls, g_rqSelectNonNullThisCalls,
@@ -1155,7 +1163,10 @@ void AppendRenderTraceDiagnostic()
             e.program, (unsigned int)e.mode, e.count, (unsigned int)e.clearMask);
     }
     fprintf(f,"Trace note: GL calls are observed from the game process; this is not yet proof of the final post-processed scene target.\n");
-    fclose(f);
+    bool flushOk = fflush(f) == 0; int closeResult = fclose(f);
+    if (logger && (!flushOk || closeResult != 0))
+        logger->Error("[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: render trace flush=%s close=%d errno=%d path=%s", flushOk ? "OK" : "FAILED", closeResult, errno, path);
+    else if (logger) logger->Info("[AML FSR] DIAGNOSTIC_APPEND_OK: full GL/RenderWare trace saved to %s", path);
     g_texImageCalls=g_texStorageCalls=g_fboTextureAttachCalls=g_fboRenderbufferAttachCalls=0;
     g_renderbufferStorageCalls=g_blitCalls=0;
     g_textureMetadataQueries=g_textureMetadataRecovered=g_textureMetadataMisses=0;
