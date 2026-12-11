@@ -3,15 +3,24 @@
 An Android Mod Loader (AML) plugin for GTA San Andreas Android, focused on AMD FidelityFX Super Resolution 1 (FSR 1).
 
 ## Features
-- Rendering Setting tab in SAUtils
+- FSR Setting tab in SAUtils
 - FSR preset selection:
-  - Ultra Quality (77%)
-  - Quality (67%)
-  - Balanced (59%)
+  - Ultra Quality (85%)
+  - Quality (75%)
+  - Balanced (67%)
   - Performance (50%)
+- RCAS sharpness control with automatic config saving
 - AMD FSR 1 EASU + RCAS compute-shader engine
 - OpenGL ES 3.2 target only
-- Runtime diagnostics written to `Rendering.log`
+- Configuration: `net.drezzamlfsr.ini`
+- Diagnostic log: `AmlFsr.log`
+- Both files are stored in AML's shared per-game mod directory returned by `GetInternalModsPath()`, not the game's `Android/data/.../files` directory.
+
+## Versioning
+The initial release is `1.0.0`. Future versions follow semantic versioning:
+- Major: `X.0.0` — major or breaking changes.
+- Minor: `1.X.0` — new features or compatible additions.
+- Patch: `1.0.X` — fixes and small corrections.
 
 ## Important status
 The EASU + RCAS compute engine is included in the source and build, but the GTA SA scene render-target integration is still under development. FSR does not yet process the game's final scene until that integration is completed and tested.
