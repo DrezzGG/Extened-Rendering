@@ -1133,11 +1133,14 @@ void AppendRenderTraceDiagnostic()
         DrawTargetInfo& d=g_drawTargets[best];
         Dl_info callerInfo={};
         const char* caller="unknown";
-        if(d.firstCaller && dladdr((void*)d.firstCaller,&callerInfo)!=0 && callerInfo.dli_fname)
+        uintptr_t callerOffset=0;
+        if(d.firstCaller && dladdr((void*)d.firstCaller,&callerInfo)!=0 && callerInfo.dli_fname) {
             caller=callerInfo.dli_fname;
-        fprintf(f,"  DRAW RW_TARGET=%p CAMERA=%p FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s\n",
+            if(callerInfo.dli_fbase) callerOffset=d.firstCaller-(uintptr_t)callerInfo.dli_fbase;
+        }
+        fprintf(f,"  DRAW RW_TARGET=%p CAMERA=%p FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s+0x%lx\\n",
             (void*)d.rwTarget,(void*)d.camera,d.fbo,d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.program,
-            d.draws,(unsigned int)d.lastMode,d.lastCount,caller);
+            d.draws,(unsigned int)d.lastMode,d.lastCount,caller,(unsigned long)callerOffset);
         fprintf(f,"    TEX2D first:");
         for(unsigned int unit=0;unit<8;++unit) if(d.sampledTextures[unit])
             fprintf(f," U%u=%u",unit,d.sampledTextures[unit]);
