@@ -440,8 +440,10 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     // finish EASU+RCAS before the EGL surface is swapped.
     EndSceneResolutionRedirectAtFrameBoundary();
     const bool captureBoundary = g_renderTraceInstalled && !g_traceSnapshotWritten;
-    if (captureBoundary)
+    if (captureBoundary) {
         CapturePresentationBoundary(display, surface);
+        RecordFsrPresentationFrameBoundary();
+    }
 
     if (false && !g_liveFrameProbeAttempted && g_fsrSelfTestPassed &&
         g_presentedFrames >= 300)
