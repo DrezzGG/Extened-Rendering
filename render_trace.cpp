@@ -634,7 +634,8 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
     if (g_sceneInternalGl) { GlBindFramebuffer(target, framebuffer); return; }
-    if (g_sceneRedirectActive && framebuffer == 0)
+    if (g_sceneRedirectActive && framebuffer == 0 &&
+        (target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER))
         framebuffer = g_sceneTargetFbo;
     if (!g_captureRenderDiagnostics) { GlBindFramebuffer(target, framebuffer); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
