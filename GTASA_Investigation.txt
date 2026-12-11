@@ -1,0 +1,1773 @@
+
+
+========================================
+FILE AND ELF HEADER
+========================================
+File size: 11707712 bytes
+Class: ELF32
+Endian: Little Endian
+Machine: 40
+Type: 3
+Entry: 0x1A1800
+Program headers: 11
+Section headers: 28
+
+
+========================================
+PROGRAM LOAD SEGMENTS
+========================================
+Type=1879048193 offset=0x640864 vaddr=0x640864 filesz=0x1BEB0 memsz=0x1BEB0 flags=4
+Type=1 offset=0x0 vaddr=0x0 filesz=0x65C714 memsz=0x65C714 flags=5
+Type=1 offset=0x6604B0 vaddr=0x6604B0 filesz=0x528D5 memsz=0x438B40 flags=6
+Type=2 offset=0xA94590 vaddr=0xE7C590 filesz=0x140 memsz=0x140 flags=6
+Type=1685382481 offset=0x0 vaddr=0x0 filesz=0x0 memsz=0x0 flags=6
+Type=1685382482 offset=0x6604B0 vaddr=0x6604B0 filesz=0x19B50 memsz=0x19B50 flags=4
+Type=1 offset=0x6B8000 vaddr=0xAA0000 filesz=0x160 memsz=0x160 flags=4
+Type=6 offset=0x6B8000 vaddr=0xAA0000 filesz=0x160 memsz=0x160 flags=4
+Type=1 offset=0x6C0000 vaddr=0xAA8000 filesz=0x300000 memsz=0x300000 flags=5
+Type=1 offset=0x9C0000 vaddr=0xDA8000 filesz=0x34 memsz=0x34 flags=5
+Type=1 offset=0x9C8000 vaddr=0xDB0000 filesz=0x1620E0 memsz=0x1620E0 flags=6
+
+
+========================================
+RENDERWARE CALLSITE BYTE MAPPING
+========================================
+
+Target address: 0x1AE0BF
+Mapped file offset: 0x1AE0BF
+File offset: 0x1AE0BF
+0x1AE08F : B1 04 98 00 28 1C BF 4F F4 39 60 F3 F7 2C E9 B9  | ....(..O.9`..,..
+0x1AE09F : F1 01 0F 04 BF 40 F6 11 40 EA F7 1A ED 0D 48 00  | .....@..@.....H.
+0x1AE0AF : 21 78 44 00 68 C0 F8 00 A0 40 46 E7 F7 6E EA 01  | !xD.h....@F..n..
+0x1AE0BF : 20 05 B0 BD E8 00 0F F0 BD C6 A7 4C 00 6A 9B 4C  |  ..........L.j.L
+0x1AE0CF : 00 60 A3 4C 00 3E 9B 4C 00 81 80 80 3B 5E 99 4C  | .`.L.>.L....;^.L
+0x1AE0DF : 00 C0 98 4C 00 CC 98 4C 00 F0 B5 03 AF 2D E9 00  | ...L...L.....-..
+0x1AE0EF : 0F                                               | .
+
+Target address: 0x1ADDF1
+Mapped file offset: 0x1ADDF1
+File offset: 0x1ADDF1
+0x1ADDC1 : AA 4C 00 1C 9E 4C 00 DE A5 4C 00 B2 9D 4C 00 8C  | .L...L...L...L..
+0x1ADDD1 : C4 4C 00 80 B5 6F 46 06 48 00 22 06 49 78 44 79  | .L...oF.H.".IxDy
+0x1ADDE1 : 44 00 68 09 68 00 68 0A 60 00 21 E7 F7 D4 EB 01  | D.h.h.h.`.!.....
+0x1ADDF1 : 20 80 BD E2 8A 4C 00 9C 9B 4C 00 F0 B5 03 AF 2D  |  ....L...L.....-
+0x1ADE01 : E9 00 0F 85 B0 04 46 AF 48 0E 46 AF 49 78 44 25  | ......F.H.F.IxD%
+0x1ADE11 : 6E 79 44 93 46 00 68 09 68 D0 F8 00 90 D1 F8 00  | nyD.F.h.h.......
+0x1ADE21 : A0                                               | .
+
+Target address: 0x1B13A3
+Mapped file offset: 0x1B13A3
+File offset: 0x1B13A3
+0x1B1373 : 12 D4 F8 64 02 01 F5 80 61 81 42 02 D9 20 46 F0  | ...d....a.B.. F.
+0x1B1383 : F7 CE E8 00 20 DD F7 74 EB DB F7 3E EE 18 B1 E5  | .... ..t...>....
+0x1B1393 : F7 1C EF 01 20 D0 BD 00 20 01 21 E4 F7 FC E8 01  | .... ... .!.....
+0x1B13A3 : 20 D0 BD 00 BF CE 65 4C 00 26 6C 4C 00 1A 6C 4C  |  .....eL.&lL..lL
+0x1B13B3 : 00 AA 65 4C 00 EA F7 94 BE 10 20 70 47 01 20 70  | ..eL...... pG. p
+0x1B13C3 : 47 08 21 01 70 01 20 70 47 D0 B5 02 AF 82 B0 01  | G.!.p. pG.......
+0x1B13D3 : F4                                               | .
+
+Target address: 0x1BC9D5
+Mapped file offset: 0x1BC9D5
+File offset: 0x1BC9D5
+0x1BC9A5 : D7 4B 00 BE D7 4B 00 02 49 79 44 09 68 08 60 70  | .K...K..IyD.h.`p
+0x1BC9B5 : 47 00 BF 52 D4 4B 00 80 B5 6F 46 84 B0 0B 48 01  | G..R.K...oF...H.
+0x1BC9C5 : 21 78 44 00 68 01 70 00 20 01 21 D8 F7 E2 ED C0  | !xD.h.p. .!.....
+0x1BC9D5 : EF 50 00 69 46 02 20 4F F0 7E 52 00 23 41 F9 CF  | .P.iF. O.~R.#A..
+0x1BC9E5 : 0A DB F7 26 EE 04 B0 80 BD 00 BF 7E BD 4B 00 08  | ...&.......~.K..
+0x1BC9F5 : 48 78 44 00 68 00 78 28 B9 80 B5 6F 46 DA F7 92  | HxD.h.x(...oF...
+0x1BCA05 : E8                                               | .
+
+Target address: 0x1BC277
+Mapped file offset: 0x1BC277
+File offset: 0x1BC277
+0x1BC247 : 68 00 68 D9 F7 A6 E9 0D 48 69 46 4F F0 7E 52 00  | h.h.....HiFO.~R.
+0x1BC257 : 23 78 44 60 F9 CF 0A 01 20 41 F9 CF 0A DC F7 E6  | #xD`.... A......
+0x1BC267 : E9 07 48 00 21 78 44 00 68 00 68 D9 F7 92 E9 04  | ..H.!xD.h.h.....
+0x1BC277 : B0 80 BD 00 BF D0 AC 4B 00 34 D6 4B 00 7C C5 42  | .......K.4.K.|.B
+0x1BC287 : 00 4C BA 4B 00 DF F8 6C 05 78 44 00 68 00 78 00  | .L.K...l.xD.h.x.
+0x1BC297 : 28 40 F0 AC 82 DF F8 58 05 78 44 00 68 00 68 00  | (@.....X.xD.h.h.
+0x1BC2A7 : 28                                               | (
+
+Target address: 0x1BC2BD
+Mapped file offset: 0x1BC2BD
+File offset: 0x1BC2BD
+0x1BC28D : F8 6C 05 78 44 00 68 00 78 00 28 40 F0 AC 82 DF  | .l.xD.h.x.(@....
+0x1BC29D : F8 58 05 78 44 00 68 00 68 00 28 08 BF 70 47 F0  | .X.xD.h.h.(..pG.
+0x1BC2AD : B5 03 AF 2D E9 00 0B 00 20 01 21 D9 F7 6E E9 DF  | ...-.... .!..n..
+0x1BC2BD : F8 40 05 DF F8 40 15 DF F8 40 25 78 44 79 44 7A  | .@...@...@%xDyDz
+0x1BC2CD : 44 00 68 09 68 12 68 05 68 91 F8 00 80 10 78 60  | D.h.h.h.h.....x`
+0x1BC2DD : B3 DF F8 2C 05 DF F8 2C 15 78 44 DF F8 28 25 79  | ...,...,.xD..(%y
+0x1BC2ED : 44                                               | D
+
+Target address: 0x1ADBBD
+Mapped file offset: 0x1ADBBD
+File offset: 0x1ADBBD
+0x1ADB8D : 1D 09 68 CC F8 00 10 A8 42 4F F0 7E 51 42 F9 8F  | ..h.....BO.~QB..
+0x1ADB9D : 0A 08 91 17 91 12 91 0D 91 13 D0 87 48 78 44 00  | ............HxD.
+0x1ADBAD : 68 00 68 30 44 80 69 40 B1 00 21 E7 F7 EE EC D6  | h.h0D.i@..!.....
+0x1ADBBD : E9 03 23 00 20 00 21 DF F7 AA EB 80 48 78 44 00  | ..#. .!.....HxD.
+0x1ADBCD : 68 05 60 30 68 86 42 06 46 FB D1 41 F2 01 70 EE  | h.`0h.B.F..A..p.
+0x1ADBDD : F7 92 EA EE F7 F4 EC 68 69 02 28 2E D1 38 EE 09  | .......hi.(..8..
+0x1ADBED : 0A                                               | .
+
+Target address: 0x1BBA87
+Mapped file offset: 0x1BBA87
+File offset: 0x1BBA87
+0x1BBA57 : 68 00 78 F0 B9 27 48 00 22 27 49 02 23 78 44 79  | h.x..'H."'I.#xDy
+0x1BBA67 : 44 00 68 09 68 04 60 28 46 0D 60 21 46 E0 F7 4C  | D.h.h.`(F.`!F..L
+0x1BBA77 : EF 22 49 79 44 09 68 08 60 01 21 D9 F7 8A ED C0  | ."IyD.h.`.!.....
+0x1BBA87 : EF 50 00 69 46 01 20 00 22 00 23 41 F9 CF 0A DC  | .P.iF. .".#A....
+0x1BBA97 : F7 CE ED 04 B0 5D F8 04 BB F0 BD 00 BF CC C8 4B  | .....].........K
+0x1BBAA7 : 00 F0 CE 4B 00 42 C3 4B 00 0A DD 4B 00 44 DC 4B  | ...K.B.K...K.D.K
+0x1BBAB7 : 00                                               | .
+
+
+========================================
+ELF SYMBOL TABLE ANALYSIS
+========================================
+Symbol: _ZN8CMirrors27BuildCameraMatrixForScreensEP7CMatrix | value=0x5C4AA5 | size=540 | section=9 | type=2
+Symbol: _Z31RwCameraSetFreeListCreateParamsii | value=0x1D5A01 | size=24 | section=9 | type=2
+Symbol: _ZN13CShadowCamera10RasterBlurEP8RwRasteri | value=0x5B7AA1 | size=10 | section=9 | type=2
+Symbol: _ZN7CCamera39DealWithMirrorBeforeConstructRenderListEb7CVectorfP7CMatrix | value=0x3DF0E9 | size=452 | section=9 | type=2
+Symbol: _ZN18CVisibilityPlugins28GetDistanceSquaredFromCameraEP7RwFrame | value=0x5D4BF1 | size=68 | section=9 | type=2
+Symbol: _ZN7CCamera24DrawBordersForWideScreenEv | value=0x3DB4A1 | size=232 | section=9 | type=2
+Symbol: _ZN7CCamera20ConsiderPedAsDuckingEP4CPed | value=0x3E1AC3 | size=48 | section=9 | type=2
+Symbol: _ZN9CRenderer17ms_fCameraHeadingE | value=0x960B5C | size=4 | section=19 | type=1
+Symbol: _ZN7CCamera9GetFadingEv | value=0x3D46A5 | size=6 | section=9 | type=2
+Symbol: _ZN13CShadowCamera18GetRwRenderTextureEv | value=0x5B798B | size=4 | section=9 | type=2
+Symbol: textureCameraNormals | value=0x6B3280 | size=4 | section=19 | type=1
+Symbol: _Z19psCameraBeginUpdateP8RwCamera | value=0x5E4D95 | size=44 | section=9 | type=2
+Symbol: _ZN7CCamera20CameraColDetAndReactEP7CVectorS1_ | value=0x3D2551 | size=1332 | section=9 | type=2
+Symbol: _ZN7CCamera21TakeControlWithSplineEs | value=0x3E199D | size=30 | section=9 | type=2
+Symbol: _ZN7CCamera25TakeControlAttachToEntityEP7CEntityS1_R7CVectorS3_fsi | value=0x3E17E9 | size=436 | section=9 | type=2
+Symbol: _Z22RwCameraRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE | value=0x1D5EE1 | size=44 | section=9 | type=2
+Symbol: _ZN7CCamera19ProcessWideScreenOnEv | value=0x3DE60D | size=80 | section=9 | type=2
+Symbol: _Z18psCameraShowRasterP8RwCamera | value=0x5E4DC1 | size=8 | section=9 | type=2
+Symbol: _ZN7CCamera15StartTransitionEs | value=0x3DA9CD | size=1840 | section=9 | type=2
+Symbol: _ZN7CCamera28GetLookingForwardFirstPersonEv | value=0x3DBA45 | size=36 | section=9 | type=2
+Symbol: _ZN7CCamera30InitialiseScriptableComponentsEv | value=0x3D67E1 | size=96 | section=9 | type=2
+Symbol: _ZN7CCamera20UpdateSoundDistancesEv | value=0x3DEB89 | size=368 | section=9 | type=2
+Symbol: _ZN19CAEAudioEnvironment27GetPositionRelativeToCameraEP7CVectorS1_ | value=0x391DB1 | size=564 | section=9 | type=2
+Symbol: _Z26JPegCompressScreenToBufferP8RwCameraPPcPj | value=0x481D4D | size=128 | section=9 | type=2
+Symbol: _ZN7CCamera13GetScreenRectER5CRect | value=0x3DB3D5 | size=204 | section=9 | type=2
+Symbol: _ZN7CCamera24ApplyVehicleCameraTweaksEP8CVehicle | value=0x3D47EB | size=286 | section=9 | type=2
+Symbol: _ZN7CCamera11TakeControlEP7CEntityssi | value=0x3E16C5 | size=224 | section=9 | type=2
+Symbol: _ZN7CCamera19TakeControlNoEntityERK7CVectorsi | value=0x3E17A5 | size=66 | section=9 | type=2
+Symbol: _ZN7CCamera27ShouldPedControlsBeRelativeEv | value=0x3E2FC9 | size=4 | section=9 | type=2
+Symbol: _Z16RwCameraGetClumpPK8RwCamera | value=0x214351 | size=16 | section=9 | type=2
+Symbol: _ZN7CCamera24GetRoughDistanceToGroundEv | value=0x3E24D1 | size=42 | section=9 | type=2
+Symbol: _Z31RwCameraSetStreamAlwaysCallBackjPFiPviiE | value=0x1D4749 | size=20 | section=9 | type=2
+Symbol: _ZN7CCamera24ProcessVectorTrackLinearEf | value=0x3E1DAD | size=256 | section=9 | type=2
+Symbol: _ZN18CVisibilityPlugins14ms_pCameraPosnE | value=0xA83F70 | size=4 | section=19 | type=1
+Symbol: _ZN7CCamera21CalculateGroundHeightEj | value=0x3DC579 | size=516 | section=9 | type=2
+Symbol: _ZN5CGame20InitialiseRenderWareEv | value=0x46F501 | size=452 | section=9 | type=2
+Symbol: _ZN7CCamera24RestoreCameraAfterMirrorEv | value=0x3DEF8D | size=348 | section=9 | type=2
+Symbol: _ZN14CGrassRenderer14m_vecCameraPosE | value=0x70BF70 | size=12 | section=19 | type=1
+Symbol: _ZN13CShadowCameraD2Ev | value=0x5B6EE9 | size=14 | section=9 | type=2
+Symbol: _ZN7CCamera49SetCameraDirectlyInFrontForFollowPed_CamOnAStringEv | value=0x3E1393 | size=40 | section=9 | type=2
+Symbol: _Z18RwCameraShowRasterP8RwCameraPvj | value=0x1D5D95 | size=20 | section=9 | type=2
+Symbol: _Z14_rwCameraClosePvii | value=0x1D59B1 | size=80 | section=9 | type=2
+Symbol: _ZN7CCamera18GetGameCamPositionEv | value=0x3DB9E1 | size=6 | section=9 | type=2
+Symbol: _ZN11CWaterLevel14SetCameraRangeEv | value=0x597B91 | size=240 | section=9 | type=2
+Symbol: _Z21emu_IsAltRenderTargetv | value=0x1BB875 | size=44 | section=9 | type=2
+Symbol: _ZN7CCamera26SetCamPositionForFixedModeERK7CVectorS2_ | value=0x3D9E83 | size=44 | section=9 | type=2
+Symbol: _ZN13CShadowCamera8SetLightEP7RpLight | value=0x5B703D | size=66 | section=9 | type=2
+Symbol: _ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_ | value=0x1D08C1 | size=280 | section=9 | type=2
+Symbol: _ZN14RQRenderTarget8ViewportEiijj | value=0x1D3BB9 | size=236 | section=9 | type=2
+Symbol: CameraRangeMinX | value=0xA1DC8C | size=4 | section=19 | type=1
+Symbol: _ZN7CCameraC1Ev | value=0x3D6681 | size=340 | section=9 | type=2
+Symbol: _Z29RwCameraForAllClumpsInFrustumP8RwCameraPv | value=0x21E691 | size=296 | section=9 | type=2
+Symbol: _Z26emu_BindShadowRenderTargetv | value=0x1BCA21 | size=152 | section=9 | type=2
+Symbol: _ZN25CCustomBuildingDNPipeline15m_bCameraChangeE | value=0x70BF30 | size=4 | section=19 | type=1
+Symbol: _ZN7CCamera20m_fMouseAccelHorzntlE | value=0x952CA8 | size=4 | section=19 | type=1
+Symbol: _Z23emu_SwapAltRenderTargetv | value=0x1BC9F5 | size=44 | section=9 | type=2
+Symbol: _ZN7CCamera23InitCameraVehicleTweaksEv | value=0x3D4759 | size=146 | section=9 | type=2
+Symbol: _ZN7CCamera35SetParametersForScriptInterpolationEffj | value=0x3E1599 | size=52 | section=9 | type=2
+Symbol: _ZN11FxManager_c6UpdateEP8RwCameraf | value=0x36D2F9 | size=392 | section=9 | type=2
+Symbol: _ZN7CCamera22StopCooperativeCamModeEv | value=0x3E16A5 | size=24 | section=9 | type=2
+Symbol: _ZN7CCamera16ProcessMusicFadeEv | value=0x3DE4AD | size=352 | section=9 | type=2
+Symbol: _ZN7CCamera14SetToSphereMapEf | value=0x3DF2AD | size=18 | section=9 | type=2
+Symbol: _ZN7CCamera21m_fMouseAccelVerticalE | value=0x952CAC | size=4 | section=19 | type=1
+Symbol: _ZN10CCollision24CheckCameraCollisionPedsEiiP7CVectorS1_Pf | value=0x2DF5E1 | size=404 | section=9 | type=2
+Symbol: _ZN13CShadowCamera18ShadowRasterRenderEP5RwV2d | value=0x5B77DD | size=288 | section=9 | type=2
+Symbol: _Z23RsSetPreviousPresetViewP8RwCamera | value=0x4D4715 | size=64 | section=9 | type=2
+Symbol: _ZN20CAEWeaponAudioEntity15PlayCameraSoundEP9CPhysicalif | value=0x3BAAED | size=236 | section=9 | type=2
+Symbol: _Z18RsCameraShowRasterP8RwCamera | value=0x4D426D | size=4 | section=9 | type=2
+Symbol: _Z26_rwOpenGLCameraBeginUpdatePvS_i | value=0x1ADB39 | size=668 | section=9 | type=2
+Symbol: _ZN4CPad26GetForceCameraBehindPlayerEv | value=0x3FBF7B | size=60 | section=9 | type=2
+Symbol: _ZN7CCamera17SetColVarsVehicleEii | value=0x3D4925 | size=388 | section=9 | type=2
+Symbol: _Z45GetNearestDistanceOfPedSphereToCameraNearClipP4CPed | value=0x3E24FD | size=196 | section=9 | type=2
+Symbol: _ZN7CCamera28InitialiseCameraForDebugModeEv | value=0x3DBA6F | size=2 | section=9 | type=2
+Symbol: _ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRect | value=0x2CF35F | size=2 | section=9 | type=2
+Symbol: _ZN7CCamera29Enable1rstPersonWeaponsCameraEv | value=0x3DB5D9 | size=8 | section=9 | type=2
+Symbol: _ZN9CPlantMgr28PreUpdateOnceForNewCameraPosERK7CVector | value=0x2CDAD9 | size=232 | section=9 | type=2
+Symbol: _ZN7CCamera30AllowShootingWith2PlayersInCarEb | value=0x3E16BD | size=6 | section=9 | type=2
+Symbol: _ZN19CAEAudioEnvironment27GetPositionRelativeToCameraEP7CVectorP10CPlaceable | value=0x391FE5 | size=16 | section=9 | type=2
+Symbol: _ZN4CPad27CycleCameraModeDownJustDownEv | value=0x3FB3E1 | size=10 | section=9 | type=2
+Symbol: _ZN18CVisibilityPlugins29GetDotProductWithCameraVectorEP11RwMatrixTagS1_j | value=0x5D4FB1 | size=376 | section=9 | type=2
+Symbol: _Z28RwCameraRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE | value=0x1D4725 | size=36 | section=9 | type=2
+Symbol: _ZN7CCamera20SetCamCutSceneOffSetERK7CVector | value=0x3E137F | size=20 | section=9 | type=2
+Symbol: _ZN15ES2RenderTarget10backBufferE | value=0x67A3C8 | size=4 | section=18 | type=1
+Symbol: _ZN7CCamera26ProcessObbeCinemaCameraCarEv | value=0x3DA7DD | size=480 | section=9 | type=2
+Symbol: _Z14RwCameraCreatev | value=0x1D5F61 | size=300 | section=9 | type=2
+Symbol: _Z24JPegCompressScreenToFileP8RwCameraPKc | value=0x4821A9 | size=100 | section=9 | type=2
+Symbol: _Z21RwCameraSetViewWindowP8RwCameraPK5RwV2d | value=0x1D5E85 | size=92 | section=9 | type=2
+Symbol: _ZN13CShadowCamera10SetFrustumEf | value=0x5B6FE9 | size=84 | section=9 | type=2
+Symbol: _ZN7CCamera18SetMotionBlurAlphaEi | value=0x3DB589 | size=6 | section=9 | type=2
+Symbol: _Z21RwCameraStreamGetSizePK8RwCamera | value=0x1D475D | size=24 | section=9 | type=2
+Symbol: _ZN7CCamera24Using1stPersonWeaponModeEv | value=0x3D9EB1 | size=82 | section=9 | type=2
+Symbol: _ZN7CCamera19SetColVarsAimWeaponEi | value=0x3D3285 | size=336 | section=9 | type=2
+Symbol: _ZN7CCamera24ConeCastCollisionResolveEP7CVectorS1_S1_ffPf | value=0x3D4ABF | size=272 | section=9 | type=2
+Symbol: _ZN7CCamera17SetNearClipScriptEf | value=0x3DC56D | size=12 | section=9 | type=2
+Symbol: _Z17NewTileRendererCBP8RwCameraiiPv | value=0x3F5BCD | size=1136 | section=9 | type=2
+Symbol: _Z21emu_SetCameraPositionPf | value=0x1C0609 | size=124 | section=9 | type=2
+Symbol: _ZN9COccluder10NearCameraEv | value=0x5AEA8D | size=180 | section=9 | type=2
+Symbol: CameraRangeMaxY | value=0xA1DC98 | size=4 | section=19 | type=1
+Symbol: _Z21RwCameraSetViewOffsetP8RwCameraPK5RwV2d | value=0x1D5A9D | size=28 | section=9 | type=2
+Symbol: _ZN7CCamera25StoreValuesDuringInterPolER7CVectorS1_S1_Rf | value=0x3DE689 | size=172 | section=9 | type=2
+Symbol: _ZN6CMBlur13OverlayRenderEP8RwCameraP8RwRaster6RwRGBAii | value=0x2CF363 | size=2 | section=9 | type=2
+Symbol: glBindFramebuffer | value=0x0 | size=0 | section=0 | type=2
+Symbol: _Z13RwCameraClearP8RwCameraP6RwRGBAi | value=0x1D5D71 | size=36 | section=9 | type=2
+Symbol: _ZN7CCamera17IsTargetingActiveEP10CPlayerPed | value=0x3E152D | size=106 | section=9 | type=2
+Symbol: _ZN18CVisibilityPlugins28GetDistanceSquaredFromCameraEP5RwV3d | value=0x5D6EF5 | size=60 | section=9 | type=2
+Symbol: _ZN7CCamera7LerpFOVEfffb | value=0x3E1C21 | size=68 | section=9 | type=2
+Symbol: _ZN7CCamera23GetArrPosForVehicleTypeEiRi | value=0x3D4909 | size=28 | section=9 | type=2
+Symbol: _ZN12FxSystemBP_c6RenderEP8RwCamerafh | value=0x36DF81 | size=68 | section=9 | type=2
+Symbol: _ZN7CCamera26ProcessObbeCinemaCameraPedEv | value=0x3E134D | size=2 | section=9 | type=2
+Symbol: _ZN7CCameraC2Ev | value=0x3D6681 | size=340 | section=9 | type=2
+Symbol: _ZN7CCamera48SetCameraDirectlyBehindForFollowPed_CamOnAStringEv | value=0x3D9FD9 | size=52 | section=9 | type=2
+Symbol: _ZN11CTheScripts38fCameraHeadingStepWhenPlayerIsAttachedE | value=0x819D90 | size=4 | section=19 | type=1
+Symbol: _Z24RwCameraSetNearClipPlaneP8RwCameraf | value=0x1D5AB9 | size=148 | section=9 | type=2
+Symbol: _Z21RwCameraSetProjectionP8RwCamera18RwCameraProjection | value=0x1D5DA9 | size=220 | section=9 | type=2
+Symbol: _ZN7CCamera24GetLookingLRBFirstPersonEv | value=0x3DB9E7 | size=36 | section=9 | type=2
+Symbol: _ZN10FxSystem_c6UpdateEP8RwCameraf | value=0x36E841 | size=1032 | section=9 | type=2
+Symbol: _ZN7CCamera27ProcessObbeCinemaCameraHeliEv | value=0x3DA221 | size=532 | section=9 | type=2
+Symbol: _ZN20CTaskComplexEnterCar21GetCameraAvoidVehicleEv | value=0x4F4AED | size=194 | section=9 | type=2
+Symbol: _ZN7CCamera10CamControlEv | value=0x3D68ED | size=13356 | section=9 | type=2
+Symbol: _Z21RwCameraChunkInfoReadP8RwStreamP14rwStreamCameraPi | value=0x1D493D | size=150 | section=9 | type=2
+Symbol: _ZN7CCamera12ProcessShakeEv | value=0x3DE65D | size=44 | section=9 | type=2
+Symbol: _ZN7CCamera12ProcessShakeEf | value=0x3E2101 | size=624 | section=9 | type=2
+Symbol: _Z20_rwPipeInitForCameraPK8RwCamera | value=0x1DD95B | size=2 | section=9 | type=2
+Symbol: _ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera | value=0x5D61F9 | size=344 | section=9 | type=2
+Symbol: MarketingDebugCamera | value=0xA98DB6 | size=1 | section=19 | type=1
+Symbol: _ZN7CCamera16GetLookDirectionEv | value=0x3DBA0B | size=58 | section=9 | type=2
+Symbol: _ZN7CCamera8AddShakeEfffff | value=0x3E1BAD | size=60 | section=9 | type=2
+Symbol: _ZN7CCamera14ProcessFOVLerpEf | value=0x3E2445 | size=140 | section=9 | type=2
+Symbol: _ZN7CCamera18ResetDuckingSystemEP4CPed | value=0x3D3149 | size=140 | section=9 | type=2
+Symbol: _ZN10CCollision30CameraConeCastVsWorldCollisionEP10CColSphereS1_Pff | value=0x2DFB9D | size=360 | section=9 | type=2
+Symbol: _ZN7CCamera28HandleCameraMotionForDuckingEP4CPedP7CVectorS3_b | value=0x3D2EAD | size=224 | section=9 | type=2
+Symbol: _ZN13FxEmitterBP_c14RenderHeatHazeEP8RwCamerajf | value=0x368011 | size=2448 | section=9 | type=2
+Symbol: _ZN7CCamera14ProcessFOVLerpEv | value=0x3E2371 | size=212 | section=9 | type=2
+Symbol: _Z22emu_SetAltRenderTargetii | value=0x1BB94D | size=444 | section=9 | type=2
+Symbol: _ZN13CShadowCamera7DestroyEv | value=0x5B6EF7 | size=78 | section=9 | type=2
+Symbol: _ZN8CVehicle25CanUseCameraHeightSettingEv | value=0x583B39 | size=114 | section=9 | type=2
+Symbol: _ZN18CVisibilityPlugins10ms_pCameraE | value=0xA83F6C | size=4 | section=19 | type=1
+Symbol: _ZN7CCamera17IsItTimeForNewcamEii | value=0x3DBA71 | size=2812 | section=9 | type=2
+Symbol: NoRenderTarget | value=0x6B4054 | size=1 | section=19 | type=1
+Symbol: gVehicleDistanceFromCamera | value=0xA8416C | size=4 | section=19 | type=1
+Symbol: _Z18_rwCameraValRenderP8RwCamera | value=0x1D7141 | size=568 | section=9 | type=2
+Symbol: _Z13RwCameraCloneP8RwCamera | value=0x1D6F35 | size=240 | section=9 | type=2
+Symbol: _ZN13CShadowCamera6UpdateEP8RpAtomic | value=0x5B75B5 | size=128 | section=9 | type=2
+Symbol: _ZN7CCamera21GetCutSceneFinishTimeEv | value=0x3DB971 | size=60 | section=9 | type=2
+Symbol: _Z16RsSavePresetViewP8RwCamera | value=0x4D4AE9 | size=876 | section=9 | type=2
+Symbol: _ZN7CCamera7ProcessEv | value=0x3DC781 | size=5344 | section=9 | type=2
+Symbol: _ZN7CCamera18GetFadingDirectionEv | value=0x3D46AB | size=24 | section=9 | type=2
+Symbol: _ZN8CCarCtrl26bCarsGeneratedAroundCameraE | value=0x796795 | size=1 | section=19 | type=1
+Symbol: _ZN7CCamera4InitEv | value=0x46F851 | size=840 | section=9 | type=2
+Symbol: _ZN16CTaskSimpleClimb22GetCameraStickModifierEP4CPedRfS2_S2_S2_ | value=0x52F435 | size=684 | section=9 | type=2
+Symbol: _Z18RwCameraStreamReadP8RwStream | value=0x1D4849 | size=244 | section=9 | type=2
+Symbol: _ZN7CCamera56SetCameraDirectlyBehindForFollowPed_ForAPed_CamOnAStringEP4CPed | value=0x3E13BD | size=128 | section=9 | type=2
+Symbol: _ZN4Fx_c6RenderEP8RwCamerah | value=0x363DA1 | size=16 | section=9 | type=2
+Symbol: _ZTV7CCamera | value=0x6679A4 | size=16 | section=15 | type=1
+Symbol: _ZN13CShadowCameraC2Ev | value=0x5B6EE1 | size=8 | section=9 | type=2
+Symbol: _Z12RwGrabScreenP8RwCameraPc | value=0x3F56C5 | size=104 | section=9 | type=2
+Symbol: _ZN7CCamera23ProcessScriptedCommandsEv | value=0x3DE08D | size=768 | section=9 | type=2
+Symbol: _ZN7CCamera28CameraPedAimModeSpecialCasesEP4CPed | value=0x3D33D5 | size=92 | section=9 | type=2
+Symbol: _ZN7CCamera37HandleCameraMotionForDuckingDuringAimEP4CPedP7CVectorS3_b | value=0x3D31D5 | size=176 | section=9 | type=2
+Symbol: _ZN7CCamera8CamShakeEffff | value=0x3DB2E9 | size=236 | section=9 | type=2
+Symbol: _ZN10CCollision28CheckCameraCollisionVehiclesEiiP7CColBoxP10CColSphereS3_S3_P7CVector | value=0x2DF1E1 | size=728 | section=9 | type=2
+Symbol: _ZN20CTaskComplexEnterCar22GetCameraStickModifierEP4CPedfRfS2_S2_S2_ | value=0x4F478D | size=864 | section=9 | type=2
+Symbol: _Z16_rwCameraValOpenv | value=0x1D7025 | size=240 | section=9 | type=2
+Symbol: _ZN7CCamera20TryToStartNewCamModeEi | value=0x3DF5BD | size=7484 | section=9 | type=2
+Symbol: gFaceFacingCamera | value=0xA46D3E | size=8 | section=19 | type=1
+Symbol: _ZN7CCamera23ProcessVectorMoveLinearEf | value=0x3E1FF5 | size=256 | section=9 | type=2
+Symbol: gAllowScriptedFixedCameraCollision | value=0x951FA0 | size=1 | section=19 | type=1
+Symbol: _ZN7CCamera22CalculateDerivedValuesEbb | value=0x3DE735 | size=220 | section=9 | type=2
+Symbol: _ZN11FxManager_c6RenderEP8RwCamerah | value=0x36D509 | size=148 | section=9 | type=2
+Symbol: _Z24_rwOpenGLCameraEndUpdatePvS_i | value=0x1ADDD5 | size=40 | section=9 | type=2
+Symbol: _ZN7CCamera16VectorMoveLinearEP7CVectorS1_fb | value=0x3E1AF5 | size=92 | section=9 | type=2
+Symbol: _ZN14RQRenderTarget6SelectEPS_b | value=0x1D09D9 | size=472 | section=9 | type=2
+Symbol: _ZN7CCamera25SetCamCollisionVarDataSetEi | value=0x3E19E5 | size=84 | section=9 | type=2
+Symbol: _ZN16CTaskSimpleClimb18GetCameraTargetPosEP4CPedR7CVector | value=0x52F23D | size=504 | section=9 | type=2
+Symbol: _ZN13CShadowCamera17GetRwRenderRasterEv | value=0x5B7781 | size=6 | section=9 | type=2
+Symbol: _ZN7CCamera11ProcessFadeEv | value=0x3DE38D | size=288 | section=9 | type=2
+Symbol: _ZN7CCamera10FindCamFOVEv | value=0x3DB715 | size=18 | section=9 | type=2
+Symbol: _ZN7CCamera16SetWideScreenOffEv | value=0x3D9E79 | size=10 | section=9 | type=2
+Symbol: _Z19RsSetNextPresetViewP8RwCamera | value=0x4D46D5 | size=64 | section=9 | type=2
+Symbol: _ZN13CShadowCamera13ReInitRastersEv | value=0x5B6FB9 | size=48 | section=9 | type=2
+Symbol: _Z13CameraDestroyP8RwCamera | value=0x5D3355 | size=98 | section=9 | type=2
+Symbol: _ZN10CStreaming27DeleteRwObjectsBehindCameraEi | value=0x2D5C69 | size=2020 | section=9 | type=2
+Symbol: _ZN7CCamera29CameraVehicleModeSpecialCasesEP8CVehicle | value=0x3D2499 | size=184 | section=9 | type=2
+Symbol: _ZN7CCamera23StartCooperativeCamModeEv | value=0x3E168D | size=24 | section=9 | type=2
+Symbol: _ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRectP14RwOpenGLVertex6RwRGBAfffffi | value=0x2CF361 | size=2 | section=9 | type=2
+Symbol: _ZN10CCollision29CheckCameraCollisionBuildingsEiiP7CColBoxP10CColSphereS3_S3_ | value=0x2DE979 | size=360 | section=9 | type=2
+Symbol: _ZN7CCamera21ClearPlayerWeaponModeEv | value=0x3D9F8D | size=76 | section=9 | type=2
+Symbol: _ZN7CCamera14AddShakeSimpleEfif | value=0x3E1BE9 | size=56 | section=9 | type=2
+Symbol: _ZN7CCamera15IsSphereVisibleERK7CVectorf | value=0x2FC07D | size=624 | section=9 | type=2
+Symbol: _ZN7CCamera13SetColVarsPedEii | value=0x3D46C5 | size=148 | section=9 | type=2
+Symbol: _ZN7CCamera18RestoreWithJumpCutEv | value=0x3DB105 | size=484 | section=9 | type=2
+Symbol: _ZN7CCamera23SetPercentAlongCutSceneEf | value=0x3DB6BD | size=88 | section=9 | type=2
+Symbol: _ZN7CCamera22CalculateFrustumPlanesEb | value=0x3DF2C1 | size=764 | section=9 | type=2
+Symbol: _Z17_rwCameraValClosev | value=0x1D7115 | size=44 | section=9 | type=2
+Symbol: _Z24emu_FlushAltRenderTargetv | value=0x1BC28D | size=1504 | section=9 | type=2
+Symbol: _ZN13FxEmitterBP_c6RenderEP8RwCamerajfh | value=0x36708D | size=3928 | section=9 | type=2
+Symbol: _Z23emu_BindAltRenderTargetv | value=0x1BC231 | size=92 | section=9 | type=2
+Symbol: _ZN13CShadowCamera18MakeGradientRasterEv | value=0x5B7635 | size=332 | section=9 | type=2
+Symbol: nUsingWhichCamera | value=0x952E64 | size=4 | section=19 | type=1
+Symbol: _ZN10CCollision27CheckCameraCollisionObjectsEiiP7CColBoxP10CColSphereS3_S3_ | value=0x2DF4B9 | size=296 | section=9 | type=2
+Symbol: _ZN7CCamera25CameraPedModeSpecialCasesEP4CPed | value=0x3D2F8D | size=40 | section=9 | type=2
+Symbol: _Z16RpWorldAddCameraP7RpWorldP8RwCamera | value=0x21E005 | size=36 | section=9 | type=2
+Symbol: _Z23emu_DropAltRenderTargetv | value=0x1BC9BD | size=56 | section=9 | type=2
+Symbol: _ZN13CShadowCamera6UpdateEP7RpClumpbP4CPed | value=0x5B710D | size=468 | section=9 | type=2
+Symbol: _ZN7CCamera27ProcessObbeCinemaCameraBoatEv | value=0x3DA435 | size=456 | section=9 | type=2
+Symbol: gLastRadiusUsedInCollisionPreventionOfCamera | value=0x952F9C | size=4 | section=19 | type=1
+Symbol: _ZN14RQRenderTarget8selectedE | value=0x6BCD00 | size=4 | section=19 | type=1
+Symbol: _ZN13CShadowCamera6CreateEi | value=0x5B6F45 | size=116 | section=9 | type=2
+Symbol: _ZN7CCamera23CalculateMirroredMatrixE7CVectorfP7CMatrixS2_ | value=0x3DECF9 | size=292 | section=9 | type=2
+Symbol: _ZN13CShadowCameraC1Ev | value=0x5B6EE1 | size=8 | section=9 | type=2
+Symbol: _Z25emu_CameraPositionIsDirtyv | value=0x1C0691 | size=16 | section=9 | type=2
+Symbol: _ZN7CCamera27DeleteCutSceneCamDataMemoryEv | value=0x462D31 | size=76 | section=9 | type=2
+Symbol: _ZN14RQRenderTarget5ClearEjPffi | value=0x1D3CA5 | size=252 | section=9 | type=2
+Symbol: _Z16RpClumpAddCameraP7RpClumpP8RwCamera | value=0x214801 | size=44 | section=9 | type=2
+Symbol: _Z26emu_CameraPositionSetDirtyh | value=0x1C06A1 | size=16 | section=9 | type=2
+Symbol: _ZN7CCamera26Find3rdPersonQuickAimPitchEv | value=0x3D3431 | size=156 | section=9 | type=2
+Symbol: _ZN7CCamera17UpdateAimingCoorsERK7CVector | value=0x3E19BB | size=20 | section=9 | type=2
+Symbol: _Z19RsCameraBeginUpdateP8RwCamera | value=0x4D4271 | size=4 | section=9 | type=2
+Symbol: _ZN13CShadowCamera9SetCenterEP5RwV3d | value=0x5B707F | size=140 | section=9 | type=2
+Symbol: _ZN6CMBlur15OverlayRenderFxEP8RwCameraP8RwRaster | value=0x2CF365 | size=2 | section=9 | type=2
+Symbol: _ZN6CWorld24CameraToIgnoreThisObjectEP7CEntity | value=0x426145 | size=76 | section=9 | type=2
+Symbol: _ZN7CCamera20GetCamDirectlyBehindEv | value=0x3C0201 | size=80 | section=9 | type=2
+Symbol: _ZN7CCameraD0Ev | value=0x3D6895 | size=88 | section=9 | type=2
+Symbol: _ZN7CCamera30SetNearClipBasedOnPedCollisionEf | value=0x3E1A39 | size=96 | section=9 | type=2
+Symbol: _Z19RwCameraBeginUpdateP8RwCamera | value=0x1D5A99 | size=4 | section=9 | type=2
+Symbol: _ZN7CCamera21IsExtraEntityToIgnoreEP7CEntity | value=0x3E1A99 | size=42 | section=9 | type=2
+Symbol: _Z13CamShakeNoPosP7CCameraf | value=0x3D6489 | size=88 | section=9 | type=2
+Symbol: CameraRangeMaxX | value=0xA1DC90 | size=4 | section=19 | type=1
+Symbol: _ZN7CCamera22m_f3rdPersonCHairMultYE | value=0x952CB4 | size=4 | section=19 | type=1
+Symbol: _Z18JPegCompressScreenP8RwCameraR20jpeg_destination_mgr | value=0x481DCD | size=196 | section=9 | type=2
+Symbol: _ZN13CShadowCamera14RasterResampleEP8RwRaster | value=0x5B7991 | size=272 | section=9 | type=2
+Symbol: _Z25emu_SetCameraBasedNormalsh | value=0x1C05ED | size=28 | section=9 | type=2
+Symbol: _ZN7CCamera11SetRwCameraEP8RwCamera | value=0x3E15CD | size=34 | section=9 | type=2
+Symbol: _ZN7CCamera23CopyCameraMatrixToRWCamEb | value=0x3DE811 | size=888 | section=9 | type=2
+Symbol: _ZN13CShadowCamera14RasterGradientEP8RwRaster | value=0x5B7AAB | size=240 | section=9 | type=2
+Symbol: _ZN7CCamera15SetWideScreenOnEv | value=0x3E15EF | size=8 | section=9 | type=2
+Symbol: _ZN7CCamera15ImproveNearClipEP8CVehicleP4CPedP7CVectorS5_ | value=0x3D2A85 | size=1064 | section=9 | type=2
+Symbol: _ZN7CCamera13SetFadeColourEhhh | value=0x3E14BD | size=92 | section=9 | type=2
+Symbol: _ZN9CRenderer20ms_vecCameraPositionE | value=0x960B50 | size=12 | section=19 | type=1
+Symbol: _ZN8CGarages26IsPointInAGarageCameraZoneE7CVector | value=0x3140DD | size=220 | section=9 | type=2
+Symbol: _ZN7CCamera22SetNewPlayerWeaponModeEsss | value=0x3E1519 | size=20 | section=9 | type=2
+Symbol: _Z20_rwOpenGLCameraClearPvS_i | value=0x1ADDFD | size=748 | section=9 | type=2
+Symbol: _ZN6CMBlur14MotionBlurOpenEP8RwCamera | value=0x2CF369 | size=4 | section=9 | type=2
+Symbol: _ZN7CCamera35StartTransitionWhenNotFinishedInterEs | value=0x3DB0FD | size=8 | section=9 | type=2
+Symbol: _Z15RsSetPresetViewP8RwCamerai | value=0x4D4631 | size=164 | section=9 | type=2
+Symbol: _ZN7CCamera18UpdateTargetEntityEv | value=0x3DDC61 | size=1068 | section=9 | type=2
+Symbol: _Z33CopyCameraRasterScanlineToTextureP8RwRasterijj | value=0x48220D | size=108 | section=9 | type=2
+Symbol: _ZN14RQRenderTarget6DeleteEPS_ | value=0x1D0BB1 | size=352 | section=9 | type=2
+Symbol: _ZN7CCamera22GetPositionAlongSplineEv | value=0x3DBA69 | size=6 | section=9 | type=2
+Symbol: _Z27emu_ShutdownAltRenderTargetv | value=0x1BCAB9 | size=200 | section=9 | type=2
+Symbol: _Z20RpClumpGetNumCamerasP7RpClump | value=0x213E7D | size=40 | section=9 | type=2
+Symbol: _ZN7CCamera16AvoidTheGeometryERK7CVectorS2_RS0_f | value=0x3D5445 | size=2160 | section=9 | type=2
+Symbol: _Z13TakeJPegPhotoP8RwCamera | value=0x3F572D | size=16 | section=9 | type=2
+Symbol: _ZN10CCollision27BuildCacheOfCameraCollisionEP10CColSphereS1_ | value=0x2DF775 | size=812 | section=9 | type=2
+Symbol: _Z23RwCameraSetFarClipPlaneP8RwCameraf | value=0x1D5B4D | size=148 | section=9 | type=2
+Symbol: glFramebufferRenderbuffer | value=0x0 | size=0 | section=0 | type=2
+Symbol: CameraRangeMinY | value=0xA1DC94 | size=4 | section=19 | type=1
+Symbol: _ZN13CShadowCamera21ApplyAlphaMapToRasterEv | value=0x5B7787 | size=84 | section=9 | type=2
+Symbol: _ZN7CCamera24Get_Just_Switched_StatusEv | value=0x3DB9AD | size=6 | section=9 | type=2
+Symbol: _ZN7CCamera14FinishCutsceneEv | value=0x3DB671 | size=76 | section=9 | type=2
+Symbol: _ZN7CCamera20SetCameraUpForMirrorEv | value=0x3DEE1D | size=368 | section=9 | type=2
+Symbol: _ZN7CCamera23ProcessVectorMoveLinearEv | value=0x3E1EAD | size=328 | section=9 | type=2
+Symbol: _ZN10CStreaming39DeleteRwObjectsBehindCameraInSectorListER8CPtrListi | value=0x2D65A1 | size=184 | section=9 | type=2
+Symbol: _Z15RwCameraDestroyP8RwCamera | value=0x1D5F21 | size=64 | section=9 | type=2
+Symbol: _Z19RpClumpRemoveCameraP7RpClumpP8RwCamera | value=0x21482D | size=48 | section=9 | type=2
+Symbol: _ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType | value=0x1D0791 | size=296 | section=9 | type=2
+Symbol: _ZN8CIdleCam18FinaliseIdleCameraEfff | value=0x3D4025 | size=624 | section=9 | type=2
+Symbol: _Z16RwCameraGetWorldPK8RwCamera | value=0x21E069 | size=16 | section=9 | type=2
+Symbol: _ZN7CCamera29CameraGenericModeSpecialCasesEP4CPed | value=0x3D245D | size=58 | section=9 | type=2
+Symbol: _ZN7CCamera31Enable1rstPersonCamCntrlsScriptEv | value=0x3DB5D1 | size=8 | section=9 | type=2
+Symbol: _ZN7CCamera27SetZoomValueFollowPedScriptEs | value=0x3E15F9 | size=32 | section=9 | type=2
+Symbol: _ZN13CShadowCamera12InvertRasterEv | value=0x5B7339 | size=218 | section=9 | type=2
+Symbol: _Z12RtTileRenderP8RwCameraiiiiPFS0_S0_iiPvEPFP7RwImageS5_iiS1_ES1_ | value=0x21200D | size=1292 | section=9 | type=2
+Symbol: _ZN7CCamera17IsTargetingActiveEv | value=0x3D9F05 | size=136 | section=9 | type=2
+Symbol: _Z12psGrabScreenP8RwCamera | value=0x5E4DCD | size=4 | section=9 | type=2
+Symbol: _Z12RsGrabScreenP8RwCamera | value=0x4D4E55 | size=4 | section=9 | type=2
+Symbol: _ZN10CCullZones19CurrentFlags_CameraE | value=0xA7D3A0 | size=4 | section=19 | type=1
+Symbol: _ZN13CShadowCamera17DrawOutlineBorderERK6RwRGBA | value=0x5B7415 | size=416 | section=9 | type=2
+Symbol: _Z24emu_ClearAltRenderTargetfff | value=0x1BBB09 | size=68 | section=9 | type=2
+Symbol: _ZN7CCameraD1Ev | value=0x3D6841 | size=84 | section=9 | type=2
+Symbol: _Z19GetCurrentCameraPadv | value=0x3BF291 | size=24 | section=9 | type=2
+Symbol: _Z19RpWorldRemoveCameraP7RpWorldP8RwCamera | value=0x21E029 | size=64 | section=9 | type=2
+Symbol: _Z17RwCameraEndUpdateP8RwCamera | value=0x1D5A95 | size=4 | section=9 | type=2
+Symbol: _ZN7CCamera17VectorTrackLinearEP7CVectorS1_fb | value=0x3E1B51 | size=92 | section=9 | type=2
+Symbol: _Z23RwCameraGetPluginOffsetj | value=0x1D5F0D | size=16 | section=9 | type=2
+Symbol: _Z13_rwCameraOpenPvii | value=0x1D5A19 | size=124 | section=9 | type=2
+Symbol: glFramebufferTexture2D | value=0x0 | size=0 | section=0 | type=2
+Symbol: _ZN7CCamera28ProcessObbeCinemaCameraPlaneEv | value=0x3DA00D | size=532 | section=9 | type=2
+Symbol: _ZN4Fx_c6UpdateEP8RwCameraf | value=0x363D91 | size=16 | section=9 | type=2
+Symbol: _ZN15CRealTimeShadow15GetShadowCameraEv | value=0x5B7F99 | size=4 | section=9 | type=2
+Symbol: _Z12CameraCreateiii | value=0x46F7CD | size=118 | section=9 | type=2
+Symbol: _ZN7CCamera4FadeEfs | value=0x3DB5E1 | size=144 | section=9 | type=2
+Symbol: _ZN14CGrassRenderer18SetGlobalCameraPosERK7CVector | value=0x2CD25D | size=24 | section=9 | type=2
+Symbol: _Z30RwCameraForAllSectorsInFrustumP8RwCameraPFP13RpWorldSectorS2_PvES3_ | value=0x21E649 | size=56 | section=9 | type=2
+Symbol: _Z10CameraSizeP8RwCameraP6RwRectff | value=0x5D325D | size=248 | section=9 | type=2
+Symbol: _ZN7CCamera27SetZoomValueCamStringScriptEs | value=0x3E1619 | size=116 | section=9 | type=2
+Symbol: _ZN7CCamera24ProcessVectorTrackLinearEv | value=0x3E1C65 | size=328 | section=9 | type=2
+Symbol: _ZN10CPlayerPed23UpdateCameraWeaponModesEP4CPad | value=0x4C6805 | size=124 | section=9 | type=2
+Symbol: _ZN7CCamera7RestoreEv | value=0x3D9D19 | size=352 | section=9 | type=2
+Symbol: _ZN6CMBlur16MotionBlurRenderEP8RwCamerajjjjij | value=0x2CF367 | size=2 | section=9 | type=2
+Symbol: _Z23RwCameraValidatePluginsPK8RwCamera | value=0x1D5F1D | size=4 | section=9 | type=2
+Symbol: _Z21emu_GetCameraPositionv | value=0x1C0685 | size=12 | section=9 | type=2
+Symbol: _ZN7CCamera13SetMotionBlurEiiiii | value=0x3D4AA9 | size=22 | section=9 | type=2
+Symbol: _ZN11CTheScripts34fCameraHeadingWhenPlayerIsAttachedE | value=0x819D8C | size=4 | section=19 | type=1
+Symbol: _ZN7CCamera28Find3rdPersonCamTargetVectorEf7CVectorRS0_S1_ | value=0x3DB729 | size=584 | section=9 | type=2
+Symbol: _ZN7CCamera19GetScreenFadeStatusEv | value=0x3DB9B5 | size=44 | section=9 | type=2
+Symbol: _ZN5CGame18ShutdownRenderWareEv | value=0x3F3659 | size=196 | section=9 | type=2
+Symbol: _Z19RwCameraStreamWritePK8RwCameraP8RwStream | value=0x1D4775 | size=212 | section=9 | type=2
+Symbol: _ZN7CCamera20GetCutsceneBarHeightEv | value=0x3DB591 | size=64 | section=9 | type=2
+Symbol: _ZN7CCamera27DontProcessObbeCinemaCameraEv | value=0x3DA9BD | size=16 | section=9 | type=2
+Symbol: TheCamera | value=0x951FA8 | size=3328 | section=19 | type=1
+Symbol: _ZN7CCameraD2Ev | value=0x3D6841 | size=84 | section=9 | type=2
+Symbol: _ZN13CShadowCameraD1Ev | value=0x5B6EE9 | size=14 | section=9 | type=2
+Symbol: _ZN7CCamera22m_f3rdPersonCHairMultXE | value=0x952CB0 | size=4 | section=19 | type=1
+Symbol: _Z20RpClumpForAllCamerasP7RpClumpPFP8RwCameraS2_PvES3_ | value=0x213EA5 | size=64 | section=9 | type=2
+Symbol: _Z18GetES2TargetFormatP14RQRenderTarget | value=0x1D000D | size=12 | section=9 | type=2
+Symbol: _ZN7CCamera15LoadPathSplinesEj | value=0x462BE9 | size=328 | section=9 | type=2
+Symbol: _ZN4CPad12CinemaCameraEv | value=0x3FC26D | size=22 | section=9 | type=2
+Symbol: _ZN11FxManager_c15CalcFrustumInfoEP8RwCamera | value=0x36D1B9 | size=320 | section=9 | type=2
+Symbol: _Z32RwCameraForAllClumpsNotInFrustumP8RwCameraiPv | value=0x21E7B9 | size=120 | section=9 | type=2
+Symbol: _ZN8CGarages21CameraShouldBeOutsideEv | value=0x3141B9 | size=16 | section=9 | type=2
+Symbol: _ZN7CCamera57SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAStringEP4CPed | value=0x3E143D | size=128 | section=9 | type=2
+Symbol: _ZN7CCamera16RenderMotionBlurEv | value=0x3E134F | size=48 | section=9 | type=2
+Symbol: _Z26CameraObscuredByWaterLevelv | value=0x3E12F9 | size=84 | section=9 | type=2
+Symbol: _Z25RwCameraFrustumTestSpherePK8RwCameraPK8RwSphere | value=0x1D5BE1 | size=400 | section=9 | type=2
+Symbol: _ZN7CCamera28ProcessObbeCinemaCameraTrainEv | value=0x3DA5FD | size=480 | section=9 | type=2
+Relevant symbols: 326
+
+
+========================================
+RELOCATION ANALYSIS
+========================================
+Relocation offset=0x660794 symbol=_Z26_rwOpenGLCameraBeginUpdatePvS_i type=2
+Relocation offset=0x66079C symbol=_Z24_rwOpenGLCameraEndUpdatePvS_i type=2
+Relocation offset=0x6607A4 symbol=_Z20_rwOpenGLCameraClearPvS_i type=2
+Relocation offset=0x6607AC symbol=_Z25_rwOpenGLRasterShowRasterPvS_i type=2
+Relocation offset=0x6607B4 symbol=_Z19_rwOpenGLRGBToPixelPvS_i type=2
+Relocation offset=0x6607BC symbol=_Z19_rwOpenGLPixelToRGBPvS_i type=2
+Relocation offset=0x6607C4 symbol=_Z23_rwOpenGLRasterSetImagePvS_i type=2
+Relocation offset=0x6607CC symbol=_Z23_rwOpenGLImageSetRasterPvS_i type=2
+Relocation offset=0x6607D4 symbol=_Z22_rwOpenGLRasterDestroyPvS_i type=2
+Relocation offset=0x6607DC symbol=_Z21_rwOpenGLRasterCreatePvS_i type=2
+Relocation offset=0x6607E4 symbol=_Z30_rwOpenGLImageFindRasterFormatPvS_i type=2
+Relocation offset=0x6607EC symbol=_Z25_rwOpenGLTextureSetRasterPvS_i type=2
+Relocation offset=0x6607F4 symbol=_Z19_rwOpenGLRasterLockPvS_i type=2
+Relocation offset=0x6607FC symbol=_Z21_rwOpenGLRasterUnlockPvS_i type=2
+Relocation offset=0x660804 symbol=_Z26_rwOpenGLRasterLockPalettePvS_i type=2
+Relocation offset=0x66080C symbol=_Z28_rwOpenGLRasterUnlockPalettePvS_i type=2
+Relocation offset=0x660814 symbol=_Z20_rwOpenGLRasterClearPvS_i type=2
+Relocation offset=0x66081C symbol=_Z24_rwOpenGLRasterClearRectPvS_i type=2
+Relocation offset=0x660824 symbol=_Z21_rwOpenGLRasterRenderPvS_i type=2
+Relocation offset=0x66082C symbol=_Z27_rwOpenGLRasterRenderScaledPvS_i type=2
+Relocation offset=0x660834 symbol=_Z25_rwOpenGLRasterRenderFastPvS_i type=2
+Relocation offset=0x66083C symbol=_Z25_rwOpenGLSetRasterContextPvS_i type=2
+Relocation offset=0x660844 symbol=_Z24_rwOpenGLRasterSubRasterPvS_i type=2
+Relocation offset=0x66084C symbol=_Z29_rwOpenGLNativeTextureGetSizePvS_i type=2
+Relocation offset=0x660854 symbol=_Z27_rwOpenGLNativeTextureWritePvS_i type=2
+Relocation offset=0x66085C symbol=_Z26_rwOpenGLNativeTextureReadPvS_i type=2
+Relocation offset=0x660864 symbol=_Z27_rwOpenGLRasterGetMipLevelsPvS_i type=2
+Relocation offset=0x660F3C symbol=alcIsRenderFormatSupportedSOFT type=2
+Relocation offset=0x660F44 symbol=alcRenderSamplesSOFT type=2
+Relocation offset=0x662010 symbol=_ZN7CEntity9PreRenderEv type=2
+Relocation offset=0x667C2C symbol=_ZN7CEntity9PreRenderEv type=2
+Relocation offset=0x667C90 symbol=_ZN7CEntity9PreRenderEv type=2
+Relocation offset=0x667D04 symbol=_ZN7CEntity9PreRenderEv type=2
+Relocation offset=0x667E24 symbol=_ZN7CEntity9PreRenderEv type=2
+Relocation offset=0x668BD4 symbol=_ZN7CEntity9PreRenderEv type=2
+Relocation offset=0x662014 symbol=_ZN7CEntity6RenderEv type=2
+Relocation offset=0x662078 symbol=_ZN7CEntity6RenderEv type=2
+Relocation offset=0x667C30 symbol=_ZN7CEntity6RenderEv type=2
+Relocation offset=0x667C94 symbol=_ZN7CEntity6RenderEv type=2
+Relocation offset=0x667D08 symbol=_ZN7CEntity6RenderEv type=2
+Relocation offset=0x667E28 symbol=_ZN7CEntity6RenderEv type=2
+Relocation offset=0x668BD8 symbol=_ZN7CEntity6RenderEv type=2
+Relocation offset=0x662074 symbol=_ZN17CAnimatedBuilding9PreRenderEv type=2
+Relocation offset=0x6625E4 symbol=_ZN10FlowScreen6RenderEi type=2
+Relocation offset=0x66261C symbol=_ZN10FlowScreen6RenderEi type=2
+Relocation offset=0x662654 symbol=_ZN10FlowScreen6RenderEi type=2
+Relocation offset=0x662AD4 symbol=_ZN10FlowScreen6RenderEi type=2
+Relocation offset=0x66268C symbol=_ZN16CharSelectScreen6RenderEi type=2
+Relocation offset=0x6626E8 symbol=_ZN16CharSelectScreen6RenderEi type=2
+Relocation offset=0x662880 symbol=_ZN16CharSelectScreen6RenderEi type=2
+Relocation offset=0x6628DC symbol=_ZN16CharSelectScreen6RenderEi type=2
+Relocation offset=0x6629C0 symbol=_ZN16CharSelectScreen6RenderEi type=2
+Relocation offset=0x662744 symbol=_ZN12SelectScreen6RenderEi type=2
+Relocation offset=0x6627A0 symbol=_ZN22KeyboardControlsScreen6RenderEi type=2
+Relocation offset=0x6627F8 symbol=_ZN22KeyboardControlsScreen24KeyboardMappingSelection6RenderEP12SelectScreen9CVector2DS3_f type=2
+Relocation offset=0x662824 symbol=_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f type=2
+Relocation offset=0x662BC0 symbol=_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f type=2
+Relocation offset=0x662C48 symbol=_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f type=2
+Relocation offset=0x662D2C symbol=_ZN12SelectScreen13MenuSelection6RenderEPS_9CVector2DS2_f type=2
+Relocation offset=0x662850 symbol=_ZN12SelectScreen16SettingSelection6RenderEPS_9CVector2DS2_f type=2
+Relocation offset=0x662938 symbol=_ZN11AudioScreen6RenderEi type=2
+Relocation offset=0x662990 symbol=_ZN11AudioScreen14RadioSelection6RenderEP12SelectScreen9CVector2DS3_f type=2
+Relocation offset=0x662A1C symbol=_ZN11StatsScreen6RenderEi type=2
+Relocation offset=0x662A78 symbol=_ZN11BriefScreen6RenderEi type=2
+Relocation offset=0x662B0C symbol=_ZN16SaveSelectScreen6RenderEi type=2
+Relocation offset=0x662B68 symbol=_ZN16SaveSelectScreen6RenderEi type=2
+Relocation offset=0x662BF0 symbol=_ZN16SaveSelectScreen6RenderEi type=2
+Relocation offset=0x662CD4 symbol=_ZN16SaveSelectScreen6RenderEi type=2
+Relocation offset=0x662C78 symbol=_ZN14DownloadScreen6RenderEi type=2
+Relocation offset=0x662D5C symbol=_ZN15CloudWaitScreen6RenderEi type=2
+Relocation offset=0x662DB8 symbol=_ZN11YesNoScreen6RenderEi type=2
+Relocation offset=0x662E14 symbol=_ZN18ConfirmationScreen6RenderEi type=2
+Relocation offset=0x6649B8 symbol=_ZN24CWidgetRegionPoolEnglishD0Ev type=2
+Relocation offset=0x6649BC symbol=_ZN24CWidgetRegionPoolEnglish7GetNameEv type=2
+Relocation offset=0x6649D4 symbol=_ZN24CWidgetRegionPoolEnglish15GetWidgetValue2EPfS0_ type=2
+Relocation offset=0x664A04 symbol=_ZN24CWidgetRegionPoolEnglish9IsTouchedEP9CVector2D type=2
+Relocation offset=0x6658E0 symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetED2Ev type=2
+Relocation offset=0x6658E4 symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetED0Ev type=2
+Relocation offset=0x6658E8 symbol=_ZNK22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE5CloneEv type=2
+Relocation offset=0x6658F4 symbol=_ZNK22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE11GetTaskTypeEv type=2
+Relocation offset=0x6658FC symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE13MakeAbortableEP4CPediPK6CEvent type=2
+Relocation offset=0x665900 symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE9SerializeEv type=2
+Relocation offset=0x665908 symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE17CreateNextSubTaskEP4CPed type=2
+Relocation offset=0x66590C symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE18CreateFirstSubTaskEP4CPed type=2
+Relocation offset=0x665910 symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE14ControlSubTaskEP4CPed type=2
+Relocation offset=0x665980 symbol=_ZN13FxEmitterBP_c6RenderEP8RwCamerajfh type=2
+Relocation offset=0x665A14 symbol=_ZN15FxInfoEmAngle_cD2Ev type=2
+Relocation offset=0x665A18 symbol=_ZN15FxInfoEmAngle_cD0Ev type=2
+Relocation offset=0x665A1C symbol=_ZN15FxInfoEmAngle_c4LoadEji type=2
+Relocation offset=0x665A20 symbol=_ZN15FxInfoEmAngle_c8GetValueEffffhPv type=2
+Relocation offset=0x665D78 symbol=_ZN17CEventGlobalGroupD0Ev type=2
+Relocation offset=0x6677F0 symbol=_ZN26CAEGlobalWeaponAudioEntity16UpdateParametersEP8CAESounds type=2
+Relocation offset=0x6679AC symbol=_ZN7CCameraD2Ev type=2
+Relocation offset=0x679BA0 symbol=_ZN7CCameraD2Ev type=21
+Relocation offset=0x6679B0 symbol=_ZN7CCameraD0Ev type=2
+Relocation offset=0x667D60 symbol=StatsGangList type=2
+Relocation offset=0x667E88 symbol=_ZN11CHandObject9PreRenderEv type=2
+Relocation offset=0x667E8C symbol=_ZN11CHandObject6RenderEv type=2
+Relocation offset=0x667EF0 symbol=_ZN7CObject9PreRenderEv type=2
+Relocation offset=0x667F58 symbol=_ZN7CObject9PreRenderEv type=2
+Relocation offset=0x667EF4 symbol=_ZN7CObject6RenderEv type=2
+Relocation offset=0x667F5C symbol=_ZN7CObject6RenderEv type=2
+Relocation offset=0x6684A4 symbol=_ZN7CObject6RenderEv type=2
+Relocation offset=0x6684A0 symbol=_ZN15CCutsceneObject9PreRenderEv type=2
+Relocation offset=0x668AEC symbol=_ZN4CPed9PreRenderEv type=2
+Relocation offset=0x668B60 symbol=_ZN4CPed9PreRenderEv type=2
+Relocation offset=0x668C38 symbol=_ZN4CPed9PreRenderEv type=2
+Relocation offset=0x668CB0 symbol=_ZN4CPed9PreRenderEv type=2
+Relocation offset=0x6692D0 symbol=_ZN4CPed9PreRenderEv type=2
+Relocation offset=0x668AF0 symbol=_ZN4CPed6RenderEv type=2
+Relocation offset=0x668B64 symbol=_ZN4CPed6RenderEv type=2
+Relocation offset=0x668C3C symbol=_ZN4CPed6RenderEv type=2
+Relocation offset=0x668CB4 symbol=_ZN4CPed6RenderEv type=2
+Relocation offset=0x6692D4 symbol=_ZN4CPed6RenderEv type=2
+Relocation offset=0x6693DC symbol=RsGlobal type=2
+Relocation offset=0x6693E0 symbol=RsGlobal type=2
+Relocation offset=0x6693E4 symbol=RsGlobal type=2
+Relocation offset=0x6693E8 symbol=RsGlobal type=2
+Relocation offset=0x6693EC symbol=RsGlobal type=2
+Relocation offset=0x6693F0 symbol=RsGlobal type=2
+Relocation offset=0x67910C symbol=RsGlobal type=21
+Relocation offset=0x669CA8 symbol=_ZN21CTaskSimpleDuckToggleD2Ev type=2
+Relocation offset=0x669CAC symbol=_ZN21CTaskSimpleDuckToggleD0Ev type=2
+Relocation offset=0x669CB0 symbol=_ZNK21CTaskSimpleDuckToggle5CloneEv type=2
+Relocation offset=0x669CBC symbol=_ZNK21CTaskSimpleDuckToggle11GetTaskTypeEv type=2
+Relocation offset=0x669CC4 symbol=_ZN21CTaskSimpleDuckToggle13MakeAbortableEP4CPediPK6CEvent type=2
+Relocation offset=0x669CC8 symbol=_ZN21CTaskSimpleDuckToggle9SerializeEv type=2
+Relocation offset=0x669CCC symbol=_ZN21CTaskSimpleDuckToggle10ProcessPedEP4CPed type=2
+Relocation offset=0x66A628 symbol=_ZN22CTaskComplexUseGogglesD2Ev type=2
+Relocation offset=0x66A62C symbol=_ZN22CTaskComplexUseGogglesD0Ev type=2
+Relocation offset=0x66A630 symbol=_ZNK22CTaskComplexUseGoggles5CloneEv type=2
+Relocation offset=0x66A63C symbol=_ZNK22CTaskComplexUseGoggles11GetTaskTypeEv type=2
+Relocation offset=0x66A644 symbol=_ZN22CTaskComplexUseGoggles13MakeAbortableEP4CPediPK6CEvent type=2
+Relocation offset=0x66A648 symbol=_ZN22CTaskComplexUseGoggles9SerializeEv type=2
+Relocation offset=0x66A650 symbol=_ZN22CTaskComplexUseGoggles17CreateNextSubTaskEP4CPed type=2
+Relocation offset=0x66A654 symbol=_ZN22CTaskComplexUseGoggles18CreateFirstSubTaskEP4CPed type=2
+Relocation offset=0x66A658 symbol=_ZN22CTaskComplexUseGoggles14ControlSubTaskEP4CPed type=2
+Relocation offset=0x66A7C0 symbol=_ZN33CTaskSimpleTogglePedThreatScannerD0Ev type=2
+Relocation offset=0x66A7C4 symbol=_ZNK33CTaskSimpleTogglePedThreatScanner5CloneEv type=2
+Relocation offset=0x66A7D0 symbol=_ZNK33CTaskSimpleTogglePedThreatScanner11GetTaskTypeEv type=2
+Relocation offset=0x66A7D8 symbol=_ZN33CTaskSimpleTogglePedThreatScanner13MakeAbortableEP4CPediPK6CEvent type=2
+Relocation offset=0x66A7DC symbol=_ZN33CTaskSimpleTogglePedThreatScanner9SerializeEv type=2
+Relocation offset=0x66A7E0 symbol=_ZN33CTaskSimpleTogglePedThreatScanner10ProcessPedEP4CPed type=2
+Relocation offset=0x66BD7C symbol=_ZN22CTaskComplexGangLeaderD2Ev type=2
+Relocation offset=0x66BD80 symbol=_ZN22CTaskComplexGangLeaderD0Ev type=2
+Relocation offset=0x66BD84 symbol=_ZNK22CTaskComplexGangLeader5CloneEv type=2
+Relocation offset=0x66BD90 symbol=_ZNK22CTaskComplexGangLeader11GetTaskTypeEv type=2
+Relocation offset=0x66BD98 symbol=_ZN22CTaskComplexGangLeader13MakeAbortableEP4CPediPK6CEvent type=2
+Relocation offset=0x66BDA4 symbol=_ZN22CTaskComplexGangLeader17CreateNextSubTaskEP4CPed type=2
+Relocation offset=0x66BDA8 symbol=_ZN22CTaskComplexGangLeader18CreateFirstSubTaskEP4CPed type=2
+Relocation offset=0x66BDAC symbol=_ZN22CTaskComplexGangLeader14ControlSubTaskEP4CPed type=2
+Relocation offset=0x66BDB0 symbol=_ZN22CTaskComplexGangLeader12ScanForStuffEP4CPed type=2
+Relocation offset=0x66D3D0 symbol=_ZNK41CEntitySeekPosCalculatorRadiusAngleOffset20ComputeEntitySeekPosERK4CPedRK7CEntityR7CVector type=2
+Relocation offset=0x66D6D0 symbol=_ZN11CAutomobile9PreRenderEv type=2
+Relocation offset=0x66D6D4 symbol=_ZN11CAutomobile6RenderEv type=2
+Relocation offset=0x66DCB8 symbol=_ZN11CAutomobile6RenderEv type=2
+Relocation offset=0x66DF08 symbol=_ZN11CAutomobile6RenderEv type=2
+Relocation offset=0x66E030 symbol=_ZN11CAutomobile6RenderEv type=2
+Relocation offset=0x66D700 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66DBBC symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66DCE4 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66DE0C symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66DF34 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66E05C symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66D714 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66DBD0 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66DCF8 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66DE20 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66DF48 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66E070 symbol=_ZNK11CAutomobile22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66D848 symbol=_ZN5CBike9PreRenderEv type=2
+Relocation offset=0x66D84C symbol=_ZN5CBike6RenderEv type=2
+Relocation offset=0x66D964 symbol=_ZN5CBike6RenderEv type=2
+Relocation offset=0x66D878 symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66D990 symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66DAA8 symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66E298 symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66D88C symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66D9A4 symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66DABC symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66E2AC symbol=_ZNK8CVehicle22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66D960 symbol=_ZN4CBmx9PreRenderEv type=2
+Relocation offset=0x66DA78 symbol=_ZN5CBoat9PreRenderEv type=2
+Relocation offset=0x66DA7C symbol=_ZN5CBoat6RenderEv type=2
+Relocation offset=0x66DB8C symbol=_ZN5CHeli9PreRenderEv type=2
+Relocation offset=0x66DB90 symbol=_ZN5CHeli6RenderEv type=2
+Relocation offset=0x66DCB4 symbol=_ZN13CMonsterTruck9PreRenderEv type=2
+Relocation offset=0x66DDDC symbol=_ZN6CPlane9PreRenderEv type=2
+Relocation offset=0x66DDE0 symbol=_ZN6CPlane6RenderEv type=2
+Relocation offset=0x66DF04 symbol=_ZN9CQuadBike9PreRenderEv type=2
+Relocation offset=0x66E02C symbol=_ZN8CTrailer9PreRenderEv type=2
+Relocation offset=0x66E154 symbol=_ZN6CTrain9PreRenderEv type=2
+Relocation offset=0x66E158 symbol=_ZN6CTrain6RenderEv type=2
+Relocation offset=0x66E184 symbol=_ZNK6CTrain22GetDooorAngleOpenRatioE6eDoors type=2
+Relocation offset=0x66E198 symbol=_ZNK6CTrain22GetDooorAngleOpenRatioEj type=2
+Relocation offset=0x66E268 symbol=_ZN8CVehicle9PreRenderEv type=2
+Relocation offset=0x66E26C symbol=_ZN8CVehicle6RenderEv type=2
+Relocation offset=0x675EE0 symbol=TempBufferRenderIndexList type=21
+Relocation offset=0x675FF8 symbol=_rpMatFXOpenGLEnvMapRender type=21
+Relocation offset=0x67600C symbol=_ZN9CRenderer17ms_fCameraHeadingE type=21
+Relocation offset=0x676054 symbol=_ZN11CWaterLevel12m_aTrianglesE type=21
+Relocation offset=0x6760A8 symbol=_ZN8CWeather8SunGlareE type=21
+Relocation offset=0x676108 symbol=textureCameraNormals type=21
+Relocation offset=0x676124 symbol=MI_FISH3SINGLE type=21
+Relocation offset=0x6B1490 symbol=MI_FISH3SINGLE type=2
+Relocation offset=0x67612C symbol=_ZN14LanguageScreen7EnglishEP12SelectScreeni type=21
+Relocation offset=0x676154 symbol=_ZN11CWaterLevel30m_QuadsAndTrianglesInEachBlockE type=21
+Relocation offset=0x6761B4 symbol=MI_SINGLESTREETLIGHTS3 type=21
+Relocation offset=0x6761C4 symbol=_ZN9CRenderer19ScanBigBuildingListEii type=21
+Relocation offset=0x676220 symbol=_ZN9CRenderer19ms_nNoOfVisibleLodsE type=21
+Relocation offset=0x676230 symbol=_ZN18CVisibilityPlugins23RenderAtomicWithAlphaCBEP8RpAtomicPv type=21
+Relocation offset=0x6762E0 symbol=gbBigWhiteDebugLightSwitchedOn type=21
+Relocation offset=0x676304 symbol=_ZTV21CTaskSimpleDuckToggle type=21
+Relocation offset=0x676338 symbol=_ZN18CVisibilityPlugins11RenderPedCBEP8RpAtomic type=21
+Relocation offset=0x6763B4 symbol=_ZN6CGlass11aGlassPanesE type=21
+Relocation offset=0x6763F8 symbol=_ZN8CMirrors20bRenderingReflectionE type=21
+Relocation offset=0x676484 symbol=_ZN9CRenderer18ms_aVisibleLodPtrsE type=21
+Relocation offset=0x6764DC symbol=_ZN9CRenderer24ms_bRenderOutsideTunnelsE type=21
+Relocation offset=0x6764E8 symbol=_ZN15CClumpModelInfo19SetAtomicRendererCBEP8RpAtomicPv type=21
+Relocation offset=0x67653C symbol=_ZN18CVisibilityPlugins14ms_pCameraPosnE type=21
+Relocation offset=0x67655C symbol=_ZN18CVisibilityPlugins19RenderWheelAtomicCBEP8RpAtomic type=21
+Relocation offset=0x6765EC symbol=_ZN14CGrassRenderer14m_vecCameraPosE type=21
+Relocation offset=0x676668 symbol=GLOBAL_FONT_SCALE type=21
+Relocation offset=0x6766B4 symbol=_Z14_rwCameraClosePvii type=21
+Relocation offset=0x6766E0 symbol=g_mob_configGlobals type=21
+Relocation offset=0x676760 symbol=_ZN9CRenderer25ScanSectorList_ListModelsEii type=21
+Relocation offset=0x6767B0 symbol=CameraRangeMinX type=21
+Relocation offset=0x676840 symbol=MI_FISH2SINGLE type=21
+Relocation offset=0x6B1464 symbol=MI_FISH2SINGLE type=2
+Relocation offset=0x676858 symbol=_ZN7CCamera20m_fMouseAccelHorzntlE type=21
+Relocation offset=0x67689C symbol=_ZN12RenderBuffer18VerticesToBeStoredE type=21
+Relocation offset=0x676984 symbol=_rwOpenGLNormalizeEnabled type=21
+Relocation offset=0x67699C symbol=MI_SINGLESTREETLIGHTS2 type=21
+Relocation offset=0x6769C0 symbol=_rwOpenGLVertexArrayEnabled type=21
+Relocation offset=0x676A38 symbol=_ZN18CTaskSimpleJetPack19LEG_SWING_MAX_ANGLEE type=21
+Relocation offset=0x676B2C symbol=_ZN9CRenderer23ms_aVisibleSuperLodPtrsE type=21
+Relocation offset=0x676B30 symbol=_ZN7CCamera21m_fMouseAccelVerticalE type=21
+Relocation offset=0x676C24 symbol=_Z30_rpMatFXOpenGLAllInOneRenderCBP10RwResEntryPvhj type=21
+Relocation offset=0x676C40 symbol=_ZN12RenderBuffer17IndicesToBeStoredE type=21
+Relocation offset=0x676C5C symbol=RpHAnimAtomicGlobals type=21
+Relocation offset=0x676C68 symbol=_ZN18CVisibilityPlugins12RenderAtomicEPvf type=21
+Relocation offset=0x676E14 symbol=_ZN11CTheScripts32NumberOfIntroRectanglesThisFrameE type=21
+Relocation offset=0x676E30 symbol=_ZN18CVisibilityPlugins28RenderVehicleLoDetailCB_BoatEP8RpAtomic type=21
+Relocation offset=0x676E84 symbol=_ZN17CVehicleModelInfo25SetAtomicRendererCB_TrainEP8RpAtomicPv type=21
+Relocation offset=0x676F04 symbol=_ZN15ES2RenderTarget10backBufferE type=21
+Relocation offset=0x676F4C symbol=_ZN14CCarFXRenderer19MaterialRemapDirtCBEP10RpMaterialPv type=21
+Relocation offset=0x676FA8 symbol=_ZN13CMonsterTruck20DUMPER_COL_ANGLEMULTE type=21
+Relocation offset=0x676FB0 symbol=emu_cameraPosition type=21
+Relocation offset=0x677040 symbol=_ZTV22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE type=21
+Relocation offset=0x677128 symbol=_rwOpenGLOpaqueBlack type=21
+Relocation offset=0x677150 symbol=_ZN11CWaterLevel22m_nNumOfWaterTrianglesE type=21
+Relocation offset=0x6771A0 symbol=CameraRangeMaxY type=21
+Relocation offset=0x6771B0 symbol=_ZN10C3dMarkers14m_angleDiamondE type=21
+Relocation offset=0x6771F8 symbol=_ZN9CRenderer23ms_nNoOfVisibleEntitiesE type=21
+Relocation offset=0x677210 symbol=AUTOGYRO_ROTORTILT_ANGLE type=21
+Relocation offset=0x677220 symbol=MI_SINGLESTREETLIGHTS1 type=21
+Relocation offset=0x6772B4 symbol=_ZN9CRenderer32ScanSectorList_ListModelsVisibleEii type=21
+Relocation offset=0x6773E4 symbol=_ZN11CTheScripts38fCameraHeadingStepWhenPlayerIsAttachedE type=21
+Relocation offset=0x6774D4 symbol=gLastFrameProcessedDWCineyCam type=21
+Relocation offset=0x67753C symbol=cameraTKList type=21
+Relocation offset=0x67759C symbol=_ZN9CRenderer16ms_fFarClipPlaneE type=21
+Relocation offset=0x6775F0 symbol=timeBeforeNextGangLoad type=21
+Relocation offset=0x6776A0 symbol=_ZN14CCarFXRenderer16ms_aDirtTexturesE type=21
+Relocation offset=0x6776E0 symbol=rqRenderer type=21
+Relocation offset=0x6776F0 symbol=MI_GLASS8 type=21
+Relocation offset=0x677720 symbol=_ZN18CVisibilityPlugins26RenderTrainHiDetailAlphaCBEP8RpAtomic type=21
+Relocation offset=0x67777C symbol=_ZN24CCustomCarEnvMapPipeline20CustomPipeInstanceCBEPvP24RxOpenGLMeshInstanceDataii type=21
+Relocation offset=0x677790 symbol=_ZTV41CEntitySeekPosCalculatorRadiusAngleOffset type=21
+Relocation offset=0x6777A4 symbol=_rwIm3DGlobals type=21
+Relocation offset=0x6777C4 symbol=_ZN11CWaterLevel33m_BlocksToBeRenderedOutsideWorldXE type=21
+Relocation offset=0x6777F0 symbol=_ZN18CVisibilityPlugins10ms_pCameraE type=21
+Relocation offset=0x677808 symbol=NoRenderTarget type=21
+Relocation offset=0x67781C symbol=gVehicleDistanceFromCamera type=21
+Relocation offset=0x677844 symbol=_ZN9CRenderer18ms_lowLodDistScaleE type=21
+Relocation offset=0x6778B0 symbol=_Z32_rxOpenGLDefaultAllInOneRenderCBP10RwResEntryPvhj type=21
+Relocation offset=0x6778B4 symbol=renderQueue type=21
+Relocation offset=0x6778BC symbol=_ZTV22CTaskComplexUseGoggles type=21
+Relocation offset=0x6778E0 symbol=_ZN10C3dMarkers17IgnoreRenderLimitE type=21
+Relocation offset=0x6778F4 symbol=_ZN9CRenderer21ms_aVisibleEntityPtrsE type=21
+Relocation offset=0x677954 symbol=_ZN18CVisibilityPlugins19RenderFadingClumpCBEP8RpAtomic type=21
+Relocation offset=0x677960 symbol=_Z30_rpSectorDefaultRenderCallBackP13RpWorldSector type=21
+Relocation offset=0x677980 symbol=dgGGlobals type=21
+Relocation offset=0x6779C8 symbol=_ZN12CPostEffects23m_RadiosityRenderPassesE type=21
+Relocation offset=0x6779EC symbol=_ZN17CVehicleModelInfo28SetAtomicRendererCB_RealHeliEP8RpAtomicPv type=21
+Relocation offset=0x677A3C symbol=_ZN8CCarCtrl26bCarsGeneratedAroundCameraE type=21
+Relocation offset=0x677A5C symbol=_ZTV33CTaskSimpleTogglePedThreatScanner type=21
+Relocation offset=0x677A70 symbol=_rpSkinGlobals type=21
+Relocation offset=0x677A78 symbol=_ZN18CVisibilityPlugins33RenderVehicleHiDetailAlphaCB_BoatEP8RpAtomic type=21
+Relocation offset=0x677BE4 symbol=_ZTV7CCamera type=21
+Relocation offset=0x677CB4 symbol=_ZN25CCustomBuildingDNPipeline18CustomPipeRenderCBEP10RwResEntryPvhj type=21
+Relocation offset=0x677CD4 symbol=GlobalColorDirty type=21
+Relocation offset=0x677DA0 symbol=gAllowScriptedFixedCameraCollision type=21
+Relocation offset=0x677E78 symbol=_ZN12CPostEffects23m_HeatHazeFXRenderSizeYE type=21
+Relocation offset=0x677F14 symbol=_ZN6CPools25ms_pPtrNodeSingleLinkPoolE type=21
+Relocation offset=0x678008 symbol=gpCrackedGlassTex type=21
+Relocation offset=0x678064 symbol=_rwOpenGLLightingEnabled type=21
+Relocation offset=0x6780A0 symbol=_ZN15CAEAudioUtility13m_sfLogLookupE type=21
+Relocation offset=0x6780B8 symbol=_rxPipelineGlobalsOffset type=21
+Relocation offset=0x678148 symbol=_ZN18CTaskSimpleJetPack18JETPACK_ANGLE_RATEE type=21
+Relocation offset=0x67821C symbol=_ZN14CGrassRenderer13m_windBendingE type=21
+Relocation offset=0x678238 symbol=renderHeight type=21
+Relocation offset=0x67830C symbol=PsGlobal type=21
+Relocation offset=0x67833C symbol=_ZN18CVisibilityPlugins12RenderEntityEPvf type=21
+Relocation offset=0x678404 symbol=_Z27AtomicDefaultRenderCallBackP8RpAtomic type=21
+Relocation offset=0x67840C symbol=nUsingWhichCamera type=21
+Relocation offset=0x678478 symbol=RpUVAnimMaterialGlobals type=21
+Relocation offset=0x678490 symbol=_rxExecCtxGlobal type=21
+Relocation offset=0x678544 symbol=_ZTV22CTaskComplexGangLeader type=21
+Relocation offset=0x67856C symbol=_ZN6CGlass16NumGlassEntitiesE type=21
+Relocation offset=0x678584 symbol=_ZN9CRenderer24ms_nNoOfVisibleSuperLodsE type=21
+Relocation offset=0x6785AC symbol=CentersWithTriangle type=21
+Relocation offset=0x6785CC symbol=gLastRadiusUsedInCollisionPreventionOfCamera type=21
+Relocation offset=0x6785D8 symbol=_ZN14RQRenderTarget8selectedE type=21
+Relocation offset=0x6785E0 symbol=_ZN9CRenderer21m_pFirstPersonVehicleE type=21
+Relocation offset=0x6785E4 symbol=_ZN7CClouds13ms_cameraRollE type=21
+Relocation offset=0x6785F8 symbol=_ZN9CRenderer28ScanSectorList_RequestModelsEii type=21
+Relocation offset=0x678678 symbol=_ZTV24CWidgetRegionPoolEnglish type=21
+Relocation offset=0x6786BC symbol=_Z22_rwRenderPipelineClosePvii type=21
+Relocation offset=0x6786D0 symbol=_ZTV15FxInfoEmAngle_c type=21
+Relocation offset=0x6787A4 symbol=_ZN9CRenderer17ms_pLodRenderListE type=21
+Relocation offset=0x678820 symbol=_ZN12CPostEffects23m_HeatHazeFXRenderSizeXE type=21
+Relocation offset=0x678824 symbol=_ZN18CVisibilityPlugins30RenderVehicleReallyLowDetailCBEP8RpAtomic type=21
+Relocation offset=0x678850 symbol=renderWidth type=21
+Relocation offset=0x678874 symbol=openglLightApplied type=21
+Relocation offset=0x6789C8 symbol=_ZN9CRenderer17ms_bRenderTunnelsE type=21
+Relocation offset=0x6789D4 symbol=CameraRangeMaxX type=21
+Relocation offset=0x678A04 symbol=_ZN11CWaterLevel35m_NumBlocksOutsideWorldToBeRenderedE type=21
+Relocation offset=0x678A10 symbol=_ZN7CCamera22m_f3rdPersonCHairMultYE type=21
+Relocation offset=0x678A84 symbol=_ZN11CWaterLevel33m_BlocksToBeRenderedOutsideWorldYE type=21
+Relocation offset=0x678AA4 symbol=_ZN18CVisibilityPlugins21RenderTrainHiDetailCBEP8RpAtomic type=21
+Relocation offset=0x678AD4 symbol=TOWTRUCK_ROT_ANGLE type=21
+Relocation offset=0x678AEC symbol=fAngleDist type=21
+Relocation offset=0x678AF4 symbol=_ZN6CGlass22apEntitiesToBeRenderedE type=21
+Relocation offset=0x678B4C symbol=GlobalColor type=21
+Relocation offset=0x678B88 symbol=_ZN9CRenderer23ms_aInVisibleEntityPtrsE type=21
+Relocation offset=0x678BF0 symbol=_ZN9CRenderer20ms_vecCameraPositionE type=21
+Relocation offset=0x678C2C symbol=_ZN17CVehicleModelInfo24SetAtomicRendererCB_BoatEP8RpAtomicPv type=21
+Relocation offset=0x678CB8 symbol=_rpMatFXOpenGLDualRender type=21
+Relocation offset=0x678CD8 symbol=_ZN14CGrassRenderer9m_farDistE type=21
+Relocation offset=0x678D40 symbol=_ZN9CRenderer14ScanSectorListEii type=21
+Relocation offset=0x678D7C symbol=_ZN18CVisibilityPlugins14RenderWeaponCBEP8RpAtomic type=21
+Relocation offset=0x678DB8 symbol=_ZN17CVehicleModelInfo30SetAtomicRendererCB_BigVehicleEP8RpAtomicPv type=21
+Relocation offset=0x678DEC symbol=AndroidEGLContext type=21
+Relocation offset=0x678E14 symbol=_ZN11CWaterLevel23m_QuadsAndTrianglesListE type=21
+Relocation offset=0x678EBC symbol=MI_GLASS1 type=21
+Relocation offset=0x678F00 symbol=MI_FISH1SINGLE type=21
+Relocation offset=0x6B1438 symbol=MI_FISH1SINGLE type=2
+Relocation offset=0x678F24 symbol=gGlobalSpeechContextNextPlayTime type=21
+Relocation offset=0x678FD4 symbol=_rpMatFXOpenGLUVAnimRender type=21
+Relocation offset=0x679018 symbol=_ZN9CRenderer12ms_bInTheSkyE type=21
+Relocation offset=0x67901C symbol=gLastCamDist type=21
+Relocation offset=0x679084 symbol=CameraRangeMinY type=21
+Relocation offset=0x67911C symbol=_ZN18CTaskSimpleJetPack16THRUST_MAX_ANGLEE type=21
+Relocation offset=0x679150 symbol=_ZN9CRenderer17m_loadingPriorityE type=21
+Relocation offset=0x67915C symbol=_ZN11CTheScripts15IntroRectanglesE type=21
+Relocation offset=0x679178 symbol=gLimitPrecisionOfBinarySearch type=21
+Relocation offset=0x6791A4 symbol=_ZN18CVisibilityPlugins28RenderVehicleHiDetailCB_BoatEP8RpAtomic type=21
+Relocation offset=0x6791A8 symbol=skipNonblendRender type=21
+Relocation offset=0x6791EC symbol=_ZN18CVisibilityPlugins33ms_vehicleLod0RenderMultiPassDistE type=21
+Relocation offset=0x679204 symbol=emu_cameraPositionDirty type=21
+Relocation offset=0x679218 symbol=_ZN18CVisibilityPlugins41RenderVehicleReallyLowDetailCB_BigVehicleEP8RpAtomic type=21
+Relocation offset=0x67921C symbol=_rwOpenGLTexCoordArrayEnabled type=21
+Relocation offset=0x679244 symbol=globalVM type=21
+Relocation offset=0x6792E8 symbol=_ZN5CFont11RenderStateE type=21
+Relocation offset=0x67933C symbol=_ZN17CEntryExitManager25ms_bBurglaryHousesEnabledE type=21
+Relocation offset=0x6793A4 symbol=openglAmbientLight type=21
+Relocation offset=0x6793A8 symbol=_rpMatFXOpenGLBumpMapRender type=21
+Relocation offset=0x6793BC symbol=_ZN9CRenderer25ms_nNoOfInVisibleEntitiesE type=21
+Relocation offset=0x6793E0 symbol=_ZN10CCullZones19CurrentFlags_CameraE type=21
+Relocation offset=0x6793E8 symbol=_ZN23CCustomBuildingPipeline18CustomPipeRenderCBEP10RwResEntryPvhj type=21
+Relocation offset=0x6793F0 symbol=USE_GUN_REQ_PISTOL_WHIP_ANGLE_TAN type=21
+Relocation offset=0x679448 symbol=_ZN18CVisibilityPlugins26RenderHeliTailRotorAlphaCBEP8RpAtomic type=21
+Relocation offset=0x6794F4 symbol=skipBlendRender type=21
+Relocation offset=0x679584 symbol=_ZN18CVisibilityPlugins28RenderVehicleHiDetailAlphaCBEP8RpAtomic type=21
+Relocation offset=0x6795D0 symbol=_ZTV17CEventGlobalGroup type=21
+Relocation offset=0x679600 symbol=_ZN14CGrassRenderer11m_closeDistE type=21
+Relocation offset=0x679668 symbol=_ZN18CVisibilityPlugins39RenderVehicleHiDetailAlphaCB_BigVehicleEP8RpAtomic type=21
+Relocation offset=0x679678 symbol=_Z13_rwCameraOpenPvii type=21
+Relocation offset=0x6796A8 symbol=gLightSurfProps type=21
+Relocation offset=0x679730 symbol=_ZN6CPlane21ANDROM_COL_ANGLE_MULTE type=21
+Relocation offset=0x679784 symbol=_rwOpenGLPrimConvTbl type=21
+Relocation offset=0x67981C symbol=_ZN24CCustomCarEnvMapPipeline18CustomPipeRenderCBEP10RwResEntryPvhj type=21
+Relocation offset=0x67983C symbol=_ZN15CTaskSimpleSwim21SWIM_DIVE_UNDER_ANGLEE type=21
+Relocation offset=0x67986C symbol=_ZN17CVehicleModelInfo19SetAtomicRendererCBEP8RpAtomicPv type=21
+Relocation offset=0x679918 symbol=_ZN8CShadows25ShadowsStoredToBeRenderedE type=21
+Relocation offset=0x679930 symbol=_ZN9CRenderer21ms_pLodDontRenderListE type=21
+Relocation offset=0x679A08 symbol=_Z40_rxOpenGLDefaultAllInOneAtomicLightingCBPv type=21
+Relocation offset=0x679AF4 symbol=_ZN11CTheScripts34fCameraHeadingWhenPlayerIsAttachedE type=21
+Relocation offset=0x679B4C symbol=_ZN9CRenderer15ms_lodDistScaleE type=21
+Relocation offset=0x679B8C symbol=TheCamera type=21
+Relocation offset=0x679BB4 symbol=_ZN18CVisibilityPlugins23RenderVehicleHiDetailCBEP8RpAtomic type=21
+Relocation offset=0x679C2C symbol=_rwOpenGLColorMaterialEnabled type=21
+Relocation offset=0x679C34 symbol=_ZN7CCamera22m_f3rdPersonCHairMultXE type=21
+Relocation offset=0x679C94 symbol=_ZN18CVisibilityPlugins34RenderVehicleHiDetailCB_BigVehicleEP8RpAtomic type=21
+Relocation offset=0x679CDC symbol=_ZN25CCustomBuildingDNPipeline20CustomPipeInstanceCBEPvP24RxOpenGLMeshInstanceDataii type=21
+Relocation offset=0x679D50 symbol=_rwOpenGLNormalArrayEnabled type=21
+Relocation offset=0x679E18 symbol=_ZN11CWaterLevel33m_ElementsOnQuadsAndTrianglesListE type=21
+Relocation offset=0x679F18 symbol=MI_PICKUP_CAMERA type=21
+Relocation offset=0x679F28 symbol=LogLevel type=21
+Relocation offset=0x679F48 symbol=_rwOpenGLColorArrayEnabled type=21
+Relocation offset=0x679F74 symbol=_ZTV26CAEGlobalWeaponAudioEntity type=21
+Relocation offset=0x679FB4 symbol=_rxHeapGlobal type=21
+Relocation offset=0x679FC4 symbol=_Z21_rwRenderPipelineOpenPvii type=21
+Relocation offset=0x679FCC symbol=_ZN7CWeapon24ms_fExtinguisherAimAngleE type=21
+Relocation offset=0x679FE8 symbol=_ZN18CVisibilityPlugins22RenderHeliRotorAlphaCBEP8RpAtomic type=21
+Relocation offset=0x67A068 symbol=_Z15_rwOpenGLSystemiPvS_i type=2
+Relocation offset=0x67A074 symbol=_Z23_rwOpenGLSetRenderState13RwRenderStatePv type=2
+Relocation offset=0x67A078 symbol=_Z23_rwOpenGLGetRenderState13RwRenderStatePv type=2
+Relocation offset=0x683C5C symbol=_Z34_rxOpenGLDefaultAtomicAllInOneNodeP14RxPipelineNodePK19RxPipelineNodeParam type=2
+Relocation offset=0x683C6C symbol=_Z29_rxOpenGLAllInOnePipelineTermP14RxPipelineNode type=2
+Relocation offset=0x683CD0 symbol=_Z29_rxOpenGLAllInOnePipelineTermP14RxPipelineNode type=2
+Relocation offset=0x6855FC symbol=_Z12NVDefaultLog11ENVLogLevelPKcS1_S1_z type=2
+Relocation offset=0x685600 symbol=_Z19NVDefaultLogMessage11ENVLogLevelPKcS1_S1_ type=2
+Relocation offset=0x6861A0 symbol=_ZN6CCheat25TogglePlayerInvincibilityEv type=2
+Relocation offset=0x6861A4 symbol=_ZN6CCheat21ToggleShowTapToTargetEv type=2
+Relocation offset=0x6861A8 symbol=_ZN6CCheat19ToggleShowTargetingEv type=2
+Relocation offset=0x686250 symbol=_ZN6CCheat13GangLandCheatEv type=2
+Relocation offset=0x66E504 symbol=_Z14_rwOpenGLClosev type=22
+Relocation offset=0x66E514 symbol=_ZN8CShadows23StoreShadowToBeRenderedEhP7CVectorffffshhh type=22
+Relocation offset=0x66E520 symbol=_ZN8CMirrors27BuildCameraMatrixForScreensEP7CMatrix type=22
+Relocation offset=0x66E674 symbol=glClearStencil type=22
+Relocation offset=0x66E684 symbol=_ZN7CCamera39DealWithMirrorBeforeConstructRenderListEb7CVectorfP7CMatrix type=22
+Relocation offset=0x66E6A8 symbol=_Z15emu_glGetFloatvjPf type=22
+Relocation offset=0x66E6C8 symbol=_ZN7CCamera24DrawBordersForWideScreenEv type=22
+Relocation offset=0x66E7A8 symbol=_ZN23CAECollisionAudioEntity25ReportGlassCollisionEventEiR7CVectorj type=22
+Relocation offset=0x66E7B0 symbol=_Z23emu_glPushAndLoadMatrixPf type=22
+Relocation offset=0x66E848 symbol=_Z26_rpOpenGLLightPluginAttachv type=22
+Relocation offset=0x66E854 symbol=_ZN7CCamera9GetFadingEv type=22
+Relocation offset=0x66E884 symbol=_ZN18CVisibilityPlugins20RenderFadingEntitiesEv type=22
+Relocation offset=0x66E8E8 symbol=_ZN15FxInfoManager_c17ProcessRenderInfoEffffhP12RenderInfo_t type=22
+Relocation offset=0x66E91C symbol=glGetShaderiv type=22
+Relocation offset=0x66E940 symbol=_Z21_rwOpenGLLightsEnablei type=22
+Relocation offset=0x66E944 symbol=glDisableVertexAttribArray type=22
+Relocation offset=0x66E968 symbol=_ZN10CCollision23CalculateTrianglePlanesEP9CColModel type=22
+Relocation offset=0x66E990 symbol=_Z36RxNodeDefinitionGetOpenGLImmInstancev type=22
+Relocation offset=0x66E9EC symbol=glScissor type=22
+Relocation offset=0x66EA00 symbol=glDrawArrays type=22
+Relocation offset=0x66EA04 symbol=_ZN11CWaterLevel27RenderDetailedSeaBedSegmentEiiffff type=22
+Relocation offset=0x66EA4C symbol=_Z19psCameraBeginUpdateP8RwCamera type=22
+Relocation offset=0x66EA68 symbol=_ZN7CCamera20CameraColDetAndReactEP7CVectorS1_ type=22
+Relocation offset=0x66EAB0 symbol=_ZN7CCamera21TakeControlWithSplineEs type=22
+Relocation offset=0x66EAD8 symbol=_ZN7CCamera25TakeControlAttachToEntityEP7CEntityS1_R7CVectorS3_fsi type=22
+Relocation offset=0x66EAF0 symbol=_ZN6CGlass6UpdateEv type=22
+Relocation offset=0x66EB38 symbol=_Z22RwCameraRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE type=22
+Relocation offset=0x66EBB8 symbol=_ZN6CGlass4InitEv type=22
+Relocation offset=0x66EBDC symbol=_Z16emu_glClearColorffff type=22
+Relocation offset=0x66EBE4 symbol=_Z18psCameraShowRasterP8RwCamera type=22
+Relocation offset=0x66EC08 symbol=_ZN7CCamera15StartTransitionEs type=22
+Relocation offset=0x66EC44 symbol=_ZN9CRenderer21SetupEntityVisibilityEP7CEntityRf type=22
+Relocation offset=0x66ECC0 symbol=_ZN7CCamera28GetLookingForwardFirstPersonEv type=22
+Relocation offset=0x66ECE4 symbol=_ZN6CWorld51FindObjectsIntersectingAngledCollisionBoxSectorListER8CPtrListRK4CBoxRK7CMatrixRK7CVectorPssPP7CEntity type=22
+Relocation offset=0x66ED4C symbol=_ZN7CCamera30InitialiseScriptableComponentsEv type=22
+Relocation offset=0x66ED70 symbol=glDepthFunc type=22
+Relocation offset=0x66ED78 symbol=_ZN7CCamera20UpdateSoundDistancesEv type=22
+Relocation offset=0x66ED84 symbol=_ZN14CCarFXRenderer21InitialiseDirtTextureEv type=22
+Relocation offset=0x66EDBC symbol=_ZN9CRenderer9ScanWorldEv type=22
+Relocation offset=0x66EDC4 symbol=_ZN9CRenderer24RenderFirstPersonVehicleEv type=22
+Relocation offset=0x66EDCC symbol=_ZN19CAEAudioEnvironment27GetPositionRelativeToCameraEP7CVectorS1_ type=22
+Relocation offset=0x66EDF0 symbol=_ZN9CPathFind28CalcDistToAnyConnectingLinksEP9CPathNode7CVector type=22
+Relocation offset=0x66EE08 symbol=_ZN17CEventGlobalGroup16AddEventsToGroupEP9CPedGroup type=22
+Relocation offset=0x66EE3C symbol=_Z28RwIm2DRenderPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexi type=22
+Relocation offset=0x66EEB4 symbol=_Z37RxOpenGLAllInOneSetReinstanceCallBackP14RxPipelineNodePFiPvP10RwResEntryPK12RpMeshHeaderiPFiS1_P24RxOpenGLMeshInstanceDataiiEE type=22
+Relocation offset=0x66EEC0 symbol=_Z30_rwOpenGLSetInitialRenderStatev type=22
+Relocation offset=0x66EF1C symbol=_ZN7CCamera24ApplyVehicleCameraTweaksEP8CVehicle type=22
+Relocation offset=0x66EF34 symbol=_ZN7CCamera11TakeControlEP7CEntityssi type=22
+Relocation offset=0x66EF6C symbol=_ZN7CCamera19TakeControlNoEntityERK7CVectorsi type=22
+Relocation offset=0x66EF70 symbol=_ZN9CRenderer16RenderOneNonRoadEP7CEntity type=22
+Relocation offset=0x66EF74 symbol=_Z30_rwOpenGLNativeTextureReadD3D9PvS_ type=22
+Relocation offset=0x66F008 symbol=_ZN9CPhysical15AddToMovingListEv type=22
+Relocation offset=0x66F094 symbol=_ZN14CCollisionData23CalculateTrianglePlanesEv type=22
+Relocation offset=0x66F160 symbol=_ZN14CCarFXRenderer37SetCustomFXAtomicRenderPipelinesVMICBEP8RpAtomicPv type=22
+Relocation offset=0x66F170 symbol=_ZN12CPostEffects28ImmediateModeRenderStatesSetEv type=22
+Relocation offset=0x66F1B8 symbol=_Z11RenderSceneb type=22
+Relocation offset=0x66F22C symbol=_ZN17CFallingGlassPane6UpdateEv type=22
+Relocation offset=0x66F260 symbol=_ZN9CRenderer19ConstructRenderListEv type=22
+Relocation offset=0x66F2B4 symbol=_ZN11CTheScripts21DrawDebugAngledSquareEffffffff type=22
+Relocation offset=0x66F2BC symbol=_ZN7CCamera21CalculateGroundHeightEj type=22
+Relocation offset=0x66F2D0 symbol=_ZN5CGame20InitialiseRenderWareEv type=22
+Relocation offset=0x66F324 symbol=_ZN7CCamera24RestoreCameraAfterMirrorEv type=22
+Relocation offset=0x66F350 symbol=_ZN10CCollision15DistAlongLine2DEffffff type=22
+Relocation offset=0x66F3B4 symbol=_ZN8CVehicle6RenderEv type=22
+Relocation offset=0x66F3C4 symbol=_ZN15CWidgetHelpText10RenderStatEffbf type=22
+Relocation offset=0x66F3D0 symbol=_ZN10CSkidmarks6RenderEv type=22
+Relocation offset=0x66F3E8 symbol=_ZN11CWaterLevel25FillQuadsAndTrianglesListEv type=22
+Relocation offset=0x66F3F0 symbol=_ZN14CCarFXRenderer20SetFxEnvMapLightMultEf type=22
+Relocation offset=0x66F408 symbol=glVertexAttrib4fv type=22
+Relocation offset=0x66F474 symbol=_ZN7CCamera49SetCameraDirectlyInFrontForFollowPed_CamOnAStringEv type=22
+Relocation offset=0x66F490 symbol=_ZN8CVehicle9PreRenderEv type=22
+Relocation offset=0x66F494 symbol=glRenderbufferStorage type=22
+Relocation offset=0x66F4B8 symbol=_Z18RwCameraShowRasterP8RwCameraPvj type=22
+Relocation offset=0x66F4C0 symbol=_ZN5CRope6RenderEv type=22
+Relocation offset=0x66F4D0 symbol=_ZN7CCamera18GetGameCamPositionEv type=22
+Relocation offset=0x66F514 symbol=_ZNK10CPlayerPed30DrawTriangleForMouseRecruitPedEv type=22
+Relocation offset=0x66F548 symbol=_Z21emu_IsAltRenderTargetv type=22
+Relocation offset=0x66F594 symbol=_ZN7CCamera26SetCamPositionForFixedModeERK7CVectorS2_ type=22
+Relocation offset=0x66F5AC symbol=_ZN18CCustomRoadsignMgr20RenderRoadsignAtomicEP8RpAtomicRK7CVector type=22
+Relocation offset=0x66F63C symbol=_ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_ type=22
+Relocation offset=0x66F648 symbol=_ZN14RQRenderTarget8ViewportEiijj type=22
+Relocation offset=0x66F688 symbol=_ZN8CVehicle23AddSingleWheelParticlesE11tWheelStatejffP9CColPointP7CVectorfijPbj type=22
+Relocation offset=0x66F6C8 symbol=_ZN10MobileMenu15PrepareToRenderEv type=22
+Relocation offset=0x66F750 symbol=_Z22_rwOpenGLApplyRwMatrixP11RwMatrixTag type=22
+Relocation offset=0x66F758 symbol=_Z26emu_BindShadowRenderTargetv type=22
+Relocation offset=0x66F764 symbol=_ZN7CEntity6RenderEv type=22
+Relocation offset=0x66F7A0 symbol=_ZNK30CTaskComplexKillPedOnFootArmed23IsPedInLeaderFiringLineEP4CPed type=22
+Relocation offset=0x66F7A8 symbol=glGetProgramInfoLog type=22
+Relocation offset=0x66F7C0 symbol=glUniformMatrix3fv type=22
+Relocation offset=0x66F800 symbol=_Z13_rwOpenGLOpenv type=22
+Relocation offset=0x66F810 symbol=_ZN9CSprite2d14SetRenderStateEv type=22
+Relocation offset=0x66F828 symbol=_Z18emu_glLightModelfvjPKf type=22
+Relocation offset=0x66F868 symbol=_ZN10CSpecialFX6RenderEv type=22
+Relocation offset=0x66F900 symbol=_Z23emu_SwapAltRenderTargetv type=22
+Relocation offset=0x66F968 symbol=glTexParameteri type=22
+Relocation offset=0x66F9C0 symbol=_Z16RwIm3DRenderLineii type=22
+Relocation offset=0x66F9FC symbol=_ZN7CSprite27RenderOneXLUSprite_TriangleEfffffffhhhsfh type=22
+Relocation offset=0x66FA24 symbol=glDeleteBuffers type=22
+Relocation offset=0x66FAB0 symbol=_ZN7CCamera35SetParametersForScriptInterpolationEffj type=22
+Relocation offset=0x66FAB8 symbol=_Z11emu_glBeginj type=22
+Relocation offset=0x66FAF0 symbol=_ZN11FxManager_c6UpdateEP8RwCameraf type=22
+Relocation offset=0x66FB1C symbol=_ZN12SelectScreen6RenderEi type=22
+Relocation offset=0x66FB20 symbol=glGenRenderbuffers type=22
+Relocation offset=0x66FB5C symbol=_Z19GetGlobalColorDirtyv type=22
+Relocation offset=0x66FBE0 symbol=_Z22emu_SetRenderingSpherePfh type=22
+Relocation offset=0x66FBF0 symbol=_ZN8CMirrors16RenderReflBufferEb type=22
+Relocation offset=0x66FC08 symbol=_ZN7CCamera16ProcessMusicFadeEv type=22
+Relocation offset=0x66FC1C symbol=_ZN7CCamera14SetToSphereMapEf type=22
+Relocation offset=0x66FC38 symbol=_Z15emu_glVertex3fvPKf type=22
+Relocation offset=0x66FCF4 symbol=_ZN13CQuadTreeNode14GetAllMatchingERK9CVector2DR18CPtrListSingleLink type=22
+Relocation offset=0x66FD64 symbol=_ZN11CTheScripts28HighlightImportantAngledAreaEjfffffffff type=22
+Relocation offset=0x66FD84 symbol=_ZN9CPhysical20RemoveFromMovingListEv type=22
+Relocation offset=0x66FD9C symbol=_Z34_rpMatFXOpenGLAtomicPipelineCreatev type=22
+Relocation offset=0x66FDA4 symbol=_ZN14CGrassRenderer13DrawTriPlantsEP10PPTriPlantiPP8RpAtomicP11RwMatrixTag type=22
+Relocation offset=0x66FDD4 symbol=_ZN10CCollision16TestLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlane type=22
+Relocation offset=0x66FDFC symbol=_Z19_rwOpenGLLightsOpenv type=22
+Relocation offset=0x66FE00 symbol=_ZN14SurfaceInfos_c7IsGlassEj type=22
+Relocation offset=0x66FE10 symbol=_ZN8CCoronas19RenderSunReflectionEv type=22
+Relocation offset=0x66FE20 symbol=_ZN11CWaterLevel24RenderFlatWaterRectangleEiiii7CRenParS0_S0_S0_ type=22
+Relocation offset=0x66FE48 symbol=_ZN10CCollision24CheckCameraCollisionPedsEiiP7CVectorS1_Pf type=22
+Relocation offset=0x66FE88 symbol=_ZN13CShadowCamera18ShadowRasterRenderEP5RwV2d type=22
+Relocation offset=0x66FE98 symbol=glCreateShader type=22
+Relocation offset=0x66FED4 symbol=_Z17emu_glEndInternalv type=22
+Relocation offset=0x66FF18 symbol=_Z18RsCameraShowRasterP8RwCamera type=22
+Relocation offset=0x66FF2C symbol=_ZN11CWaterLevel15RenderBoatWakesEv type=22
+Relocation offset=0x66FF30 symbol=_ZN14CCarFXRenderer22IsCCPCPipelineAttachedEP8RpAtomic type=22
+Relocation offset=0x66FF34 symbol=_ZN6CGlass6RenderEv type=22
+Relocation offset=0x66FF3C symbol=glCheckFramebufferStatus type=22
+Relocation offset=0x66FF58 symbol=glCompileShader type=22
+Relocation offset=0x66FF60 symbol=_ZN14CAdjustableHUD6ToggleEv type=22
+Relocation offset=0x66FF88 symbol=_ZN15ProcObjectMan_c20ProcessTriangleAddedEP12CPlantLocTri type=22
+Relocation offset=0x66FF8C symbol=_Z35RxOpenGLAllInOneSetInstanceCallBackP14RxPipelineNodePFiPvP24RxOpenGLMeshInstanceDataiiE type=22
+Relocation offset=0x66FFFC symbol=_Z16_rwGLHandleBlendP8RwRaster type=22
+Relocation offset=0x670030 symbol=_ZN4CPad26GetForceCameraBehindPlayerEv type=22
+Relocation offset=0x670038 symbol=_ZN5CFont12RenderStringEffPtS0_f type=22
+Relocation offset=0x670080 symbol=_ZN7CCamera17SetColVarsVehicleEii type=22
+Relocation offset=0x670094 symbol=glDepthMask type=22
+Relocation offset=0x670180 symbol=_ZN22CTaskComplexUseGogglesC1Ev type=22
+Relocation offset=0x6701A4 symbol=_ZN14CGrassRenderer10InitialiseEv type=22
+Relocation offset=0x6701CC symbol=_Z45GetNearestDistanceOfPedSphereToCameraNearClipP4CPed type=22
+Relocation offset=0x67021C symbol=_ZN11CWaterLevel29SplitWaterRectangleAlongXLineEiiiii7CRenParS0_S0_S0_ type=22
+Relocation offset=0x67027C symbol=_ZN9CPlantMgr28PreUpdateOnceForNewCameraPosERK7CVector type=22
+Relocation offset=0x67028C symbol=_ZN11CWaterLevel29SplitWaterRectangleAlongYLineEiiiii7CRenParS0_S0_S0_ type=22
+Relocation offset=0x6702CC symbol=_ZN23CCustomBuildingRenderer8ShutdownEv type=22
+Relocation offset=0x6702E4 symbol=_ZN6CGlass18RenderHiLightPolysEv type=22
+Relocation offset=0x670300 symbol=_ZN19CAEAudioEnvironment27GetPositionRelativeToCameraEP7CVectorP10CPlaceable type=22
+Relocation offset=0x670308 symbol=_ZN8CVehicle24GetPlaneGunsAutoAimAngleEv type=22
+Relocation offset=0x670328 symbol=_ZN4CPad27CycleCameraModeDownJustDownEv type=22
+Relocation offset=0x670354 symbol=_ZN14CCarFXRenderer15RegisterPluginsEv type=22
+Relocation offset=0x670364 symbol=_ZN18CVisibilityPlugins29GetDotProductWithCameraVectorEP11RwMatrixTagS1_j type=22
+Relocation offset=0x6703BC symbol=_ZN6CGlass21CarWindscreenShattersEP8CVehicleb type=22
+Relocation offset=0x6703C0 symbol=_Z9emu_glEndv type=22
+Relocation offset=0x6703C8 symbol=_ZN7CCamera20SetCamCutSceneOffSetERK7CVector type=22
+Relocation offset=0x6703E0 symbol=_ZN18CVisibilityPlugins27RenderReallyDrawLastObjectsEv type=22
+Relocation offset=0x670448 symbol=_ZN7CCamera26ProcessObbeCinemaCameraCarEv type=22
+Relocation offset=0x670468 symbol=_Z23RwIm3DSetRenderPipelineP10RxPipeline15RwPrimitiveType type=22
+Relocation offset=0x670490 symbol=_ZN8CCoronas6RenderEv type=22
+Relocation offset=0x6704B0 symbol=_Z14RwCameraCreatev type=22
+Relocation offset=0x67051C symbol=_Z15emu_glColor4ubvPKh type=22
+Relocation offset=0x670534 symbol=_Z24JPegCompressScreenToFileP8RwCameraPKc type=22
+Relocation offset=0x67053C symbol=_Z35RwIm2DRenderIndexedPrimitive_BUGFIX15RwPrimitiveTypeP14RwOpenGLVertexiPti type=22
+Relocation offset=0x67054C symbol=_ZN22CTaskComplexGangLeaderC1EP9CPedGroup type=22
+Relocation offset=0x670574 symbol=glBindAttribLocation type=22
+Relocation offset=0x670580 symbol=glTexParameterf type=22
+Relocation offset=0x67058C symbol=_ZN8CPickups16RenderPickUpTextEv type=22
+Relocation offset=0x6705AC symbol=_ZN11CPlaneTrail6RenderEf type=22
+Relocation offset=0x6705B0 symbol=_Z19emu_glColorMaterialjj type=22
+Relocation offset=0x6705BC symbol=_Z21RwCameraSetViewWindowP8RwCameraPK5RwV2d type=22
+Relocation offset=0x6705F8 symbol=_ZN26CAEGlobalWeaponAudioEntity13AddAudioEventEi11eWeaponTypeP9CPhysical type=22
+Relocation offset=0x670600 symbol=_Z12emu_glLightfjjf type=22
+Relocation offset=0x670638 symbol=glBindBuffer type=22
+Relocation offset=0x67069C symbol=_ZN7CCamera18SetMotionBlurAlphaEi type=22
+Relocation offset=0x6706B0 symbol=_Z21RwCameraStreamGetSizePK8RwCamera type=22
+Relocation offset=0x6706B8 symbol=_ZN14CGrassRenderer18SetCurrentScanCodeEt type=22
+Relocation offset=0x6706F8 symbol=_ZN7CCamera24Using1stPersonWeaponModeEv type=22
+Relocation offset=0x670744 symbol=_ZN7CCamera24ConeCastCollisionResolveEP7CVectorS1_S1_ffPf type=22
+Relocation offset=0x670748 symbol=_ZN18CTaskSimpleJetPack13RenderJetPackEP4CPed type=22
+Relocation offset=0x6707A0 symbol=_ZN7CCamera17SetNearClipScriptEf type=22
+Relocation offset=0x6707C4 symbol=_ZN22TextureDatabaseRuntime24MarkTexturesAsUnrenderedEv type=22
+Relocation offset=0x670804 symbol=glUniformMatrix4fv type=22
+Relocation offset=0x670854 symbol=_Z21emu_SetCameraPositionPf type=22
+Relocation offset=0x670878 symbol=_Z21RwCameraSetViewOffsetP8RwCameraPK5RwV2d type=22
+Relocation offset=0x6708A0 symbol=glEnableVertexAttribArray type=22
+Relocation offset=0x6708B8 symbol=glBindFramebuffer type=22
+Relocation offset=0x6708BC symbol=_Z13RwCameraClearP8RwCameraP6RwRGBAi type=22
+Relocation offset=0x6708F0 symbol=_ZN7CCamera17IsTargetingActiveEP10CPlayerPed type=22
+Relocation offset=0x6709F0 symbol=_Z27_rwOpenGLIm2DSetVertexFuncsiii type=22
+Relocation offset=0x670A30 symbol=_ZN9CSprite2d18RenderVertexBufferEv type=22
+Relocation offset=0x670A50 symbol=_ZN7CCamera7LerpFOVEfffb type=22
+Relocation offset=0x670A68 symbol=_Z30_rwOpenGLGetEngineWindowHeightv type=22
+Relocation offset=0x670A7C symbol=_ZN7CClouds14RenderSkyPolysEv type=22
+Relocation offset=0x670AE0 symbol=_Z34RxOpenGLAllInOneSetInstanceDLandVAP14RxPipelineNodei type=22
+Relocation offset=0x670AFC symbol=_ZN15ProcObjectMan_c22ProcessTriangleRemovedEP12CPlantLocTri type=22
+Relocation offset=0x670B64 symbol=glGenBuffers type=22
+Relocation offset=0x670BBC symbol=_ZN12FxSystemBP_c6RenderEP8RwCamerafh type=22
+Relocation offset=0x670BC4 symbol=_ZN12CWidgetWager13RenderRowTextEPtS0_5CRectif type=22
+Relocation offset=0x670BD4 symbol=_Z13RenderEffectsv type=22
+Relocation offset=0x670C20 symbol=_ZN11CWaterLevel19RenderWaterTriangleEii7CRenPariiS0_iiS0_ type=22
+Relocation offset=0x670C4C symbol=_ZN7CCameraC2Ev type=22
+Relocation offset=0x670C50 symbol=_ZN7CCamera48SetCameraDirectlyBehindForFollowPed_CamOnAStringEv type=22
+Relocation offset=0x670C9C symbol=_Z24RwCameraSetNearClipPlaneP8RwCameraf type=22
+Relocation offset=0x670CAC symbol=_Z30_rwOpenGLGetEngineZBufferDepthv type=22
+Relocation offset=0x670CB0 symbol=_ZN11CWaterLevel39RenderHighDetailWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_iiiii type=22
+Relocation offset=0x670CD8 symbol=_Z21RwCameraSetProjectionP8RwCamera18RwCameraProjection type=22
+Relocation offset=0x670D40 symbol=_ZN12CPointLights15RenderFogEffectEv type=22
+Relocation offset=0x670D54 symbol=_ZN14CCarFXRenderer23CustomCarPipeClumpSetupEP7RpClump type=22
+Relocation offset=0x670D60 symbol=_ZN9CMessages18GetGxtStringLengthEPt type=22
+Relocation offset=0x670D7C symbol=_ZN7CCamera24GetLookingLRBFirstPersonEv type=22
+Relocation offset=0x670DA8 symbol=_ZN10FxSystem_c6UpdateEP8RwCameraf type=22
+Relocation offset=0x670E00 symbol=_Z16TestForThisAnglefP7CVectorS0_S0_S0_S0_S0_S0_S0_fffb type=22
+Relocation offset=0x670E40 symbol=_Z30wrapped_glCompressedTexImage2DRP9RQTextureijiiiPKvb type=22
+Relocation offset=0x670E5C symbol=glDisable type=22
+Relocation offset=0x670E74 symbol=_ZN7CCamera27ProcessObbeCinemaCameraHeliEv type=22
+Relocation offset=0x670E90 symbol=_ZN18CVisibilityPlugins18RenderAlphaAtomicsEv type=22
+Relocation offset=0x670E98 symbol=_ZN20CTaskComplexEnterCar21GetCameraAvoidVehicleEv type=22
+Relocation offset=0x670ED0 symbol=_ZN13CBulletTraces6RenderEv type=22
+Relocation offset=0x670EE0 symbol=_ZN7CCamera10CamControlEv type=22
+Relocation offset=0x670EF0 symbol=glGetProgramiv type=22
+Relocation offset=0x670EF4 symbol=_Z35_rwOpenGLGetMaxSupportedTextureSizev type=22
+Relocation offset=0x670F08 symbol=_Z30_rwOpenGLNativeTextureReadD3D8PvS_ type=22
+Relocation offset=0x670F80 symbol=_ZN10CStreaming12RenderEntityEP5CLinkIP7CEntityE type=22
+Relocation offset=0x670FC4 symbol=_Z17emu_glMultMatrixfPKf type=22
+Relocation offset=0x670FCC symbol=_Z25_rwOpenGLRenderStateClosev type=22
+Relocation offset=0x671004 symbol=_Z9RenderEndv type=22
+Relocation offset=0x671018 symbol=_ZN7CMatrix22ConvertFromEulerAnglesEfffi type=22
+Relocation offset=0x671028 symbol=_Z25_rwOpenGLDescribeMipLeveliiiiPiS_S_ type=22
+Relocation offset=0x67108C symbol=_ZN7CCamera12ProcessShakeEf type=22
+Relocation offset=0x6710D0 symbol=_Z20_rwPipeInitForCameraPK8RwCamera type=22
+Relocation offset=0x6710D4 symbol=_ZN11CWaterLevel20RenderWaterRectangleEiiii7CRenParS0_S0_S0_ type=22
+Relocation offset=0x6710D8 symbol=_ZN8CGeneral16LimitRadianAngleEf type=22
+Relocation offset=0x6710DC symbol=_ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera type=22
+Relocation offset=0x671138 symbol=_ZN4CPed18RemoveGogglesModelEv type=22
+Relocation offset=0x671164 symbol=_ZN7CCamera16GetLookDirectionEv type=22
+Relocation offset=0x671194 symbol=_ZN23CAEPedSpeechAudioEntity28CanWePlayGlobalSpeechContextEs type=22
+Relocation offset=0x67119C symbol=_ZN7CCamera18ResetDuckingSystemEP4CPed type=22
+Relocation offset=0x6711B8 symbol=_Z16RwRenderStateSet13RwRenderStatePv type=22
+Relocation offset=0x6711D0 symbol=_ZN8CMirrors18RenderMirrorBufferEb type=22
+Relocation offset=0x671244 symbol=_Z13emu_glColor4fffff type=22
+Relocation offset=0x67124C symbol=_ZN10CCollision30CameraConeCastVsWorldCollisionEP10CColSphereS1_Pff type=22
+Relocation offset=0x6712E0 symbol=_ZN17CVehicleModelInfo24SetAtomicRenderCallbacksEv type=22
+Relocation offset=0x671318 symbol=_ZN14CCarFXRenderer24CustomCarPipeAtomicSetupEP8RpAtomic type=22
+Relocation offset=0x67132C symbol=_Z46RxRenderStateVectorSetDefaultRenderStateVectorP19RxRenderStateVector type=22
+Relocation offset=0x67133C symbol=_Z22emu_SetAltRenderTargetii type=22
+Relocation offset=0x67135C symbol=_Z16emu_glMaterialfvjjPKf type=22
+Relocation offset=0x671364 symbol=_Z19RpLightGetConeAnglePK7RpLight type=22
+Relocation offset=0x671398 symbol=_ZN9CRenderer8ShutdownEv type=22
+Relocation offset=0x6713A8 symbol=_ZN13CShadowCamera7DestroyEv type=22
+Relocation offset=0x6713DC symbol=_ZN8CVehicle25CanUseCameraHeightSettingEv type=22
+Relocation offset=0x671400 symbol=_ZN10COcclusion22ProcessBeforeRenderingEv type=22
+Relocation offset=0x671420 symbol=_ZN7CSprite18RenderOneXLUSpriteEfffffhhhsfhhhff type=22
+Relocation offset=0x67146C symbol=_ZN7CCamera17IsItTimeForNewcamEii type=22
+Relocation offset=0x671484 symbol=_ZN8CShadows19RenderStoredShadowsEb type=22
+Relocation offset=0x6714AC symbol=_ZN8CShadows26SetRenderModeForShadowTypeEh type=22
+Relocation offset=0x67152C symbol=_ZN10CCollision19ProcessLineTriangleERK8CColLinePK7CVectorRK12CColTriangleRK17CColTrianglePlaneR9CColPointRfP15CStoredCollPoly type=22
+Relocation offset=0x6715A8 symbol=_Z14emu_glViewportiiii type=22
+Relocation offset=0x6715B4 symbol=_ZN14CGrassRenderer20SetGlobalWindBendingEf type=22
+Relocation offset=0x6715F0 symbol=_ZN13CWaterCannons6RenderEv type=22
+Relocation offset=0x6715F4 symbol=_ZN13CShadowCamera6UpdateEP8RpAtomic type=22
+Relocation offset=0x671600 symbol=_ZN10CCollision20RemoveTrianglePlanesEP14CCollisionData type=22
+Relocation offset=0x671608 symbol=_ZN7CObject6RenderEv type=22
+Relocation offset=0x671618 symbol=_ZN7CEntity9PreRenderEv type=22
+Relocation offset=0x671650 symbol=_ZN11CWaterLevel11RenderWaterEv type=22
+Relocation offset=0x67167C symbol=_ZN11CWaterLevel29RenderHighDetailWaterTriangleEii7CRenPariiS0_iiS0_ type=22
+Relocation offset=0x671688 symbol=_ZN12CAudioEngine25ReportGlassCollisionEventEiR7CVector type=22
+Relocation offset=0x6716B8 symbol=_ZN17CVehicleRecording6RenderEv type=22
+Relocation offset=0x6716C0 symbol=_ZN14CLoadingScreen12RenderSplashEv type=22
+Relocation offset=0x6716EC symbol=_ZN7CCamera21GetCutSceneFinishTimeEv type=22
+Relocation offset=0x6716F4 symbol=_Z34RpGeometryTriangleSetVertexIndicesPK10RpGeometryP10RpTrianglettt type=22
+Relocation offset=0x6716F8 symbol=glClear type=22
+Relocation offset=0x671730 symbol=_Z28_rpMatFXSetupDualRenderStateP13MatFXDualData13RwRenderState type=22
+Relocation offset=0x671774 symbol=_ZN11CWaterLevel27TestTriangleToGetWaterLevelEP14CWaterTrianglefffPfS2_S2_ type=22
+Relocation offset=0x6717A8 symbol=_Z39RxNodeDefinitionGetOpenGLAtomicAllInOnev type=22
+Relocation offset=0x6717BC symbol=_ZN7CCamera7ProcessEv type=22
+Relocation offset=0x6717E4 symbol=_ZN6CBirds6RenderEv type=22
+Relocation offset=0x671830 symbol=_ZN8CShadows24RenderExtraPlayerShadowsEv type=22
+Relocation offset=0x671838 symbol=_ZN4Fx_c8AddGlassER7CVectorR6RwRGBAfi type=22
+Relocation offset=0x67184C symbol=_ZN12CWidgetWager15RenderTitleTextE5CRectf type=22
+Relocation offset=0x67189C symbol=_Z30wrapped_glCompressedTexImage2DjijiiiPKv type=22
+Relocation offset=0x671918 symbol=_ZN7CCamera4InitEv type=22
+Relocation offset=0x671944 symbol=_Z12emu_glScaleffff type=22
+Relocation offset=0x671950 symbol=_ZN16CTaskSimpleClimb22GetCameraStickModifierEP4CPedRfS2_S2_S2_ type=22
+Relocation offset=0x671980 symbol=_ZN12CPostEffects12MobileRenderEv type=22
+Relocation offset=0x6719A0 symbol=_ZN11CCheckpoint6RenderEv type=22
+Relocation offset=0x6719AC symbol=_Z18RwCameraStreamReadP8RwStream type=22
+Relocation offset=0x671A08 symbol=_ZN11RenderQueue4KillEv type=22
+Relocation offset=0x671A28 symbol=_Z13emu_glLightfvjjPKf type=22
+Relocation offset=0x671A4C symbol=_Z37_rwIm3DDestroyPlatformRenderPipelinesP21rwIm3DRenderPipelines type=22
+Relocation offset=0x671A98 symbol=_Z17_rwOpenGLIm2DOpenP8RwDevice type=22
+Relocation offset=0x671AA4 symbol=_ZN8CVehicle16ResetAfterRenderEv type=22
+Relocation offset=0x671AB0 symbol=_ZN4Fx_c6RenderEP8RwCamerah type=22
+Relocation offset=0x671AC4 symbol=_Z13emu_glScissoriiii type=22
+Relocation offset=0x671B74 symbol=_ZN16CWidgetInfoFrame13RenderRowTextE5CRectPKcf type=22
+Relocation offset=0x671BAC symbol=_Z24_rwOpenGLGetRasterFormatPvS_i type=22
+Relocation offset=0x671BB4 symbol=_ZN7CCamera23ProcessScriptedCommandsEv type=22
+Relocation offset=0x671BD8 symbol=_ZN10CStreaming22FinishLoadingLargeFileEPci type=22
+Relocation offset=0x671C00 symbol=_ZN21CTaskSimpleDuckToggleC1Ei type=22
+Relocation offset=0x671C24 symbol=_ZN6CGlass19WasGlassHitByBulletEP7CEntity7CVector type=22
+Relocation offset=0x671C44 symbol=_Z18RwRasterRenderFastP8RwRasterii type=22
+Relocation offset=0x671C68 symbol=_ZN24CCustomCarEnvMapPipeline25CreateCustomOpenGLObjPipeEv type=22
+Relocation offset=0x671C6C symbol=glGetError type=22
+Relocation offset=0x671CAC symbol=_Z15emu_glIsEnabledj type=22
+Relocation offset=0x671CD4 symbol=_Z17_rxOpenGLInstancePvS_PP10RwResEntryP12RpMeshHeaderiPFiS_P24RxOpenGLMeshInstanceDataiiE type=22
+Relocation offset=0x671CE4 symbol=_ZN7CCamera8CamShakeEffff type=22
+Relocation offset=0x671CE8 symbol=_ZN12CPostEffects30ImmediateModeRenderStatesStoreEv type=22
+Relocation offset=0x671D1C symbol=_ZN10CCollision11PointInPolyEP7CVectorP12CColTriangleS1_S1_ type=22
+Relocation offset=0x671D7C symbol=_ZN17CVehicleModelInfo20SetRenderPipelinesCBEP8RpAtomicPv type=22
+Relocation offset=0x671D84 symbol=_ZN10CCollision28CheckCameraCollisionVehiclesEiiP7CColBoxP10CColSphereS3_S3_P7CVector type=22
+Relocation offset=0x671D8C symbol=_Z31_rwOpenGLLightsLocalLightEnablePK7RpLight type=22
+Relocation offset=0x671D94 symbol=eglQueryString type=22
+Relocation offset=0x671DA0 symbol=_ZN17CColTrianglePlane3SetEPK7CVectorR12CColTriangle type=22
+Relocation offset=0x671DB4 symbol=_ZN20CTaskComplexEnterCar22GetCameraStickModifierEP4CPedfRfS2_S2_S2_ type=22
+Relocation offset=0x671DE4 symbol=_Z30RpWorldSetSectorRenderCallBackP7RpWorldPFP13RpWorldSectorS2_E type=22
+Relocation offset=0x671E04 symbol=_ZN12RenderBuffer19RenderStuffInBufferEv type=22
+Relocation offset=0x671E1C symbol=_ZN7CCamera20TryToStartNewCamModeEi type=22
+Relocation offset=0x671E80 symbol=_ZN11CTheScripts30DrawScriptSpritesAndRectanglesEh type=22
+Relocation offset=0x671EFC symbol=_ZN14CCarFXRenderer15PreRenderUpdateEv type=22
+Relocation offset=0x671F0C symbol=_ZN7CCamera22CalculateDerivedValuesEbb type=22
+Relocation offset=0x671F20 symbol=_ZN7CSprite43RenderBufferedOneXLUSprite_Rotate_DimensionEfffffhhhsffh type=22
+Relocation offset=0x671F50 symbol=eglGetDisplay type=22
+Relocation offset=0x671F80 symbol=_ZN11FxManager_c6RenderEP8RwCamerah type=22
+Relocation offset=0x671FA4 symbol=_ZN11CWaterLevel28SplitWaterTriangleAlongYLineEiii7CRenPariiS0_iiS0_ type=22
+Relocation offset=0x671FAC symbol=_ZN9CRenderer25RequestObjectsInDirectionERK7CVectorfi type=22
+Relocation offset=0x671FC4 symbol=_ZN4CPed18PreRenderAfterTestEv type=22
+Relocation offset=0x671FE0 symbol=_ZN23CCustomBuildingRenderer10InitialiseEv type=22
+Relocation offset=0x671FFC symbol=_ZN7CCamera16VectorMoveLinearEP7CVectorS1_fb type=22
+Relocation offset=0x672018 symbol=_ZN10CSpecialFX11Render2DFXsEv type=22
+Relocation offset=0x672048 symbol=_ZN14RQRenderTarget6SelectEPS_b type=22
+Relocation offset=0x672080 symbol=_ZN16CTaskSimpleClimb18GetCameraTargetPosEP4CPedR7CVector type=22
+Relocation offset=0x6720D4 symbol=_ZN7CCamera11ProcessFadeEv type=22
+Relocation offset=0x672104 symbol=_Z12emu_glScaledddd type=22
+Relocation offset=0x67216C symbol=_ZN7CCamera10FindCamFOVEv type=22
+Relocation offset=0x672180 symbol=_Z19RxHeapGetGlobalHeapv type=22
+Relocation offset=0x672198 symbol=glActiveTexture type=22
+Relocation offset=0x6721A0 symbol=_ZN14CRunningScript30ObjectInAngledAreaCheckCommandEi type=22
+Relocation offset=0x6721AC symbol=_Z19GetEventGlobalGroupv type=22
+Relocation offset=0x672210 symbol=_ZN7CCamera16SetWideScreenOffEv type=22
+Relocation offset=0x672214 symbol=_ZN13CQuadTreeNode14GetAllMatchingERK5CRectR18CPtrListSingleLink type=22
+Relocation offset=0x672244 symbol=_ZN8CMirrors16BeforeMainRenderEv type=22
+Relocation offset=0x672264 symbol=glBindTexture type=22
+Relocation offset=0x672294 symbol=_Z13CameraDestroyP8RwCamera type=22
+Relocation offset=0x6722D0 symbol=_ZN11CWaterLevel19RenderSeaBedSegmentEiiffff type=22
+Relocation offset=0x672300 symbol=_ZNK22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE13CreateSubTaskEiP4CPed type=22
+Relocation offset=0x672348 symbol=_Z42_rxOpenGLAllInOneAtomicInstanceVertexArrayP24RxOpenGLMeshInstanceDataPK8RpAtomicPK10RpGeometry14RpGeometryFlagiiPhP6RwRGBASA_ type=22
+Relocation offset=0x672388 symbol=glUniform1fv type=22
+Relocation offset=0x6723CC symbol=_ZN14BreakManager_c6RenderEh type=22
+Relocation offset=0x672420 symbol=_ZN10CStreaming27DeleteRwObjectsBehindCameraEi type=22
+Relocation offset=0x672438 symbol=glGetIntegerv type=22
+Relocation offset=0x6724A8 symbol=_ZN11CWaterLevel17RenderWakeSegmentER9CVector2DS1_S1_S1_RfS2_S2_S2_S2_ type=22
+Relocation offset=0x6724D4 symbol=_ZN6CRopes6RenderEv type=22
+Relocation offset=0x672528 symbol=_ZN7CCamera23StartCooperativeCamModeEv type=22
+Relocation offset=0x67252C symbol=_ZN24CWidgetRegionPoolEnglishC1EPKcRK14WidgetPosition type=22
+Relocation offset=0x672538 symbol=_ZN8CCarCtrl17FindMaxSteerAngleEP8CVehicle type=22
+Relocation offset=0x672558 symbol=_ZN14CGrassRenderer8ShutdownEv type=22
+Relocation offset=0x672588 symbol=_ZN33CTaskSimpleTogglePedThreatScanner10ProcessPedEP4CPed type=22
+Relocation offset=0x6725C0 symbol=_Z10GLTypeToRQj type=22
+Relocation offset=0x6725C8 symbol=_ZN10CCollision29CheckCameraCollisionBuildingsEiiP7CColBoxP10CColSphereS3_S3_ type=22
+Relocation offset=0x6725D0 symbol=_ZN7CCamera21ClearPlayerWeaponModeEv type=22
+Relocation offset=0x6725E8 symbol=_Z28RwIm3DRenderIndexedPrimitive15RwPrimitiveTypePti type=22
+Relocation offset=0x67261C symbol=_ZN7CCamera14AddShakeSimpleEfif type=22
+Relocation offset=0x672620 symbol=_ZN7CCamera15IsSphereVisibleERK7CVectorf type=22
+Relocation offset=0x672628 symbol=_ZN9CRenderer21ShouldModelBeStreamedEP7CEntityRK7CVectorf type=22
+Relocation offset=0x67265C symbol=_ZN8CVehicle11SetupRenderEv type=22
+Relocation offset=0x672668 symbol=_ZN10CCollision21ProcessSphereTriangleERK10CColSpherePK7CVectorRK12CColTriangleRK17CColTrianglePlaneR9CColPointRf type=22
+Relocation offset=0x67267C symbol=_ZN7CCamera18RestoreWithJumpCutEv type=22
+Relocation offset=0x6726D0 symbol=_ZN9CPlantMgr6RenderEv type=22
+Relocation offset=0x6726F0 symbol=_ZN11CWaterLevel14PreRenderWaterEv type=22
+Relocation offset=0x672700 symbol=ComputeAngleGains type=22
+Relocation offset=0x67272C symbol=_ZN7CCamera22CalculateFrustumPlanesEb type=22
+Relocation offset=0x672730 symbol=_Z13RpClumpRenderP7RpClump type=22
+Relocation offset=0x672734 symbol=_Z24emu_FlushAltRenderTargetv type=22
+Relocation offset=0x67275C symbol=_ZN8CMirrors25BeforeConstructRenderListEv type=22
+Relocation offset=0x6727D8 symbol=_ZN9CRenderer26SetupBigBuildingVisibilityEP7CEntityRf type=22
+Relocation offset=0x6728C8 symbol=_ZN11CAutomobile35CustomCarPlate_BeforeRenderingStartEP17CVehicleModelInfo type=22
+Relocation offset=0x6728F4 symbol=glClearDepthf type=22
+Relocation offset=0x672954 symbol=_Z23emu_BindAltRenderTargetv type=22
+Relocation offset=0x67295C symbol=_Z27AtomicDefaultRenderCallBackP8RpAtomic type=22
+Relocation offset=0x672964 symbol=_ZN13CShadowCamera18MakeGradientRasterEv type=22
+Relocation offset=0x672990 symbol=_ZN10CCollision27CheckCameraCollisionObjectsEiiP7CColBoxP10CColSphereS3_S3_ type=22
+Relocation offset=0x67299C symbol=glCreateProgram type=22
+Relocation offset=0x6729B0 symbol=_ZN11CTheScripts17ScriptDebugLine3DEffffffjj type=22
+Relocation offset=0x672A18 symbol=_Z16RpWorldAddCameraP7RpWorldP8RwCamera type=22
+Relocation offset=0x672A48 symbol=_ZN8CCredits13RenderCreditsEv type=22
+Relocation offset=0x672A88 symbol=_Z18emu_glClearStencili type=22
+Relocation offset=0x672A9C symbol=glUniform3fv type=22
+Relocation offset=0x672AA8 symbol=_ZN22CTaskComplexGangLeader18DoGangAttackSpeechEP4CPedS1_ type=22
+Relocation offset=0x672AB8 symbol=_Z14GLDrawModeToRQj type=22
+Relocation offset=0x672ABC symbol=_Z23emu_DropAltRenderTargetv type=22
+Relocation offset=0x672B10 symbol=_ZN13CShadowCamera6UpdateEP7RpClumpbP4CPed type=22
+Relocation offset=0x672B30 symbol=glGenTextures type=22
+Relocation offset=0x672B44 symbol=_ZN6CDebug8DebugLogEPKcz type=22
+Relocation offset=0x672B54 symbol=_ZN7CMatrix20ConvertToEulerAnglesERfS0_S0_i type=22
+Relocation offset=0x672B80 symbol=_Z26FindHeightForVerticalAngleP6CPlaneffPf type=22
+Relocation offset=0x672BAC symbol=_Z14GetGlobalColorv type=22
+Relocation offset=0x672BBC symbol=_ZN7CClouds22RenderBottomFromHeightEv type=22
+Relocation offset=0x672BE4 symbol=_ZN22CTaskComplexGangLeader17DoGangAbuseSpeechEP4CPedS1_ type=22
+Relocation offset=0x672C94 symbol=_Z38RxNodeDefinitionGetOpenGLSubmitNoLightv type=22
+Relocation offset=0x672C9C symbol=_ZN7CCamera27ProcessObbeCinemaCameraBoatEv type=22
+Relocation offset=0x672CA8 symbol=_ZNK14CCollisionData16GetTrianglePointER7CVectori type=22
+Relocation offset=0x672CB8 symbol=_Z17emu_glTexCoord2fvPKf type=22
+Relocation offset=0x672CC0 symbol=_ZN11CAutomobile9PreRenderEv type=22
+Relocation offset=0x672CE0 symbol=_ZN13CShadowCamera6CreateEi type=22
+Relocation offset=0x672CF4 symbol=_ZN9EmuShader19EvaluateRenderFlagsEv type=22
+Relocation offset=0x672D54 symbol=glHint type=22
+Relocation offset=0x672D78 symbol=_ZN11CAutomobile33CustomCarPlate_AfterRenderingStopEP17CVehicleModelInfo type=22
+Relocation offset=0x672D8C symbol=_ZN6CGlass21RenderReflectionPolysEv type=22
+Relocation offset=0x672DDC symbol=_Z11emu_glClearj type=22
+Relocation offset=0x672E2C symbol=_ZN22TextureDatabaseRuntime21RenderingTextureEntryEP20TextureDatabaseEntry type=22
+Relocation offset=0x672E40 symbol=_ZN14CRunningScript28CharInAngledAreaCheckCommandEi type=22
+Relocation offset=0x672E60 symbol=_Z25emu_CameraPositionIsDirtyv type=22
+Relocation offset=0x672EB0 symbol=_ZN17CWidgetPlayerInfo15RenderBreathBarEif type=22
+Relocation offset=0x672EC0 symbol=_Z23_rwOpenGLSetRenderState13RwRenderStatePv type=22
+Relocation offset=0x672EC4 symbol=_ZN10CCollision20RemoveTrianglePlanesEP9CColModel type=22
+Relocation offset=0x672ECC symbol=_ZN18CMotionBlurStreaks6RenderEv type=22
+Relocation offset=0x672ED4 symbol=glDeleteTextures type=22
+Relocation offset=0x672EE4 symbol=_Z21_rwOpenGLNextPowerOf2j type=22
+Relocation offset=0x672F00 symbol=_Z16emu_glPushMatrixv type=22
+Relocation offset=0x672F60 symbol=_ZN7CCamera27DeleteCutSceneCamDataMemoryEv type=22
+Relocation offset=0x672FE4 symbol=_ZN14RQRenderTarget5ClearEjPffi type=22
+Relocation offset=0x672FFC symbol=_ZN7CClouds6RenderEv type=22
+Relocation offset=0x673020 symbol=_ZN13CMovingThings19Render_BeforeCloudsEv type=22
+Relocation offset=0x673094 symbol=_ZN13CMovingThings6RenderEv type=22
+Relocation offset=0x6730AC symbol=_ZN17CEntryExitManager20EnableBurglaryHousesEb type=22
+Relocation offset=0x673118 symbol=_Z26emu_CameraPositionSetDirtyh type=22
+Relocation offset=0x673168 symbol=_Z13emu_glDisablej type=22
+Relocation offset=0x673184 symbol=_ZN9CRenderer32RenderFadingInUnderwaterEntitiesEv type=22
+Relocation offset=0x6731D0 symbol=_Z28RwIm2DRenderIndexedPrimitive15RwPrimitiveTypeP14RwOpenGLVertexiPti type=22
+Relocation offset=0x673220 symbol=_ZN24CCustomCarEnvMapPipeline15PreRenderUpdateEv type=22
+Relocation offset=0x673230 symbol=_ZN12CPostEffects32ImmediateModeRenderStatesReStoreEv type=22
+Relocation offset=0x67323C symbol=_ZN7CCamera17UpdateAimingCoorsERK7CVector type=22
+Relocation offset=0x673288 symbol=_Z19RpWorldSectorRenderP13RpWorldSector type=22
+Relocation offset=0x673294 symbol=_Z19RsCameraBeginUpdateP8RwCamera type=22
+Relocation offset=0x6732BC symbol=glUniform2fv type=22
+Relocation offset=0x6732C4 symbol=_ZN6CWorld24CameraToIgnoreThisObjectEP7CEntity type=22
+Relocation offset=0x6732D8 symbol=_Z29_rxOpenGLAllInOnePipelineInitP14RxPipelineNode type=22
+Relocation offset=0x67334C symbol=_ZN18CWidgetRaceResults15RenderTitleTextE5CRectf type=22
+Relocation offset=0x673360 symbol=_Z11RenderBeginP8RwRasterP11RwMatrixTagj type=22
+Relocation offset=0x67336C symbol=_ZN10CCollision19ClosestPointsOnPolyEP12CColTriangleP7CVectorS3_S3_ type=22
+Relocation offset=0x673394 symbol=_ZN8CGeneral27GetRadianAngleBetweenPointsEffff type=22
+Relocation offset=0x6733F0 symbol=_ZN26CAEGlobalWeaponAudioEntity21ServiceAmbientGunFireEv type=22
+Relocation offset=0x6733F4 symbol=_Z19RwCameraBeginUpdateP8RwCamera type=22
+Relocation offset=0x67346C symbol=_ZN7CCamera21IsExtraEntityToIgnoreEP7CEntity type=22
+Relocation offset=0x673470 symbol=_Z13CamShakeNoPosP7CCameraf type=22
+Relocation offset=0x67347C symbol=_ZN10C3dMarkers11ForceRenderEh type=22
+Relocation offset=0x67348C symbol=_ZN11CWaterLevel21AddWaterLevelTriangleEii7CRenPariiS0_iiS0_j type=22
+Relocation offset=0x6734C0 symbol=_Z14emu_glVertex3ffff type=22
+Relocation offset=0x6734E0 symbol=_ZN13CQuadTreeNode6GetAllER18CPtrListSingleLink type=22
+Relocation offset=0x6734F4 symbol=_ZN6CWorld41FindObjectsIntersectingAngledCollisionBoxERK4CBoxRK7CMatrixRK7CVectorffffPssPP7CEntitybbbbb type=22
+Relocation offset=0x673578 symbol=_ZN17CFallingGlassPane6RenderEv type=22
+Relocation offset=0x67359C symbol=_Z18JPegCompressScreenP8RwCameraR20jpeg_destination_mgr type=22
+Relocation offset=0x673678 symbol=_Z25emu_SetCameraBasedNormalsh type=22
+Relocation offset=0x673698 symbol=_ZN7CCamera11SetRwCameraEP8RwCamera type=22
+Relocation offset=0x6736DC symbol=_ZN7CCamera23CopyCameraMatrixToRWCamEb type=22
+Relocation offset=0x6736F8 symbol=_ZN8CGeneral21GetAngleBetweenPointsEffff type=22
+Relocation offset=0x673700 symbol=glPolygonOffset type=22
+Relocation offset=0x673750 symbol=_ZN11CWaterLevel38RenderHighDetailWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_iiii type=22
+Relocation offset=0x673758 symbol=_ZN13CShadowCamera14RasterGradientEP8RwRaster type=22
+Relocation offset=0x673760 symbol=_ZN7CCamera15SetWideScreenOnEv type=22
+Relocation offset=0x673780 symbol=glGenFramebuffers type=22
+Relocation offset=0x673794 symbol=_ZN9CRenderer24RenderEverythingBarRoadsEv type=22
+Relocation offset=0x6737F0 symbol=_ZN7CCamera15ImproveNearClipEP8CVehicleP4CPedP7CVectorS5_ type=22
+Relocation offset=0x67381C symbol=_Z36_rwOpenGLLightsSetMaterialPropertiesPK10RpMaterialj type=22
+Relocation offset=0x673820 symbol=_ZN7CCamera13SetFadeColourEhhh type=22
+Relocation offset=0x673884 symbol=_ZN7CEntity19HasPreRenderEffectsEv type=22
+Relocation offset=0x673890 symbol=_ZN7CSprite26RenderBufferedOneXLUSpriteEfffffhhhsfh type=22
+Relocation offset=0x6738A0 symbol=_Z14emu_glColor4fvPKf type=22
+Relocation offset=0x6738D4 symbol=_ZN8CCoronas17RenderReflectionsEv type=22
+Relocation offset=0x673908 symbol=_ZN8CGarages26IsPointInAGarageCameraZoneE7CVector type=22
+Relocation offset=0x673910 symbol=_ZN9CRenderer19GetObjectsInFrustumEPP7CEntityfP11RwMatrixTag type=22
+Relocation offset=0x673928 symbol=_ZN17CWidgetPlayerInfo15RenderHealthBarEif type=22
+Relocation offset=0x673938 symbol=_ZN7CCamera22SetNewPlayerWeaponModeEsss type=22
+Relocation offset=0x6739AC symbol=_ZN13CBrightLights23RenderOutGeometryBufferEv type=22
+Relocation offset=0x673A18 symbol=_ZN6CMBlur14MotionBlurOpenEP8RwCamera type=22
+Relocation offset=0x673A24 symbol=_ZN16CPedIntelligence21ProcessAfterPreRenderEv type=22
+Relocation offset=0x673A78 symbol=_Z18_rpSkipBlendRenderb type=22
+Relocation offset=0x673A84 symbol=_ZN9C3dMarker6RenderEv type=22
+Relocation offset=0x673AA8 symbol=_ZN9CRenderer21ProcessLodRenderListsEv type=22
+Relocation offset=0x673AD0 symbol=_ZN11RenderQueue7ProcessEv type=22
+Relocation offset=0x673AF8 symbol=_ZN9CRenderer24SetupMapEntityVisibilityEP7CEntityP14CBaseModelInfofb type=22
+Relocation offset=0x673B0C symbol=_ZN22CTaskComplexSeekEntityI41CEntitySeekPosCalculatorRadiusAngleOffsetE10CreateTaskEv type=22
+Relocation offset=0x673B20 symbol=glShaderSource type=22
+Relocation offset=0x673B44 symbol=_ZN6CGlass29WindowRespondsToSoftCollisionEP7CEntityf type=22
+Relocation offset=0x673B4C symbol=_ZNK19CPedGroupMembership27CountMembersExcludingLeaderEv type=22
+Relocation offset=0x673B5C symbol=_ZN16CharSelectScreen6RenderEi type=22
+Relocation offset=0x673B8C symbol=_ZN11RenderQueue10InitializeEv type=22
+Relocation offset=0x673BB8 symbol=_Z15RsSetPresetViewP8RwCamerai type=22
+Relocation offset=0x673BD0 symbol=_ZN8CWeather17RenderRainStreaksEv type=22
+Relocation offset=0x673BD8 symbol=_Z11emu_glOrthodddddd type=22
+Relocation offset=0x673C10 symbol=_ZN11RenderQueue6FinishEv type=22
+Relocation offset=0x673C2C symbol=_ZN7CCamera18UpdateTargetEntityEv type=22
+Relocation offset=0x673C84 symbol=_ZN11CWaterLevel28SplitWaterTriangleAlongXLineEiii7CRenPariiS0_iiS0_ type=22
+Relocation offset=0x673C8C symbol=_ZN11CWaterLevel33RenderFlatWaterRectangle_OneLayerEiiii7CRenParS0_S0_S0_i type=22
+Relocation offset=0x673C98 symbol=glUniform4fv type=22
+Relocation offset=0x673CC8 symbol=_Z12RenderAddTrifffffffffffffffiiiiiiiiiiii type=22
+Relocation offset=0x673D00 symbol=glReadPixels type=22
+Relocation offset=0x673D30 symbol=glBlendFuncSeparate type=22
+Relocation offset=0x673D50 symbol=_ZN13CWidgetRacing13RenderRowTextEPKc5CRectS1_f type=22
+Relocation offset=0x673D58 symbol=_ZN22CTaskComplexGangLeader19ShouldLoadGangAnimsEv type=22
+Relocation offset=0x673D78 symbol=_ZN14RQRenderTarget6DeleteEPS_ type=22
+Relocation offset=0x673D80 symbol=_ZN7CCamera22GetPositionAlongSplineEv type=22
+Relocation offset=0x673D84 symbol=_ZN4CPad20GetSteeringLeftRightEv type=22
+Relocation offset=0x673DB0 symbol=_Z19_rxOpenGLReinstancePvPK12RpMeshHeaderP24RxOpenGLMeshInstanceDataiPFiS_S4_iiE type=22
+Relocation offset=0x673E40 symbol=_Z27emu_ShutdownAltRenderTargetv type=22
+Relocation offset=0x673E68 symbol=_ZN6CGlass20BreakGlassPhysicallyE7CVectorf type=22
+Relocation offset=0x673EA4 symbol=glGetShaderInfoLog type=22
+Relocation offset=0x673EC4 symbol=_ZN8CShadows19RenderStaticShadowsEb type=22
+Relocation offset=0x673ED0 symbol=_Z16emu_glTexCoord2fff type=22
+Relocation offset=0x673F20 symbol=_ZN7CCamera16AvoidTheGeometryERK7CVectorS2_RS0_f type=22
+Relocation offset=0x673F34 symbol=_ZN18CVisibilityPlugins23SetAtomicRenderCallbackEP8RpAtomicPFS1_S1_E type=22
+Relocation offset=0x673F54 symbol=_ZN9CRenderer4InitEv type=22
+Relocation offset=0x673FF0 symbol=_Z37RxOpenGLAllInOneGetReinstanceCallBackP14RxPipelineNode type=22
+Relocation offset=0x674034 symbol=_ZN10CCollision27BuildCacheOfCameraCollisionEP10CColSphereS1_ type=22
+Relocation offset=0x67404C symbol=_Z14emu_glVertex2fff type=22
+Relocation offset=0x674050 symbol=glAttachShader type=22
+Relocation offset=0x674058 symbol=_ZN9CRenderer11RenderRoadsEv type=22
+Relocation offset=0x6740A0 symbol=_ZN13BreakObject_c6RenderEh type=22
+Relocation offset=0x6740B0 symbol=_Z16emu_glReadPixelsiiiijjPv type=22
+Relocation offset=0x6740CC symbol=_Z23RwCameraSetFarClipPlaneP8RwCameraf type=22
+Relocation offset=0x674108 symbol=_ZN4CPed12PutOnGogglesEv type=22
+Relocation offset=0x674118 symbol=_ZN27CRegisteredMotionBlurStreak6RenderEv type=22
+Relocation offset=0x674158 symbol=glFramebufferRenderbuffer type=22
+Relocation offset=0x6741A8 symbol=glClearColor type=22
+Relocation offset=0x6741E4 symbol=glEnable type=22
+Relocation offset=0x674254 symbol=_ZN10MobileMenu6RenderEv type=22
+Relocation offset=0x67425C symbol=_Z29_rwOpenGLSetActiveTextureUnith type=22
+Relocation offset=0x674268 symbol=_ZNK5CDoor17GetAngleOpenRatioEv type=22
+Relocation offset=0x6742BC symbol=_ZN8CShadows21RenderIndicatorShadowEjhP9RwTextureP7CVectorffffs type=22
+Relocation offset=0x6742C0 symbol=_ZN7CSprite40RenderBufferedOneXLUSprite_Rotate_AspectEfffffhhhsffh type=22
+Relocation offset=0x6742CC symbol=_Z16emu_glMatrixModej type=22
+Relocation offset=0x6742D8 symbol=_ZN11CTheScripts21RenderAllSearchLightsEv type=22
+Relocation offset=0x6742E8 symbol=_ZN6CGlass20RenderShatteredPolysEv type=22
+Relocation offset=0x6742F8 symbol=_ZN23CCustomBuildingRenderer22IsCBPCPipelineAttachedEP8RpAtomic type=22
+Relocation offset=0x67432C symbol=_ZN12CWaterCannon6RenderEv type=22
+Relocation offset=0x674370 symbol=_ZN7CCamera24Get_Just_Switched_StatusEv type=22
+Relocation offset=0x674378 symbol=_Z23_rpBuildMeshAddTriangleP11RpBuildMeshP10RpMaterialiii type=22
+Relocation offset=0x674390 symbol=_Z21RwIm2DRenderPrimitive15RwPrimitiveTypeP14RwOpenGLVertexi type=22
+Relocation offset=0x674394 symbol=_ZN18CVisibilityPlugins30RenderFadingUnderwaterEntitiesEv type=22
+Relocation offset=0x6743B4 symbol=glTexImage2D type=22
+Relocation offset=0x6743C0 symbol=_ZN7CCamera14FinishCutsceneEv type=22
+Relocation offset=0x6743CC symbol=_ZN7CCamera20SetCameraUpForMirrorEv type=22
+Relocation offset=0x674408 symbol=_ZN9CRenderer23RequestObjectsInFrustumEP11RwMatrixTagi type=22
+Relocation offset=0x67442C symbol=_ZN8CVehicle27DoHeadLightReflectionSingleER7CMatrixh type=22
+Relocation offset=0x674454 symbol=_Z18emu_glLoadIdentityv type=22
+Relocation offset=0x674464 symbol=_Z20_rwOpenGLLightsClosev type=22
+Relocation offset=0x674484 symbol=glUniform1i type=22
+Relocation offset=0x6744A8 symbol=_ZN10CStreaming39DeleteRwObjectsBehindCameraInSectorListER8CPtrListi type=22
+Relocation offset=0x6744BC symbol=_Z15RwCameraDestroyP8RwCamera type=22
+Relocation offset=0x674510 symbol=_ZN14CCarFXRenderer9RemapDirtEP17CVehicleModelInfoj type=22
+Relocation offset=0x67455C symbol=_ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType type=22
+Relocation offset=0x67456C symbol=_ZN6CGlass22GeneratePanesForWindowEj7CVectorS0_S0_S0_S0_fbbib type=22
+Relocation offset=0x674570 symbol=_Z21_rwOpenGLSetStandardsPPFiPvS_iEi type=22
+Relocation offset=0x674574 symbol=_ZN17CEventGlobalGroup13GetSoundLevelEP7CEntityR7CVector type=22
+Relocation offset=0x674580 symbol=_Z20RwIm2DRenderTriangleP14RwOpenGLVertexiiii type=22
+Relocation offset=0x6745B4 symbol=_ZN33CTaskSimpleTogglePedThreatScanner10CreateTaskEv type=22
+Relocation offset=0x67461C symbol=_ZN22CTaskComplexGangLeader24GetRandomGangAmbientAnimEP4CPedP7CEntity type=22
+Relocation offset=0x674620 symbol=_ZN8CIdleCam18FinaliseIdleCameraEfff type=22
+Relocation offset=0x674644 symbol=glGetAttribLocation type=22
+Relocation offset=0x674658 symbol=_ZN14CCarFXRenderer8ShutdownEv type=22
+Relocation offset=0x67468C symbol=glUseProgram type=22
+Relocation offset=0x6746A8 symbol=_ZNK41CEntitySeekPosCalculatorRadiusAngleOffset20ComputeEntitySeekPosERK4CPedRK7CEntityR7CVector type=22
+Relocation offset=0x6746C4 symbol=_ZN7CCamera27SetZoomValueFollowPedScriptEs type=22
+Relocation offset=0x6746CC symbol=_ZN13CShadowCamera12InvertRasterEv type=22
+Relocation offset=0x6746F8 symbol=_ZN9CRenderer23ConstructReflectionListEv type=22
+Relocation offset=0x674718 symbol=_ZN7CCamera17IsTargetingActiveEv type=22
+Relocation offset=0x674744 symbol=_Z12psGrabScreenP8RwCamera type=22
+Relocation offset=0x674754 symbol=_ZN16CPlayerCrossHair6RenderEi type=22
+Relocation offset=0x674798 symbol=_ZN14MobileSettings19SetRendererDefaultsEv type=22
+Relocation offset=0x674800 symbol=_Z12RsGrabScreenP8RwCamera type=22
+Relocation offset=0x674820 symbol=glDeleteFramebuffers type=22
+Relocation offset=0x674838 symbol=glCompressedTexImage2D type=22
+Relocation offset=0x674858 symbol=_ZN13CShadowCamera17DrawOutlineBorderERK6RwRGBA type=22
+Relocation offset=0x674860 symbol=_ZN11RenderQueueC2Ev type=22
+Relocation offset=0x67486C symbol=_ZN8CMirrors17RenderReflectionsEv type=22
+Relocation offset=0x674890 symbol=_Z14Menu_MapRenderv type=22
+Relocation offset=0x6748CC symbol=_ZN4CPed14TakeOffGogglesEv type=22
+Relocation offset=0x67497C symbol=glViewport type=22
+Relocation offset=0x674988 symbol=_ZN6CGlass31AskForObjectToBeRenderedInGlassEP7CEntity type=22
+Relocation offset=0x6749E0 symbol=glGetString type=22
+Relocation offset=0x674A14 symbol=glCullFace type=22
+Relocation offset=0x674A48 symbol=_ZN14CRunningScript24GetIndexOfGlobalVariableEv type=22
+Relocation offset=0x674A64 symbol=glLinkProgram type=22
+Relocation offset=0x674A90 symbol=_ZN11CShinyTexts6RenderEv type=22
+Relocation offset=0x674ACC symbol=_ZN6CWorld44ProcessVerticalLineSector_FillGlobeColPointsER7CSectorR13CRepeatSectorRK8CColLineRP7CEntitybbbbbbP15CStoredCollPoly type=22
+Relocation offset=0x674B80 symbol=glDrawElements type=22
+Relocation offset=0x674B9C symbol=_Z29_rwOpenGLDetermineMaxMipLevelii type=22
+Relocation offset=0x674BDC symbol=_Z19RpWorldRemoveCameraP7RpWorldP8RwCamera type=22
+Relocation offset=0x674C7C symbol=_Z17RwCameraEndUpdateP8RwCamera type=22
+Relocation offset=0x674C88 symbol=_ZN7CCamera17VectorTrackLinearEP7CVectorS1_fb type=22
+Relocation offset=0x674CE8 symbol=_Z14ToggleDebugFPSv type=22
+Relocation offset=0x674D60 symbol=glDeleteProgram type=22
+Relocation offset=0x674D64 symbol=_ZN8CCredits6RenderEv type=22
+Relocation offset=0x674D80 symbol=_ZN6CGlass25WindowRespondsToExplosionEP7CEntity7CVector type=22
+Relocation offset=0x674DA8 symbol=eglGetProcAddress type=22
+Relocation offset=0x674DE0 symbol=_ZN6CGlass25WindowRespondsToCollisionEP7CEntityf7CVectorS2_b type=22
+Relocation offset=0x674DE8 symbol=_Z33_rwOpenGLLightsGlobalLightsEnable11RpLightFlag type=22
+Relocation offset=0x674E5C symbol=_Z13emu_glFrustumdddddd type=22
+Relocation offset=0x674E74 symbol=glFramebufferTexture2D type=22
+Relocation offset=0x674E88 symbol=_ZN7CCamera28ProcessObbeCinemaCameraPlaneEv type=22
+Relocation offset=0x674E98 symbol=_ZN7CSprite28RenderBufferedOneXLUSprite2DEffffRK6RwRGBAsh type=22
+Relocation offset=0x674ECC symbol=_Z33RxOpenGLAllInOneSetRenderCallBackP14RxPipelineNodePFvP10RwResEntryPvhjE type=22
+Relocation offset=0x674F70 symbol=_ZN4Fx_c6UpdateEP8RwCameraf type=22
+Relocation offset=0x674F94 symbol=_Z31_rwOpenGLSetRenderStateNoExtras13RwRenderStatePv type=22
+Relocation offset=0x674F9C symbol=glFrontFace type=22
+Relocation offset=0x674FA4 symbol=_Z21_rpSkipNonblendRenderb type=22
+Relocation offset=0x674FDC symbol=_Z15emu_glPopMatrixv type=22
+Relocation offset=0x6750FC symbol=_ZN14CLoadingScreen16RenderLoadingBarEv type=22
+Relocation offset=0x675118 symbol=_ZN17CWidgetPlayerInfo14RenderArmorBarEif type=22
+Relocation offset=0x675140 symbol=_ZN15CRealTimeShadow15GetShadowCameraEv type=22
+Relocation offset=0x67514C symbol=_Z36_rwIm3DCreatePlatformRenderPipelinesP21rwIm3DRenderPipelines type=22
+Relocation offset=0x675170 symbol=_ZN9CRenderer9PreRenderEv type=22
+Relocation offset=0x675174 symbol=_Z12CameraCreateiii type=22
+Relocation offset=0x675178 symbol=_ZN23CCustomBuildingRenderer11AtomicSetupEP8RpAtomic type=22
+Relocation offset=0x675180 symbol=_ZN7CCamera4FadeEfs type=22
+Relocation offset=0x6751A0 symbol=_ZN11CWaterLevel32RenderFlatWaterTriangle_OneLayerEii7CRenPariiS0_iiS0_i type=22
+Relocation offset=0x675228 symbol=_ZN14CGrassRenderer18SetGlobalCameraPosERK7CVector type=22
+Relocation offset=0x675268 symbol=_ZN8CVehicle28PreRenderDriverAndPassengersEv type=22
+Relocation offset=0x67526C symbol=_ZN23CCustomBuildingRenderer6UpdateEv type=22
+Relocation offset=0x67527C symbol=_ZN8CCarCtrl30FindAngleToWeaveThroughTrafficEP8CVehicleP9CPhysicalfff type=22
+Relocation offset=0x675288 symbol=_Z30RwCameraForAllSectorsInFrustumP8RwCameraPFP13RpWorldSectorS2_PvES3_ type=22
+Relocation offset=0x675290 symbol=_ZN23CCustomBuildingRenderer12PluginAttachEv type=22
+Relocation offset=0x6752A0 symbol=_Z19IsVecIn2dAngledAreaR7CVectorfffff type=22
+Relocation offset=0x6752E8 symbol=_Z10CameraSizeP8RwCameraP6RwRectff type=22
+Relocation offset=0x67530C symbol=_ZN7CCamera27SetZoomValueCamStringScriptEs type=22
+Relocation offset=0x6753C4 symbol=_Z30_rwOpenGLNativeTextureReadXBOXPvS_ type=22
+Relocation offset=0x6753E4 symbol=_Z34RxRenderStateVectorLoadDriverStateP19RxRenderStateVector type=22
+Relocation offset=0x6753FC symbol=_Z21RwIm3DRenderPrimitive15RwPrimitiveType type=22
+Relocation offset=0x675404 symbol=_Z16RwIm2DRenderLineP14RwOpenGLVertexiii type=22
+Relocation offset=0x675418 symbol=_ZN14CCarFXRenderer10InitialiseEv type=22
+Relocation offset=0x675470 symbol=_ZN18CPtrListSingleLink5FlushEv type=22
+Relocation offset=0x675474 symbol=glDeleteShader type=22
+Relocation offset=0x67547C symbol=_ZN7CCamera7RestoreEv type=22
+Relocation offset=0x6754C8 symbol=glBufferData type=22
+Relocation offset=0x6754D0 symbol=_Z27_rpSkinOpenGLPipelineCreate10RpSkinTypePFvP10RwResEntryPvhjE type=22
+Relocation offset=0x6754D4 symbol=_ZN6CMBlur16MotionBlurRenderEP8RwCamerajjjjij type=22
+Relocation offset=0x6754E8 symbol=AAsset_getRemainingLength type=22
+Relocation offset=0x675540 symbol=_ZN10CCollision22SphereCastVersusVsPolyEP10CColSphereS1_P12CColTriangleP17CColTrianglePlaneP7CVector type=22
+Relocation offset=0x675544 symbol=_Z21emu_GetCameraPositionv type=22
+Relocation offset=0x67556C symbol=_ZN7CCamera13SetMotionBlurEiiiii type=22
+Relocation offset=0x675584 symbol=_ZN10CStreaming19StartRenderEntitiesEv type=22
+Relocation offset=0x6755BC symbol=_ZN14CWeaponEffects6RenderEv type=22
+Relocation offset=0x6755EC symbol=glGetUniformLocation type=22
+Relocation offset=0x675620 symbol=glDeleteRenderbuffers type=22
+Relocation offset=0x67568C symbol=_ZN7CCamera28Find3rdPersonCamTargetVectorEf7CVectorRS0_S1_ type=22
+Relocation offset=0x675694 symbol=_ZN6CWorld48ProcessVerticalLineSectorList_FillGlobeColPointsER8CPtrListRK8CColLineRP7CEntitybP15CStoredCollPoly type=22
+Relocation offset=0x6756CC symbol=_ZN7CCamera19GetScreenFadeStatusEv type=22
+Relocation offset=0x6756EC symbol=glVertexAttribPointer type=22
+Relocation offset=0x6756F0 symbol=_ZN5CGame18ShutdownRenderWareEv type=22
+Relocation offset=0x6756FC symbol=_Z19RwCameraStreamWritePK8RwCameraP8RwStream type=22
+Relocation offset=0x67573C symbol=_ZN7CCamera20GetCutsceneBarHeightEv type=22
+Relocation offset=0x675740 symbol=_Z14Im2DRenderQuadfffffff type=22
+Relocation offset=0x67575C symbol=glBindRenderbuffer type=22
+Relocation offset=0x675770 symbol=_Z16RwRenderStateGet13RwRenderStatePv type=22
+Relocation offset=0x67577C symbol=_Z23_rwOpenGLGetRenderState13RwRenderStatePv type=22
+Relocation offset=0x6757A0 symbol=_ZN8CGeneral10LimitAngleEf type=22
+Relocation offset=0x6757D0 symbol=_ZN8CShadows23StoreShadowToBeRenderedEhP9RwTextureP7CVectorffffshhhfbfP15CRealTimeShadowb type=22
+Relocation offset=0x6757F8 symbol=_ZN5CFont16RenderFontBufferEv type=22
+Relocation offset=0x675874 symbol=_ZN10C3dMarkers6RenderEv type=22
+Relocation offset=0x675880 symbol=_ZN18CPtrNodeSingleLinknwEj type=22
+Relocation offset=0x67589C symbol=_Z13Render2dStuffv type=22
+Relocation offset=0x6758A4 symbol=_ZN11CWaterLevel30RenderHighDetailWaterRectangleEiiii7CRenParS0_S0_S0_ type=22
+Relocation offset=0x6758F4 symbol=_Z20RpClumpForAllCamerasP7RpClumpPFP8RwCameraS2_PvES3_ type=22
+Relocation offset=0x67595C symbol=_ZN14CCollisionData20RemoveTrianglePlanesEv type=22
+Relocation offset=0x675988 symbol=_ZN7CSprite32RenderOneXLUSprite_Rotate_AspectEfffffhhhsffh type=22
+Relocation offset=0x6759F8 symbol=_ZN7CCamera15LoadPathSplinesEj type=22
+Relocation offset=0x675A38 symbol=_ZN10CCollision23CalculateTrianglePlanesEP14CCollisionData type=22
+Relocation offset=0x675A48 symbol=_ZN4CPad12CinemaCameraEv type=22
+Relocation offset=0x675AB8 symbol=_ZN11CWaterLevel29MarkQuadsAndPolysToBeRenderedEiib type=22
+Relocation offset=0x675AD4 symbol=_Z29RpGeometryTriangleSetMaterialP10RpGeometryP10RpTriangleP10RpMaterial type=22
+Relocation offset=0x675AF0 symbol=_ZN11CTagManager14RenderTagForPCEP8RpAtomic type=22
+Relocation offset=0x675B18 symbol=_Z24_rwOpenGLRasterClearRectPvS_i type=22
+Relocation offset=0x675B30 symbol=_ZN9CRenderer22RenderFadingInEntitiesEv type=22
+Relocation offset=0x675B48 symbol=_ZN17CEventGlobalGroup14AddEventsToPedEP4CPed type=22
+Relocation offset=0x675B78 symbol=_Z44RxNodeDefinitionGetOpenGLWorldSectorAllInOnev type=22
+Relocation offset=0x675B94 symbol=_ZN10CCollision18TestSphereTriangleERK10CColSpherePK7CVectorRK12CColTriangleRK17CColTrianglePlane type=22
+Relocation offset=0x675BB8 symbol=_ZN8CGarages21CameraShouldBeOutsideEv type=22
+Relocation offset=0x675BBC symbol=_ZN18CPtrNodeSingleLinkdlEPv type=22
+Relocation offset=0x675C40 symbol=_ZN7CCamera57SetCameraDirectlyInFrontForFollowPed_ForAPed_CamOnAStringEP4CPed type=22
+Relocation offset=0x675C68 symbol=_ZN6CWorld25ProcessPedsAfterPreRenderEv type=22
+Relocation offset=0x675C78 symbol=_ZN7CCamera16RenderMotionBlurEv type=22
+Relocation offset=0x675CA8 symbol=_Z16emu_glTranslatedddd type=22
+Relocation offset=0x675D2C symbol=_Z12emu_glEnablej type=22
+Relocation offset=0x675D6C symbol=_Z23RwIm2DRenderLine_BUGFIXP14RwOpenGLVertexiii type=22
+Relocation offset=0x675DAC symbol=_ZN18CVisibilityPlugins21RenderWeaponPedsForPCEv type=22
+Relocation offset=0x675DB0 symbol=_ZN14CRunningScript29FlameInAngledAreaCheckCommandEi type=22
+Relocation offset=0x675DBC symbol=_ZN7CObject14ResetDoorAngleEv type=22
+Relocation offset=0x675DD8 symbol=glBlendFunc type=22
+Relocation offset=0x675DDC symbol=_Z25RwCameraFrustumTestSpherePK8RwCameraPK8RwSphere type=22
+Relocation offset=0x675DE0 symbol=_ZN11RenderQueue5FlushEv type=22
+Relocation offset=0x675E54 symbol=_ZN5CHeli25RenderAllHeliSearchLightsEv type=22
+Relocation offset=0x675E98 symbol=_ZN7CCamera28ProcessObbeCinemaCameraTrainEv type=22
+Relocation offset=0x675EB4 symbol=_ZN8CVehicle25RenderDriverAndPassengersEv type=22
+Relocation offset=0x675EC8 symbol=_ZN24RxOpenGLMeshInstanceData10DrawStoredEv type=22
+Relevant relocations: 1108
+
+
+========================================
+STRING AND API REFERENCE SCAN
+========================================
+0x7C935 : _ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType
+0x7C979 : _ZN14RQRenderTarget6DeleteEPS_
+0x7C998 : _ZN14RQRenderTarget6SelectEPS_b
+0x7C9B8 : _ZN14RQRenderTarget8ViewportEiijj
+0x7C9DA : _ZN14RQRenderTarget8selectedE
+0x7D417 : _Z21emu_IsAltRenderTargetv
+0x7D4A0 : _Z23emu_BindAltRenderTargetv
+0x7D4BD : _Z23emu_SwapAltRenderTargetv
+0x7DAB6 : _Z24emu_FlushAltRenderTargetv
+0x7EA7D : NoRenderTarget
+0x7EB2B : _Z22emu_SetAltRenderTargetii
+0x7EB48 : _Z23emu_DropAltRenderTargetv
+0x7EB9F : _Z24emu_ClearAltRenderTargetfff
+0x7EBBF : _Z26emu_BindShadowRenderTargetv
+0x7EBFF : _Z27emu_ShutdownAltRenderTargetv
+0x7EC20 : _ZN14RQRenderTarget5ClearEjPffi
+0x7EC40 : _ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_
+0x83CF3 : _Z18GetES2TargetFormatP14RQRenderTarget
+0x83FD0 : _ZN15ES2RenderTarget10backBufferE
+0x841DD : glBindFramebuffer
+0x84297 : glFramebufferRenderbuffer
+0x842B1 : glFramebufferTexture2D
+0x847CB : _Z14RwCameraCreatev
+0x847DF : _Z18RwCameraStreamReadP8RwStream
+0x84834 : _Z19RwCameraStreamWritePK8RwCameraP8RwStream
+0x84861 : _Z21RwCameraChunkInfoReadP8RwStreamP14rwStreamCameraPi
+0x84898 : _Z21RwCameraSetProjectionP8RwCamera18RwCameraProjection
+0x848D0 : _Z21RwCameraSetViewOffsetP8RwCameraPK5RwV2d
+0x848FC : _Z21RwCameraSetViewWindowP8RwCameraPK5RwV2d
+0x84928 : _Z21RwCameraStreamGetSizePK8RwCamera
+0x8494D : _Z23RwCameraSetFarClipPlaneP8RwCameraf
+0x84974 : _Z24RwCameraSetNearClipPlaneP8RwCameraf
+0x849D0 : _Z28RwCameraRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE
+0x84A1F : _Z31RwCameraSetStreamAlwaysCallBackjPFiPviiE
+0x8516B : _Z13RwCameraClearP8RwCameraP6RwRGBAi
+0x85190 : _Z13RwCameraCloneP8RwCamera
+0x851D9 : _Z15RwCameraDestroyP8RwCamera
+0x8522F : _Z17RwCameraEndUpdateP8RwCamera
+0x85266 : _Z18RwCameraShowRasterP8RwCameraPvj
+0x852AE : _Z19RwCameraBeginUpdateP8RwCamera
+0x85337 : _Z20_rwPipeInitForCameraPK8RwCamera
+0x8535B : _Z22RwCameraRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE
+0x85390 : _Z23RwCameraGetPluginOffsetj
+0x853AD : _Z23RwCameraValidatePluginsPK8RwCamera
+0x853D4 : _Z25RwCameraFrustumTestSpherePK8RwCameraPK8RwSphere
+0x8554B : _Z31RwCameraSetFreeListCreateParamsii
+0x85666 : _Z18_rwCameraValRenderP8RwCamera
+0x8BD97 : _Z12RtTileRenderP8RwCameraiiiiPFS0_S0_iiPvEPFP7RwImageS5_iiS1_ES1_
+0x8C40C : _Z16RpClumpAddCameraP7RpClumpP8RwCamera
+0x8C434 : _Z16RwCameraGetClumpPK8RwCamera
+0x8C6C2 : _Z19RpClumpRemoveCameraP7RpClumpP8RwCamera
+0x8C768 : _Z20RpClumpForAllCamerasP7RpClumpPFP8RwCameraS2_PvES3_
+0x8E08D : _Z30RwCameraForAllSectorsInFrustumP8RwCameraPFP13RpWorldSectorS2_PvES3_
+0x8E200 : _Z16RpWorldAddCameraP7RpWorldP8RwCamera
+0x8E228 : _Z16RwCameraGetWorldPK8RwCamera
+0x8E2DD : _Z19RpWorldRemoveCameraP7RpWorldP8RwCamera
+0x8E561 : _Z29RwCameraForAllClumpsInFrustumP8RwCameraPv
+0x8E58F : _Z32RwCameraForAllClumpsNotInFrustumP8RwCameraiPv
+0xA89E1 : _ZN6CMBlur13OverlayRenderEP8RwCameraP8RwRaster6RwRGBAii
+0xA8A51 : _ZN6CMBlur14MotionBlurOpenEP8RwCamera
+0xA8A95 : _ZN6CMBlur15OverlayRenderFxEP8RwCameraP8RwRaster
+0xA8AC6 : _ZN6CMBlur16MotionBlurRenderEP8RwCamerajjjjij
+0xA8B15 : _ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRect
+0xA8B4C : _ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRectP14RwOpenGLVertex6RwRGBAfffffi
+0xC7166 : _ZN11FxManager_c6RenderEP8RwCamerah
+0xC718A : _ZN11FxManager_c6UpdateEP8RwCameraf
+0xC754D : _ZN4Fx_c6RenderEP8RwCamerah
+0xC7569 : _ZN4Fx_c6UpdateEP8RwCameraf
+0xC7A9B : _ZN13FxEmitterBP_c14RenderHeatHazeEP8RwCamerajf
+0xC7B81 : _ZN13FxEmitterBP_c6RenderEP8RwCamerajfh
+0xC9CB0 : _ZN10FxSystem_c6UpdateEP8RwCameraf
+0xC9E0D : _ZN11FxManager_c15CalcFrustumInfoEP8RwCamera
+0xC9EE5 : _ZN12FxSystemBP_c6RenderEP8RwCamerafh
+0xE6EA3 : _ZN7CCamera11SetRwCameraEP8RwCamera
+0xEB03B : _Z13CameraDestroyP8RwCamera
+0xEBB5A : _ZN5CGame18ShutdownRenderWareEv
+0xEC89B : _Z10CameraSizeP8RwCameraP6RwRectff
+0xEC96D : _Z12RsGrabScreenP8RwCamera
+0xEC99A : _Z12RwGrabScreenP8RwCameraPc
+0xEC9F0 : _Z13TakeJPegPhotoP8RwCamera
+0xECA95 : _Z17NewTileRendererCBP8RwCameraiiPv
+0xECAB9 : _Z18RsCameraShowRasterP8RwCamera
+0xECADA : _Z19RsCameraBeginUpdateP8RwCamera
+0xECE67 : _ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera
+0xFC7CD : _ZN5CGame20InitialiseRenderWareEv
+0xFDC47 : _Z18JPegCompressScreenP8RwCameraR20jpeg_destination_mgr
+0xFDDDF : _Z24JPegCompressScreenToFileP8RwCameraPKc
+0xFDE09 : _Z26JPegCompressScreenToBufferP8RwCameraPPcPj
+0x10F107 : _Z12psGrabScreenP8RwCamera
+0x10F1C7 : _Z15RsSetPresetViewP8RwCamerai
+0x10F215 : _Z16RsSavePresetViewP8RwCamera
+0x10F313 : _Z18psCameraShowRasterP8RwCamera
+0x10F3B5 : _Z19RsSetNextPresetViewP8RwCamera
+0x10F3D7 : _Z19psCameraBeginUpdateP8RwCamera
+0x10F4F3 : _Z23RsSetPreviousPresetViewP8RwCamera
+0x9C8F2D : _ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType
+0x9C8F71 : _ZN14RQRenderTarget6DeleteEPS_
+0x9C8F90 : _ZN14RQRenderTarget6SelectEPS_b
+0x9C8FB0 : _ZN14RQRenderTarget8ViewportEiijj
+0x9C8FD2 : _ZN14RQRenderTarget8selectedE
+0x9C9A0F : _Z21emu_IsAltRenderTargetv
+0x9C9A98 : _Z23emu_BindAltRenderTargetv
+0x9C9AB5 : _Z23emu_SwapAltRenderTargetv
+0x9CA0AE : _Z24emu_FlushAltRenderTargetv
+0x9CB075 : NoRenderTarget
+0x9CB123 : _Z22emu_SetAltRenderTargetii
+0x9CB140 : _Z23emu_DropAltRenderTargetv
+0x9CB197 : _Z24emu_ClearAltRenderTargetfff
+0x9CB1B7 : _Z26emu_BindShadowRenderTargetv
+0x9CB1F7 : _Z27emu_ShutdownAltRenderTargetv
+0x9CB218 : _ZN14RQRenderTarget5ClearEjPffi
+0x9CB238 : _ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_
+0x9D02EB : _Z18GetES2TargetFormatP14RQRenderTarget
+0x9D05C8 : _ZN15ES2RenderTarget10backBufferE
+0x9D07D5 : glBindFramebuffer
+0x9D088F : glFramebufferRenderbuffer
+0x9D08A9 : glFramebufferTexture2D
+0x9D0DC3 : _Z14RwCameraCreatev
+0x9D0DD7 : _Z18RwCameraStreamReadP8RwStream
+0x9D0E2C : _Z19RwCameraStreamWritePK8RwCameraP8RwStream
+0x9D0E59 : _Z21RwCameraChunkInfoReadP8RwStreamP14rwStreamCameraPi
+0x9D0E90 : _Z21RwCameraSetProjectionP8RwCamera18RwCameraProjection
+0x9D0EC8 : _Z21RwCameraSetViewOffsetP8RwCameraPK5RwV2d
+0x9D0EF4 : _Z21RwCameraSetViewWindowP8RwCameraPK5RwV2d
+0x9D0F20 : _Z21RwCameraStreamGetSizePK8RwCamera
+0x9D0F45 : _Z23RwCameraSetFarClipPlaneP8RwCameraf
+0x9D0F6C : _Z24RwCameraSetNearClipPlaneP8RwCameraf
+0x9D0FC8 : _Z28RwCameraRegisterPluginStreamjPFP8RwStreamS0_iPviiEPFS0_S0_iPKviiEPFiS5_iiE
+0x9D1017 : _Z31RwCameraSetStreamAlwaysCallBackjPFiPviiE
+0x9D1763 : _Z13RwCameraClearP8RwCameraP6RwRGBAi
+0x9D1788 : _Z13RwCameraCloneP8RwCamera
+0x9D17D1 : _Z15RwCameraDestroyP8RwCamera
+0x9D1827 : _Z17RwCameraEndUpdateP8RwCamera
+0x9D185E : _Z18RwCameraShowRasterP8RwCameraPvj
+0x9D18A6 : _Z19RwCameraBeginUpdateP8RwCamera
+0x9D192F : _Z20_rwPipeInitForCameraPK8RwCamera
+0x9D1953 : _Z22RwCameraRegisterPluginijPFPvS_iiES1_PFS_S_PKviiE
+0x9D1988 : _Z23RwCameraGetPluginOffsetj
+0x9D19A5 : _Z23RwCameraValidatePluginsPK8RwCamera
+0x9D19CC : _Z25RwCameraFrustumTestSpherePK8RwCameraPK8RwSphere
+0x9D1B43 : _Z31RwCameraSetFreeListCreateParamsii
+0x9D1C5E : _Z18_rwCameraValRenderP8RwCamera
+0x9D838F : _Z12RtTileRenderP8RwCameraiiiiPFS0_S0_iiPvEPFP7RwImageS5_iiS1_ES1_
+0x9D8A04 : _Z16RpClumpAddCameraP7RpClumpP8RwCamera
+0x9D8A2C : _Z16RwCameraGetClumpPK8RwCamera
+0x9D8CBA : _Z19RpClumpRemoveCameraP7RpClumpP8RwCamera
+0x9D8D60 : _Z20RpClumpForAllCamerasP7RpClumpPFP8RwCameraS2_PvES3_
+0x9DA685 : _Z30RwCameraForAllSectorsInFrustumP8RwCameraPFP13RpWorldSectorS2_PvES3_
+0x9DA7F8 : _Z16RpWorldAddCameraP7RpWorldP8RwCamera
+0x9DA820 : _Z16RwCameraGetWorldPK8RwCamera
+0x9DA8D5 : _Z19RpWorldRemoveCameraP7RpWorldP8RwCamera
+0x9DAB59 : _Z29RwCameraForAllClumpsInFrustumP8RwCameraPv
+0x9DAB87 : _Z32RwCameraForAllClumpsNotInFrustumP8RwCameraiPv
+0x9F4FD9 : _ZN6CMBlur13OverlayRenderEP8RwCameraP8RwRaster6RwRGBAii
+0x9F5049 : _ZN6CMBlur14MotionBlurOpenEP8RwCamera
+0x9F508D : _ZN6CMBlur15OverlayRenderFxEP8RwCameraP8RwRaster
+0x9F50BE : _ZN6CMBlur16MotionBlurRenderEP8RwCamerajjjjij
+0x9F510D : _ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRect
+0x9F5144 : _ZN6CMBlur23CreateImmediateModeDataEP8RwCameraP6RwRectP14RwOpenGLVertex6RwRGBAfffffi
+0xA1375E : _ZN11FxManager_c6RenderEP8RwCamerah
+0xA13782 : _ZN11FxManager_c6UpdateEP8RwCameraf
+0xA13B45 : _ZN4Fx_c6RenderEP8RwCamerah
+0xA13B61 : _ZN4Fx_c6UpdateEP8RwCameraf
+0xA14093 : _ZN13FxEmitterBP_c14RenderHeatHazeEP8RwCamerajf
+0xA14179 : _ZN13FxEmitterBP_c6RenderEP8RwCamerajfh
+0xA162A8 : _ZN10FxSystem_c6UpdateEP8RwCameraf
+0xA16405 : _ZN11FxManager_c15CalcFrustumInfoEP8RwCamera
+0xA164DD : _ZN12FxSystemBP_c6RenderEP8RwCamerafh
+0xA3349B : _ZN7CCamera11SetRwCameraEP8RwCamera
+0xA37633 : _Z13CameraDestroyP8RwCamera
+0xA38152 : _ZN5CGame18ShutdownRenderWareEv
+0xA38E93 : _Z10CameraSizeP8RwCameraP6RwRectff
+0xA38F65 : _Z12RsGrabScreenP8RwCamera
+0xA38F92 : _Z12RwGrabScreenP8RwCameraPc
+0xA38FE8 : _Z13TakeJPegPhotoP8RwCamera
+0xA3908D : _Z17NewTileRendererCBP8RwCameraiiPv
+0xA390B1 : _Z18RsCameraShowRasterP8RwCamera
+0xA390D2 : _Z19RsCameraBeginUpdateP8RwCamera
+0xA3945F : _ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera
+0xA48DC5 : _ZN5CGame20InitialiseRenderWareEv
+0xA4A23F : _Z18JPegCompressScreenP8RwCameraR20jpeg_destination_mgr
+0xA4A3D7 : _Z24JPegCompressScreenToFileP8RwCameraPKc
+0xA4A401 : _Z26JPegCompressScreenToBufferP8RwCameraPPcPj
+0xA5B6FF : _Z12psGrabScreenP8RwCamera
+0xA5B7BF : _Z15RsSetPresetViewP8RwCamerai
+0xA5B80D : _Z16RsSavePresetViewP8RwCamera
+0xA5B90B : _Z18psCameraShowRasterP8RwCamera
+0xA5B9AD : _Z19RsSetNextPresetViewP8RwCamera
+0xA5B9CF : _Z19psCameraBeginUpdateP8RwCamera
+0xA5BAEB : _Z23RsSetPreviousPresetViewP8RwCamera
+Matched strings: 190
+
+
+========================================
+INVESTIGATION SUMMARY
+========================================
+Analysis completed.
+This is static ELF analysis, not runtime proof.
+ARM instructions are dumped as bytes; they are not fully disassembled here.
+Use runtime AML tracing to confirm actual framebuffer behavior.
