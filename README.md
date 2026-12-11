@@ -12,9 +12,9 @@ An Android Mod Loader (AML) plugin for GTA San Andreas Android, focused on AMD F
 - RCAS sharpness control with automatic config saving
 - AMD FSR 1 EASU + RCAS compute-shader engine
 - OpenGL ES 3.2 target only
-- Configuration: `net.drezzamlfsr.ini`
-- Diagnostic log: `AmlFsr.log`
-- Both files are stored in AML's shared per-game mod directory returned by `GetInternalModsPath()`, not the game's `Android/data/.../files` directory.
+- Configuration: `Configs/net.drezzamlfsr.ini`
+- Diagnostic log: `AmlFsr.log` (directly in the existing GTA SA game-specific directory)
+- Both files use AML's existing game directory from `GetAndroidDataPath()`; no separate AMLMods folder is created.
 
 ## Versioning
 The initial release is `1.0.0`. Future versions follow semantic versioning:
