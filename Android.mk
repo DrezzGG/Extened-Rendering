@@ -13,7 +13,7 @@ LOCAL_SRC_FILES := \
     mod/logger.cpp \
     mod/config.cpp
 
-LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\"RW_FSR_REJECTION_SPLIT_443\"
+LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\"RW_FSR_CONTEXT_GUARD_445\"
 
 LOCAL_C_INCLUDES += \
     $(LOCAL_PATH) \
