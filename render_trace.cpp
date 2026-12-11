@@ -6,6 +6,9 @@
 #include <cstring>
 #include <stdint.h>
 #include <dlfcn.h>
+#include <EGL/egl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #include "renderer_config.h"
 
 // Some GLES3 headers omit texture-level query tokens used by the trace.
@@ -98,6 +101,64 @@ static GLenum g_activeTextureUnit = GL_TEXTURE0;
 static GLuint g_boundTexture2D[8] = {};
 
 static unsigned int g_drawArraysCalls = 0, g_drawElementsCalls = 0;
+
+// Read-only snapshots around high-level scene callbacks. These records establish
+// whether each callback runs with a current EGL context and on which thread;
+// they do not alter GL state or redirect the game's render targets.
+struct SceneBoundarySnapshot {
+    unsigned int threadId;
+    uintptr_t context;
+    uintptr_t surface;
+    GLint drawFbo;
+    GLint viewport[4];
+    bool hasContext;
+};
+struct SceneBoundaryEvent {
+    unsigned int ready;
+    unsigned int kind; // 1=RenderScene, 2=NewTileRendererCB
+    int flag;
+    uintptr_t camera;
+    int tileX, tileY;
+    SceneBoundarySnapshot entry, exit;
+};
+static const unsigned int kSceneBoundaryCapacity = 64;
+static SceneBoundaryEvent g_sceneBoundaryEvents[kSceneBoundaryCapacity] = {};
+static volatile unsigned int g_sceneBoundaryReserved = 0;
+static volatile unsigned int g_sceneBoundaryOverflow = 0;
+
+static void CaptureSceneBoundarySnapshot(SceneBoundarySnapshot* snapshot)
+{
+    if (!snapshot) return;
+    memset(snapshot, 0, sizeof(*snapshot));
+    snapshot->threadId = (unsigned int)syscall(__NR_gettid);
+    EGLContext context = eglGetCurrentContext();
+    EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+    snapshot->context = (uintptr_t)context;
+    snapshot->surface = (uintptr_t)surface;
+    snapshot->hasContext = context != EGL_NO_CONTEXT;
+    if (snapshot->hasContext) {
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &snapshot->drawFbo);
+        glGetIntegerv(GL_VIEWPORT, snapshot->viewport);
+    }
+}
+
+static void SaveSceneBoundaryEvent(const SceneBoundaryEvent& event)
+{
+    const unsigned int index = __sync_fetch_and_add(&g_sceneBoundaryReserved, 1);
+    if (index >= kSceneBoundaryCapacity) {
+        __sync_fetch_and_add(&g_sceneBoundaryOverflow, 1);
+        return;
+    }
+    SceneBoundaryEvent& slot = g_sceneBoundaryEvents[index];
+    slot.kind = event.kind;
+    slot.flag = event.flag;
+    slot.camera = event.camera;
+    slot.tileX = event.tileX;
+    slot.tileY = event.tileY;
+    slot.entry = event.entry;
+    slot.exit = event.exit;
+    __atomic_store_n(&slot.ready, 1u, __ATOMIC_RELEASE);
+}
 
 // Keep hooks installed for ABI safety, but stop expensive per-draw analysis once the one-shot trace is saved.
 static bool g_captureRenderDiagnostics = true;
@@ -635,6 +696,38 @@ SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 }
 
 // Viewport is a static method in this binary: x, y, width, height.
+SDECL_HOOK(void, RenderSceneBoundary, bool draw)
+{
+    if (__atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_RELAXED) >= kSceneBoundaryCapacity) {
+        RenderSceneBoundary(draw);
+        return;
+    }
+    SceneBoundaryEvent event = {};
+    event.kind = 1;
+    event.flag = draw ? 1 : 0;
+    CaptureSceneBoundarySnapshot(&event.entry);
+    RenderSceneBoundary(draw);
+    CaptureSceneBoundarySnapshot(&event.exit);
+    SaveSceneBoundaryEvent(event);
+}
+
+SDECL_HOOK(void, NewTileRendererBoundary, void* camera, int tileX, int tileY, void* userData)
+{
+    if (__atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_RELAXED) >= kSceneBoundaryCapacity) {
+        NewTileRendererBoundary(camera, tileX, tileY, userData);
+        return;
+    }
+    SceneBoundaryEvent event = {};
+    event.kind = 2;
+    event.camera = (uintptr_t)camera;
+    event.tileX = tileX;
+    event.tileY = tileY;
+    CaptureSceneBoundarySnapshot(&event.entry);
+    NewTileRendererBoundary(camera, tileX, tileY, userData);
+    CaptureSceneBoundarySnapshot(&event.exit);
+    SaveSceneBoundaryEvent(event);
+}
+
 SDECL_HOOK(void, RqRenderTargetViewport, int x, int y,
     unsigned int width, unsigned int height)
 {
@@ -923,16 +1016,22 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     const char* viewportSymbol = "_ZN14RQRenderTarget8ViewportEiijj";
     const char* cameraBeginSymbol = "_Z26_rwOpenGLCameraBeginUpdatePvS_i";
     const char* cameraEndSymbol = "_Z24_rwOpenGLCameraEndUpdatePvS_i";
+    const char* renderSceneSymbol = "_Z11RenderSceneb";
+    const char* tileRendererSymbol = "_Z17NewTileRendererCBP8RwCameraiiPv";
 
     uintptr_t selectAddress = aml->GetSym(gameHandle, selectSymbol);
     uintptr_t viewportAddress = aml->GetSym(gameHandle, viewportSymbol);
     uintptr_t cameraBeginAddress = aml->GetSym(gameHandle, cameraBeginSymbol);
     uintptr_t cameraEndAddress = aml->GetSym(gameHandle, cameraEndSymbol);
+    uintptr_t renderSceneAddress = aml->GetSym(gameHandle, renderSceneSymbol);
+    uintptr_t tileRendererAddress = aml->GetSym(gameHandle, tileRendererSymbol);
 
     LogGameSymbol("RQRenderTarget::Select", selectAddress);
     LogGameSymbol("RQRenderTarget::Viewport", viewportAddress);
     LogGameSymbol("_rwOpenGLCameraBeginUpdate", cameraBeginAddress);
     LogGameSymbol("_rwOpenGLCameraEndUpdate", cameraEndAddress);
+    LogGameSymbol("RenderScene(bool)", renderSceneAddress);
+    LogGameSymbol("NewTileRendererCB", tileRendererAddress);
 
     if (selectAddress) { HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol); }
     else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found");
@@ -958,6 +1057,13 @@ void InstallRenderWareTraceHooks(void* gameHandle)
 
     if (cameraEndAddress) { HOOKSYM(RwOpenGLCameraEndUpdate, gameHandle, cameraEndSymbol); }
     else logger->Info("[AML FSR] _rwOpenGLCameraEndUpdate symbol absent");
+
+    // These high-level hooks are observational only. They record thread/context
+    // ownership and entry/exit GL targets without changing game rendering.
+    if (renderSceneAddress) { HOOKSYM(RenderSceneBoundary, gameHandle, renderSceneSymbol); }
+    else logger->Info("[AML FSR] RenderScene(bool) symbol absent");
+    if (tileRendererAddress) { HOOKSYM(NewTileRendererBoundary, gameHandle, tileRendererSymbol); }
+    else logger->Info("[AML FSR] NewTileRendererCB symbol absent");
 }
 
 static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
@@ -986,6 +1092,26 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
     fprintf(f,"Scene render resolution redirection: NOT IMPLEMENTED / NOT VERIFIED\n");
+    fprintf(f,"\n[High-Level Scene Callback Context Trace]\n");
+    const unsigned int sceneReserved = __atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_ACQUIRE);
+    const unsigned int sceneCaptured = sceneReserved < kSceneBoundaryCapacity ? sceneReserved : kSceneBoundaryCapacity;
+    fprintf(f,"Reserved=%u captured-capacity=%u overflow=%u (read-only; no render-target changes)\n",
+        sceneReserved, sceneCaptured, __atomic_load_n(&g_sceneBoundaryOverflow, __ATOMIC_RELAXED));
+    fprintf(f,"kind=1 RenderScene(bool), kind=2 NewTileRendererCB(camera,tileX,tileY)\n");
+    for (unsigned int i = 0; i < sceneCaptured; ++i) {
+        const SceneBoundaryEvent& e = g_sceneBoundaryEvents[i];
+        if (!__atomic_load_n(&e.ready, __ATOMIC_ACQUIRE)) continue;
+        fprintf(f,"  #%u kind=%u flag=%d camera=%p tile=%d,%d\n",
+            i + 1, e.kind, e.flag, (void*)e.camera, e.tileX, e.tileY);
+        fprintf(f,"    ENTRY tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\n",
+            e.entry.threadId, (void*)e.entry.context, (void*)e.entry.surface,
+            e.entry.hasContext ? "YES" : "NO", e.entry.drawFbo,
+            e.entry.viewport[0], e.entry.viewport[1], e.entry.viewport[2], e.entry.viewport[3]);
+        fprintf(f,"    EXIT  tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\n",
+            e.exit.threadId, (void*)e.exit.context, (void*)e.exit.surface,
+            e.exit.hasContext ? "YES" : "NO", e.exit.drawFbo,
+            e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
+    }
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
     fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-clear=%s)\n",
         g_rqSelectCalls, g_rqSelectNullThisCalls, g_rqSelectNonNullThisCalls,
