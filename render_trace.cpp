@@ -981,27 +981,27 @@ struct RenderTargetSelectContextEvent {
     bool clear;
     SceneBoundarySnapshot entry, exit;
 };
-static const unsigned int kRenderTargetSelectContextCapacity = 128;
+static const unsigned int kRenderTargetSelectContextCapacity = 256;
 static RenderTargetSelectContextEvent g_renderTargetSelectContextEvents[kRenderTargetSelectContextCapacity] = {};
 static volatile unsigned int g_renderTargetSelectContextReserved = 0;
-static volatile unsigned int g_renderTargetSelectContextOverflow = 0;
 
+// Keep the newest transitions, not just the first events during startup.
+// eglSwapBuffers writes the snapshot after gameplay; a ring buffer ensures
+// the recorded EGL/FBO boundary data still represents that later window.
 static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
     uintptr_t previousTarget, bool clear,
     const SceneBoundarySnapshot& entry, const SceneBoundarySnapshot& exit)
 {
-    const unsigned int index = __sync_fetch_and_add(&g_renderTargetSelectContextReserved, 1u);
-    if (index >= kRenderTargetSelectContextCapacity) {
-        __sync_fetch_and_add(&g_renderTargetSelectContextOverflow, 1u);
-        return;
-    }
+    const unsigned int sequence = __sync_fetch_and_add(&g_renderTargetSelectContextReserved, 1u);
+    const unsigned int index = sequence % kRenderTargetSelectContextCapacity;
     RenderTargetSelectContextEvent& slot = g_renderTargetSelectContextEvents[index];
+    __atomic_store_n(&slot.ready, 0u, __ATOMIC_RELAXED);
     slot.selectedTarget = selectedTarget;
     slot.previousTarget = previousTarget;
     slot.clear = clear;
     slot.entry = entry;
     slot.exit = exit;
-    __atomic_store_n(&slot.ready, 1u, __ATOMIC_RELEASE);
+    __atomic_store_n(&slot.ready, sequence + 1u, __ATOMIC_RELEASE);
 }
 
 // ABI: RQRenderTarget::Select receives two ARM32 arguments in r0/r1.
@@ -1646,20 +1646,32 @@ void AppendRenderTraceDiagnostic()
             entry.clear ? "YES" : "NO", entry.calls);
     }
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
-    fprintf(f,"\\n[RQRenderTarget Select EGL Context Boundary]\\n");
-    fprintf(f,"Captured target-select transitions: %u overflow=%u (non-null selections and their deselections)\\n",
-        (unsigned int)g_renderTargetSelectContextReserved,
-        (unsigned int)g_renderTargetSelectContextOverflow);
-    for (unsigned int i = 0; i < kRenderTargetSelectContextCapacity; ++i) {
-        const RenderTargetSelectContextEvent& e = g_renderTargetSelectContextEvents[i];
-        if (!__atomic_load_n(&e.ready, __ATOMIC_ACQUIRE)) continue;
-        fprintf(f,"  #%u target=%p previous=%p clear=%s\\n", i + 1,
+    const unsigned int totalSelectEvents =
+        __atomic_load_n(&g_renderTargetSelectContextReserved, __ATOMIC_ACQUIRE);
+    const unsigned int storedSelectEvents =
+        totalSelectEvents < kRenderTargetSelectContextCapacity ?
+        totalSelectEvents : kRenderTargetSelectContextCapacity;
+    const unsigned int firstSelectSequence = totalSelectEvents - storedSelectEvents;
+    fprintf(f,"\n[RQRenderTarget Select EGL Context Boundary]\n");
+    fprintf(f,"Captured latest target-select transitions: %u of %u total; overwritten=%u; ring capacity=%u\n",
+        storedSelectEvents, totalSelectEvents,
+        totalSelectEvents > kRenderTargetSelectContextCapacity ?
+            totalSelectEvents - kRenderTargetSelectContextCapacity : 0u,
+        kRenderTargetSelectContextCapacity);
+    for (unsigned int sequence = firstSelectSequence;
+         sequence < totalSelectEvents; ++sequence) {
+        const RenderTargetSelectContextEvent& slot =
+            g_renderTargetSelectContextEvents[sequence % kRenderTargetSelectContextCapacity];
+        if (__atomic_load_n(&slot.ready, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
+        const RenderTargetSelectContextEvent e = slot;
+        if (__atomic_load_n(&slot.ready, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
+        fprintf(f,"  #%u target=%p previous=%p clear=%s\n", sequence + 1u,
             (void*)e.selectedTarget, (void*)e.previousTarget, e.clear ? "YES" : "NO");
-        fprintf(f,"    ENTRY tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\\n",
+        fprintf(f,"    ENTRY tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\n",
             e.entry.threadId, (void*)e.entry.context, (void*)e.entry.surface,
             e.entry.hasContext ? "YES" : "NO", e.entry.drawFbo,
             e.entry.viewport[0], e.entry.viewport[1], e.entry.viewport[2], e.entry.viewport[3]);
-        fprintf(f,"    EXIT  tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\\n",
+        fprintf(f,"    EXIT  tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\n",
             e.exit.threadId, (void*)e.exit.context, (void*)e.exit.surface,
             e.exit.hasContext ? "YES" : "NO", e.exit.drawFbo,
             e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
@@ -1667,12 +1679,12 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"RQRenderTarget selected(this)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetClear ? "YES" : "NO");
     RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
     if (selectedTargetInfo) {
-        fprintf(f,"Selected RQRenderTarget MATCHED factory record: size=%ux%u colorType=%d %s=%p\\n",
+        fprintf(f,"Selected RQRenderTarget MATCHED factory record: size=%ux%u colorType=%d %s=%p\n",
             selectedTargetInfo->width, selectedTargetInfo->height, selectedTargetInfo->colorType,
             selectedTargetInfo->externalDepth ? "depthTarget" : "depthType",
             (void*)selectedTargetInfo->auxiliary);
     } else {
-        fprintf(f,"Selected RQRenderTarget factory match: NOT FOUND (no safe dimensions available)\\n");
+        fprintf(f,"Selected RQRenderTarget factory match: NOT FOUND (no safe dimensions available)\n");
     }
     fprintf(f,"RQRenderTarget Create calls: %u; Create-with-depth calls: %u\n",
         g_renderTargetCreateCalls, g_renderTargetCreateWithDepthCalls);
@@ -1705,7 +1717,7 @@ void AppendRenderTraceDiagnostic()
         if (best < 0) break;
         targetPrinted[best] = true;
         RenderTargetInfo& rt = g_renderTargets[best];
-        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p selectCalls=%u clearSelects=%u cameraDrawCalls=%u totalDrawCalls=%u\\n",
+        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p selectCalls=%u clearSelects=%u cameraDrawCalls=%u totalDrawCalls=%u\n",
             (void*)rt.object, rt.width, rt.height, rt.colorType,
             rt.externalDepth ? "depthTarget" : "depthType", (void*)rt.auxiliary,
             rt.selectCalls, rt.clearSelectCalls, targetCameraDrawCalls[best], targetDrawCalls[best]);
@@ -1759,11 +1771,11 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"glFramebufferTexture2D calls: %u\nglFramebufferRenderbuffer calls: %u\n",g_fboTextureAttachCalls,g_fboRenderbufferAttachCalls);
     fprintf(f,"glRenderbufferStorage calls: %u\nglBlitFramebuffer calls: %u\n",g_renderbufferStorageCalls,g_blitCalls);
 
-    fprintf(f,"glGenFramebuffers calls: %u; generated framebuffer ownership:\\n", g_framebufferGenCalls);
+    fprintf(f,"glGenFramebuffers calls: %u; generated framebuffer ownership:\n", g_framebufferGenCalls);
     for (unsigned int i=0; i<128; ++i) {
         FramebufferInfo& fb = g_framebuffers[i];
         if (!fb.used) continue;
-        fprintf(f,"  FBO=%u generatedBy=%s+0x%lx generationCaller=%p bindCalls=%u lastBindCaller=%p\\n",
+        fprintf(f,"  FBO=%u generatedBy=%s+0x%lx generationCaller=%p bindCalls=%u lastBindCaller=%p\n",
             fb.id, fb.generationModule[0] ? fb.generationModule : "unknown",
             (unsigned long)fb.generationOffset, (void*)fb.generationCaller,
             fb.bindCalls, (void*)fb.lastBindCaller);
@@ -1775,12 +1787,12 @@ void AppendRenderTraceDiagnostic()
         g_lastScissor[0],g_lastScissor[1],g_lastScissor[2],g_lastScissor[3]);
     fprintf(f,"glDrawArrays calls: %u\nglDrawElements calls: %u\n",
         g_drawArraysCalls,g_drawElementsCalls);
-    fprintf(f,"\\n[GL Render Callsite Groups]\\n");
-    fprintf(f,"Event 1=glBindFramebuffer, 2=glViewport; offsets are relative to module base.\\n");
+    fprintf(f,"\n[GL Render Callsite Groups]\n");
+    fprintf(f,"Event 1=glBindFramebuffer, 2=glViewport; offsets are relative to module base.\n");
     for (unsigned int i = 0; i < 96; ++i) {
         const RenderCallsiteInfo& entry = g_renderCallsites[i];
         if (!entry.used) continue;
-        fprintf(f,"event=%u module=%s offset=0x%X target=0x%X fbo=%u viewport=%d,%d %dx%d calls=%u\\n",
+        fprintf(f,"event=%u module=%s offset=0x%X target=0x%X fbo=%u viewport=%d,%d %dx%d calls=%u\n",
             (unsigned int)entry.eventType, entry.module, (unsigned int)entry.moduleOffset,
             (unsigned int)entry.target, entry.framebuffer, entry.viewport[0],
             entry.viewport[1], entry.viewport[2], entry.viewport[3], entry.calls);
@@ -1811,7 +1823,7 @@ void AppendRenderTraceDiagnostic()
             caller=callerInfo.dli_fname;
             if(callerInfo.dli_fbase) callerOffset=d.firstCaller-(uintptr_t)callerInfo.dli_fbase;
         }
-        fprintf(f,"  DRAW RW_TARGET=%p CAMERA=%p FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s+0x%lx\\n",
+        fprintf(f,"  DRAW RW_TARGET=%p CAMERA=%p FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s+0x%lx\n",
             (void*)d.rwTarget,(void*)d.camera,d.fbo,d.viewport[0],d.viewport[1],d.viewport[2],d.viewport[3],d.program,
             d.draws,(unsigned int)d.lastMode,d.lastCount,caller,(unsigned long)callerOffset);
         fprintf(f,"    TEX2D first:");
@@ -1875,7 +1887,7 @@ void AppendRenderTraceDiagnostic()
     const unsigned int eventStart = (g_renderEventHead + kRenderEventCapacity - g_renderEventCount) % kRenderEventCapacity;
     for (unsigned int n = 0; n < g_renderEventCount; ++n) {
         const RenderEvent& e = g_renderEvents[(eventStart + n) % kRenderEventCapacity];
-        fprintf(f,"  #%u type=%u caller=libGTASA.so+0x%lx FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\\n",
+        fprintf(f,"  #%u type=%u caller=libGTASA.so+0x%lx FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\n",
             n + 1, (unsigned int)e.eventType, (unsigned long)e.moduleOffset,
             e.fbo, e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
             e.program, (unsigned int)e.mode, e.count, (unsigned int)e.clearMask);
