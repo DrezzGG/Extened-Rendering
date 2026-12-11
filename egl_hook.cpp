@@ -417,6 +417,23 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
     return result;
 }
 
+static void AppendRenderTraceProgressDiagnostic()
+{
+    char path[1200] = {};
+    if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path))) return;
+    FILE* file = fopen(path, "a");
+    if (!file) return;
+    fprintf(file, "\\n[FSR Render Trace Progress]\\n");
+    fprintf(file, "Successful eglSwapBuffers captured: %u\\n", g_presentedFrames);
+    fprintf(file, "Render trace hooks installed: %s\\n", g_renderTraceInstalled ? "YES" : "NO");
+    fprintf(file, "Final snapshot written: %s\\n", g_traceSnapshotWritten ? "YES" : "NO");
+    bool flushOk = fflush(file) == 0;
+    int closeResult = fclose(file);
+    if (logger && (!flushOk || closeResult != 0))
+        logger->Error("[AML FSR] Render trace progress write failed: flush=%s close=%d errno=%d",
+            flushOk ? "OK" : "FAILED", closeResult, errno);
+}
+
 SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
 {
     const bool captureBoundary = g_renderTraceInstalled && !g_traceSnapshotWritten;
@@ -452,10 +469,10 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
-        // Write the one-shot trace after a shorter gameplay window. At 900 successful
+        // Write the one-shot trace after a shorter gameplay window. At 600 successful
         // presents this still avoids most startup-only frames without making
         // the user wait through an unnecessarily long diagnostic session.
-        if (g_presentedFrames >= 900 && !g_traceSnapshotWritten)
+        if (g_presentedFrames == 300 || g_presentedFrames == 600)\n            AppendRenderTraceProgressDiagnostic();\n        if (g_presentedFrames >= 600 && !g_traceSnapshotWritten)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
