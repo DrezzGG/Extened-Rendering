@@ -210,8 +210,15 @@ static CameraSessionInfo* FindCameraSession(uintptr_t camera, bool create)
 
 static unsigned int g_rqSelectCalls = 0;
 static unsigned int g_rqSelectNullThisCalls = 0, g_rqSelectNonNullThisCalls = 0;
-static uintptr_t g_rqSelectFirstThis = 0;
+static uintptr_t g_rqSelectFirstTarget = 0;
 static bool g_rqSelectFirstClear = false;
+struct RqSelectCallsiteInfo {
+    uintptr_t caller, offset, target;
+    char module[64];
+    bool clear, used;
+    unsigned int calls;
+};
+static RqSelectCallsiteInfo g_rqSelectCallsites[32] = {};
 static unsigned int g_rqViewportCalls = 0;
 static int g_rqLastViewportX = 0, g_rqLastViewportY = 0;
 static unsigned int g_rqLastViewportW = 0, g_rqLastViewportH = 0;
@@ -502,35 +509,62 @@ SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned in
     return result;
 }
 
-// ABI verified against the supplied ARM32 ELF disassembly:
-// RQRenderTarget::Select(RQRenderTarget* this, bool clear).
-// AAPCS places the object pointer in r0 and the bool in r1.
-SDECL_HOOK(void, RqRenderTargetSelect, void* self, bool clear)
+// ABI: RQRenderTarget::Select receives two ARM32 arguments in r0/r1.
+// Keep argument 0 named 'target' (not C++ this) so null selections are explicit.
+SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
 {
-    if (!g_captureRenderDiagnostics) { RqRenderTargetSelect(self, clear); return; }
-    RqRenderTargetSelect(self, clear);
+    if (!g_captureRenderDiagnostics) { RqRenderTargetSelect(target, clear); return; }
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    RqRenderTargetSelect(target, clear);
     ++g_rqSelectCalls;
     if (g_rqSelectCalls == 1) {
-        g_rqSelectFirstThis = (uintptr_t)self;
+        g_rqSelectFirstTarget = (uintptr_t)target;
         g_rqSelectFirstClear = clear;
     }
-    if (self) ++g_rqSelectNonNullThisCalls;
+    if (target) ++g_rqSelectNonNullThisCalls;
     else ++g_rqSelectNullThisCalls;
 
-    // The first argument is the selected RQRenderTarget object.
-    // A null object is a valid deselection path; it is not an ABI error.
-    g_lastRwTargetSelected = (uintptr_t)self;
-    g_currentRwTarget = (uintptr_t)self;
+    Dl_info callerInfo = {};
+    const char* module = "unknown";
+    uintptr_t offset = 0;
+    if (caller && dladdr((void*)caller, &callerInfo) != 0 && callerInfo.dli_fname) {
+        module = strrchr(callerInfo.dli_fname, '/');
+        module = module ? module + 1 : callerInfo.dli_fname;
+        if (callerInfo.dli_fbase) offset = caller - (uintptr_t)callerInfo.dli_fbase;
+    }
+    RqSelectCallsiteInfo* empty = NULL;
+    for (unsigned int i = 0; i < 32; ++i) {
+        RqSelectCallsiteInfo& entry = g_rqSelectCallsites[i];
+        if (entry.used && entry.caller == caller && entry.target == (uintptr_t)target && entry.clear == clear) {
+            ++entry.calls;
+            empty = NULL;
+            break;
+        }
+        if (!entry.used && !empty) empty = &entry;
+    }
+    if (empty) {
+        empty->used = true;
+        empty->caller = caller;
+        empty->offset = offset;
+        empty->target = (uintptr_t)target;
+        empty->clear = clear;
+        empty->calls = 1;
+        snprintf(empty->module, sizeof(empty->module), "%s", module);
+    }
+
+    // A null target is a valid deselection path; it is not automatically an ABI error.
+    g_lastRwTargetSelected = (uintptr_t)target;
+    g_currentRwTarget = (uintptr_t)target;
     g_lastRwTargetClear = clear;
     if (g_activeCameraSession) {
         CameraSessionInfo& camera = *g_activeCameraSession;
         ++camera.rwTargetSelects;
-        if (!camera.firstRwTarget) camera.firstRwTarget = (uintptr_t)self;
-        camera.lastRwTarget = (uintptr_t)self;
+        if (!camera.firstRwTarget) camera.firstRwTarget = (uintptr_t)target;
+        camera.lastRwTarget = (uintptr_t)target;
     }
     for (unsigned int i = 0; i < 64; ++i) {
         RenderTargetInfo& info = g_renderTargets[i];
-        if (info.used && info.object == (uintptr_t)self) {
+        if (info.used && info.object == (uintptr_t)target) {
             ++info.selectCalls;
             if (clear) ++info.clearSelectCalls;
             break;
@@ -953,9 +987,17 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
     fprintf(f,"Scene render resolution redirection: NOT IMPLEMENTED / NOT VERIFIED\n");
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
-    fprintf(f,"RQRenderTarget::Select calls: %u (null-this=%u nonnull-this=%u first-this=%p first-clear=%s)\n",
+    fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-clear=%s)\n",
         g_rqSelectCalls, g_rqSelectNullThisCalls, g_rqSelectNonNullThisCalls,
-        (void*)g_rqSelectFirstThis, g_rqSelectFirstClear ? "YES" : "NO");
+        (void*)g_rqSelectFirstTarget, g_rqSelectFirstClear ? "YES" : "NO");
+    fprintf(f,"RQRenderTarget::Select callsites (module+offset, target, clear, calls):\n");
+    for (unsigned int i = 0; i < 32; ++i) {
+        const RqSelectCallsiteInfo& entry = g_rqSelectCallsites[i];
+        if (!entry.used) continue;
+        fprintf(f,"  %s+0x%lx target=%p clear=%s calls=%u\n",
+            entry.module, (unsigned long)entry.offset, (void*)entry.target,
+            entry.clear ? "YES" : "NO", entry.calls);
+    }
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
     fprintf(f,"RQRenderTarget selected(this)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetClear ? "YES" : "NO");
     RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
