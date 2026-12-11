@@ -186,6 +186,7 @@ struct SceneRedirectFrame {
 };
 static thread_local SceneRedirectFrame g_sceneFrame = {};
 static thread_local bool g_sceneRedirectActive = false;
+static thread_local bool g_sceneRedirectTargetBound = false;
 static thread_local bool g_sceneInternalGl = false;
 static GLuint g_sceneTargetFbo = 0;
 static GLuint g_sceneTargetTexture = 0;
@@ -432,6 +433,7 @@ static bool BeginSceneResolutionRedirect(bool draw)
     g_sceneRedirectActive = true;
     g_sceneInternalGl = true;
     glBindFramebuffer(GL_FRAMEBUFFER, g_sceneTargetFbo);
+    g_sceneRedirectTargetBound = true;
     glViewport(0, 0, lowWidth, lowHeight);
     if (frame.scissorEnabled) {
         GLint sx = (GLint)(frame.scissor[0] * scale + 0.5f);
@@ -460,6 +462,7 @@ static void EndSceneResolutionRedirect()
 
     // Disable game-call remapping before FSR touches the presentation FBO.
     g_sceneRedirectActive = false;
+    g_sceneRedirectTargetBound = false;
     g_sceneInternalGl = true;
     glBindFramebuffer(GL_READ_FRAMEBUFFER, g_sceneTargetFbo);
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)frame.drawFbo);
@@ -739,9 +742,13 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     if (g_sceneRedirectActive && framebuffer == 0 &&
         (target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER))
         framebuffer = g_sceneTargetFbo;
-    if (!g_captureRenderDiagnostics) { GlBindFramebuffer(target, framebuffer); return; }
-    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+
+    const uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlBindFramebuffer(target, framebuffer);
+    if (target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER)
+        g_sceneRedirectTargetBound = g_sceneRedirectActive &&
+            framebuffer == g_sceneTargetFbo;
+    if (!g_captureRenderDiagnostics) return;
     if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
     if(target==GL_FRAMEBUFFER || target==GL_READ_FRAMEBUFFER) g_currentReadFbo=framebuffer;
     if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) RecordRenderEvent(caller, 1, 0, 0, 0);
@@ -755,16 +762,12 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
 {
     if (g_sceneInternalGl) { GlViewport(x, y, width, height); return; }
-    if (g_sceneRedirectActive) {
-        GLint drawFbo = 0;
-        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
-        if ((GLuint)drawFbo == g_sceneTargetFbo) {
-            const float sx = (float)g_sceneFrame.lowWidth / (float)g_sceneFrame.width;
-            const float sy = (float)g_sceneFrame.lowHeight / (float)g_sceneFrame.height;
-            x = (GLint)(x * sx + 0.5f); y = (GLint)(y * sy + 0.5f);
-            width = (GLsizei)(width * sx + 0.5f);
-            height = (GLsizei)(height * sy + 0.5f);
-        }
+    if (g_sceneRedirectActive && g_sceneRedirectTargetBound) {
+        const float sx = (float)g_sceneFrame.lowWidth / (float)g_sceneFrame.width;
+        const float sy = (float)g_sceneFrame.lowHeight / (float)g_sceneFrame.height;
+        x = (GLint)(x * sx + 0.5f); y = (GLint)(y * sy + 0.5f);
+        width = (GLsizei)(width * sx + 0.5f);
+        height = (GLsizei)(height * sy + 0.5f);
     }
     if (!g_captureRenderDiagnostics) { GlViewport(x, y, width, height); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
@@ -843,16 +846,12 @@ SDECL_HOOK(void, GlClear, GLbitfield mask)
 SDECL_HOOK(void, GlScissor, GLint x, GLint y, GLsizei width, GLsizei height)
 {
     if (g_sceneInternalGl) { GlScissor(x, y, width, height); return; }
-    if (g_sceneRedirectActive) {
-        GLint drawFbo = 0;
-        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
-        if ((GLuint)drawFbo == g_sceneTargetFbo) {
-            const float sx = (float)g_sceneFrame.lowWidth / (float)g_sceneFrame.width;
-            const float sy = (float)g_sceneFrame.lowHeight / (float)g_sceneFrame.height;
-            x = (GLint)(x * sx + 0.5f); y = (GLint)(y * sy + 0.5f);
-            width = (GLsizei)(width * sx + 0.5f);
-            height = (GLsizei)(height * sy + 0.5f);
-        }
+    if (g_sceneRedirectActive && g_sceneRedirectTargetBound) {
+        const float sx = (float)g_sceneFrame.lowWidth / (float)g_sceneFrame.width;
+        const float sy = (float)g_sceneFrame.lowHeight / (float)g_sceneFrame.height;
+        x = (GLint)(x * sx + 0.5f); y = (GLint)(y * sy + 0.5f);
+        width = (GLsizei)(width * sx + 0.5f);
+        height = (GLsizei)(height * sy + 0.5f);
     }
     if (!g_captureRenderDiagnostics) { GlScissor(x, y, width, height); return; }
     GlScissor(x,y,width,height);
