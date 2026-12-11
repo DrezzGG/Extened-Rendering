@@ -426,6 +426,18 @@ void FSR_Shutdown()
     g_initializedContext = EGL_NO_CONTEXT;
 }
 
+void FSR_AbandonContext(EGLContext context)
+{
+    if (context == EGL_NO_CONTEXT || context != g_initializedContext) return;
+    logger->Info("[FSR] Abandoning GL objects for destroyed EGL context %p", (void*)context);
+    g_intermediateTexture = g_outputTexture = g_outputFramebuffer = 0;
+    g_constantsBuffer = g_easuProgram = g_rcasProgram = 0;
+    g_outputWidth = g_outputHeight = 0;
+    g_initialized = false;
+    g_initializedContext = EGL_NO_CONTEXT;
+    snprintf(g_lastError, sizeof(g_lastError), "Previous EGL context destroyed; pipeline will reinitialize");
+}
+
 bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
                  GLuint destinationFramebuffer, int outputWidth, int outputHeight)
 {
