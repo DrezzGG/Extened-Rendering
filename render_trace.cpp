@@ -711,21 +711,21 @@ SDECL_HOOK(void, RenderSceneBoundary, bool draw)
     SaveSceneBoundaryEvent(event);
 }
 
-SDECL_HOOK(void, NewTileRendererBoundary, void* camera, int tileX, int tileY, void* userData)
+SDECL_HOOK(void*, NewTileRendererBoundary, void* camera, int tileX, int tileY, void* userData)
 {
-    if (__atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_RELAXED) >= kSceneBoundaryCapacity) {
-        NewTileRendererBoundary(camera, tileX, tileY, userData);
-        return;
-    }
+    if (__atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_RELAXED) >= kSceneBoundaryCapacity)
+        return NewTileRendererBoundary(camera, tileX, tileY, userData);
+
     SceneBoundaryEvent event = {};
     event.kind = 2;
     event.camera = (uintptr_t)camera;
     event.tileX = tileX;
     event.tileY = tileY;
     CaptureSceneBoundarySnapshot(&event.entry);
-    NewTileRendererBoundary(camera, tileX, tileY, userData);
+    void* result = NewTileRendererBoundary(camera, tileX, tileY, userData);
     CaptureSceneBoundarySnapshot(&event.exit);
     SaveSceneBoundaryEvent(event);
+    return result;
 }
 
 SDECL_HOOK(void, RqRenderTargetViewport, int x, int y,
