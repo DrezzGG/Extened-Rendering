@@ -1428,9 +1428,9 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     if (cameraEndAddress) { HOOKSYM(RwOpenGLCameraEndUpdate, gameHandle, cameraEndSymbol); }
     else logger->Info("[AML FSR] _rwOpenGLCameraEndUpdate symbol absent");
 
-    // These high-level hooks are observational only. Record the actual
-    // inline-hook return value: HOOKSYM discards it, which made a zero-event
-    // trace ambiguous (symbol missing, hook rejected, or callback inactive).
+    // These high-level hooks provide the RenderScene redirection boundary and
+    // record the actual inline-hook return value. HOOKSYM discards it, which
+    // made a zero-event trace ambiguous (symbol missing, hook rejected, or inactive).
     g_renderSceneSymbolAddress = renderSceneAddress;
     g_tileRendererSymbolAddress = tileRendererAddress;
 
