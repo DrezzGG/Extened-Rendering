@@ -9,6 +9,7 @@
 #include <EGL/egl.h>
 #include <sys/syscall.h>
 #include <unistd.h>
+#include <time.h>
 #include "renderer_config.h"
 #include "fsr_engine.h"
 
