@@ -250,6 +250,29 @@ static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
         return false;
     }
 
+    // The game may switch EGL contexts after the initial FSR self-test.
+    // Rebind the FSR pipeline to the context that owns this live presentation
+    // frame before using any FSR GL objects.
+    const EGLContext frameContext = eglGetCurrentContext();
+    if (frameContext == EGL_NO_CONTEXT)
+    {
+        SetLiveProbeFailure("no current EGL context at live-frame processing", glGetError(), eglGetError());
+        return false;
+    }
+    if (!FSR_Initialize())
+    {
+        snprintf(g_liveFrameProbeDetails, sizeof(g_liveFrameProbeDetails),
+            "FSR initialization for presentation context failed: %s", FSR_GetLastError());
+        logger->Error("[AML FSR] Live-frame probe: %s", g_liveFrameProbeDetails);
+        return false;
+    }
+    if (eglGetCurrentContext() != frameContext)
+    {
+        SetLiveProbeFailure("EGL context changed during FSR initialization", glGetError(), eglGetError());
+        return false;
+    }
+    logger->Info("[AML FSR] Live-frame processing context confirmed: %p", (void*)frameContext);
+
     const bool processed = FSR_Process(g_liveFrameTexture, lowWidth, lowHeight,
                                        0, width, height);
     glBindFramebuffer(GL_READ_FRAMEBUFFER, 0);
