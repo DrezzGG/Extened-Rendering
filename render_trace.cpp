@@ -973,7 +973,7 @@ static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
 void AppendRenderTraceDiagnostic()
 {
     char path[1200]={};
-    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: RenderWare/GL trace"); return; }
+    if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: RenderWare/GL trace"); return; }
     FILE* f=fopen(path,"a");
     if (!f) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: render trace %s errno=%d", path, errno); return; }
     GLint drawFbo=0, readFbo=0, viewport[4]={};
