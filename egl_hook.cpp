@@ -436,6 +436,9 @@ static void AppendRenderTraceProgressDiagnostic()
 
 SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
 {
+    // If the game keeps its RenderWare scene target bound through presentation,
+    // finish EASU+RCAS before the EGL surface is swapped.
+    EndSceneResolutionRedirectAtFrameBoundary();
     const bool captureBoundary = g_renderTraceInstalled && !g_traceSnapshotWritten;
     if (captureBoundary)
         CapturePresentationBoundary(display, surface);
