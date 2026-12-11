@@ -868,22 +868,19 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     const bool affectsDraw = target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER;
     const bool affectsRead = target == GL_FRAMEBUFFER || target == GL_READ_FRAMEBUFFER;
 
-    // Finish the low-resolution scene before the game leaves its full-resolution
-    // RenderWare target. The original requested bind is then applied unchanged.
-    if (g_sceneRedirectActive && affectsDraw &&
-        framebuffer != (GLuint)g_sceneFrame.drawFbo) {
+    // A default-framebuffer bind is a real presentation boundary. Other
+    // temporary FBOs may be shadow/reflection/post-process targets, so leave
+    // the main scene redirect suspended rather than finalizing it prematurely.
+    if (g_sceneRedirectActive && affectsDraw && framebuffer == 0 &&
+        eglGetCurrentContext() == g_sceneFrame.context) {
         EndSceneResolutionRedirect();
     }
 
-    // While the scene pass is active, every game rebind of its original target
-    // is redirected to the private low-resolution target. Read-only target
-    // bindings are mirrored too, but do not end the draw pass.
     if (g_sceneRedirectActive) {
-        if ((affectsDraw || affectsRead) &&
-            framebuffer == (GLuint)g_sceneFrame.drawFbo) {
+        const bool mainTarget = framebuffer == (GLuint)g_sceneFrame.drawFbo;
+        if (affectsDraw) g_sceneRedirectTargetBound = mainTarget;
+        if ((affectsDraw || affectsRead) && mainTarget)
             framebuffer = g_sceneTargetFbo;
-            if (affectsDraw) g_sceneRedirectTargetBound = true;
-        }
     }
 
     const uintptr_t selectingTarget = g_rqSelectInProgressTarget ?
@@ -1141,6 +1138,14 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
 {
     const uintptr_t previousTarget = g_currentRwTarget;
     const uintptr_t previousInProgress = g_rqSelectInProgressTarget;
+    // Finalize the main scene only when RenderWare changes logical targets.
+    // Temporary framebuffer operations inside the same camera pass are allowed
+    // to run natively and the scene redirect resumes when the main target returns.
+    if (g_sceneRedirectActive &&
+        (uintptr_t)target != g_sceneCandidateRwTarget &&
+        eglGetCurrentContext() == g_sceneFrame.context) {
+        EndSceneResolutionRedirect();
+    }
     g_rqSelectInProgressTarget = (uintptr_t)target;
     if (!g_captureRenderDiagnostics) {
         RqRenderTargetSelect(target, clear);
