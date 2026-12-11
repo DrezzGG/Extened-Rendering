@@ -195,6 +195,8 @@ static int g_sceneTargetWidth = 0, g_sceneTargetHeight = 0;
 static int g_sceneTargetLowWidth = 0, g_sceneTargetLowHeight = 0;
 static bool g_sceneRedirectLogged = false;
 static bool g_sceneTargetFailureLogged = false;
+typedef void (GL_APIENTRYP PFN_DREZZ_SCENE_BLITFRAMEBUFFER)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
+static PFN_DREZZ_SCENE_BLITFRAMEBUFFER g_sceneBlitFramebuffer = NULL;
 
 static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
     int lowWidth, int lowHeight)
@@ -374,9 +376,12 @@ static void EndSceneResolutionRedirect()
         // Preserve a visible frame if EASU/RCAS fails after scene rendering.
         glBindFramebuffer(GL_READ_FRAMEBUFFER, g_sceneTargetFbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)frame.drawFbo);
-        glBlitFramebuffer(0, 0, frame.lowWidth, frame.lowHeight,
-                          0, 0, frame.width, frame.height,
-                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        if (!g_sceneBlitFramebuffer)
+            g_sceneBlitFramebuffer = (PFN_DREZZ_SCENE_BLITFRAMEBUFFER)eglGetProcAddress("glBlitFramebuffer");
+        if (g_sceneBlitFramebuffer)
+            g_sceneBlitFramebuffer(0, 0, frame.lowWidth, frame.lowHeight,
+                                   0, 0, frame.width, frame.height,
+                                   GL_COLOR_BUFFER_BIT, GL_LINEAR);
         logger->Error("[AML FSR] Scene upscaling failed; linear framebuffer fallback used: %s",
             FSR_GetLastError());
     }
