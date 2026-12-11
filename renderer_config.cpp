@@ -21,50 +21,51 @@ static bool MakeDirectory(const char* path)
     return false;
 }
 
-bool GetRendererFilePath(const char* relativePath, char* output, unsigned int outputSize)
+bool GetRendererFilePath(const char* fileName, char* output, unsigned int outputSize)
 {
-    if (!relativePath || !relativePath[0] || !output || outputSize == 0 || !aml)
+    if (!fileName || !fileName[0] || strchr(fileName, '/') || strstr(fileName, "..") ||
+        !output || outputSize == 0 || !aml)
     {
-        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: invalid argument or AML interface unavailable");
+        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: invalid filename, output buffer, or AML interface");
         return false;
     }
 
-    // Resolve the active game's app-specific files directory through AML.
-    // Never construct Android/data manually or fall back to unrelated roots.
-    const char* gameDirectory = aml->GetAndroidDataPath();
-    if (!gameDirectory || !gameDirectory[0])
+    // Store both files in AML's shared per-game mods directory:
+    // /sdcard/AMLMods/<game>/ (not Android/data/<game>/files/).
+    const char* modDirectory = aml->GetInternalModsPath();
+    if (!modDirectory || !modDirectory[0])
     {
-        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: AML GetAndroidDataPath returned NULL/empty");
+        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: AML GetInternalModsPath returned NULL/empty");
         return false;
     }
 
-    int written = snprintf(output, outputSize, "%s/%s", gameDirectory, relativePath);
+    if (mkdir(modDirectory, 0771) != 0 && errno != EEXIST)
+    {
+        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: cannot create %s (errno=%d)", modDirectory, errno);
+        return false;
+    }
+
+    struct stat directoryInfo;
+    if (stat(modDirectory, &directoryInfo) != 0 || !S_ISDIR(directoryInfo.st_mode))
+    {
+        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: path is not a directory: %s", modDirectory);
+        return false;
+    }
+
+    const size_t rootLength = strlen(modDirectory);
+    const char* separator = (rootLength > 0 && modDirectory[rootLength - 1] == '/') ? "" : "/";
+    int written = snprintf(output, outputSize, "%s%s%s", modDirectory, separator, fileName);
     if (written <= 0 || (unsigned int)written >= outputSize)
     {
-        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: path too long (root=%s item=%s)", gameDirectory, relativePath);
+        if (logger) logger->Error("[AML FSR] MOD_DIRECTORY_ERROR: path too long (root=%s file=%s)", modDirectory, fileName);
         return false;
-    }
-
-    // Only create requested subfolders such as configs/. Rendering.log has
-    // no subfolder and is therefore written directly in the game files directory.
-    char parent[1200] = {};
-    snprintf(parent, sizeof(parent), "%s", output);
-    char* separator = strrchr(parent, '/');
-    if (separator)
-    {
-        *separator = '\\0';
-        if (parent[0] && !MakeDirectory(parent))
-        {
-            if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: cannot create parent %s (errno=%d)", parent, errno);
-            return false;
-        }
     }
 
     static bool reportedDirectory = false;
     if (!reportedDirectory)
     {
         reportedDirectory = true;
-        if (logger) logger->Info("[AML FSR] Game directory resolved by AML GetAndroidDataPath: %s", gameDirectory);
+        if (logger) logger->Info("[AML FSR] Shared mod directory resolved by AML GetInternalModsPath: %s", modDirectory);
     }
     return true;
 }
@@ -156,9 +157,9 @@ void InitializeRendererConfig()
     g_configInitialized = true;
 
     char path[1200] = {};
-    if (!GetRendererFilePath("configs/renderer.ini", path, sizeof(path)))
+    if (!GetRendererFilePath("net.drezzamlfsr.ini", path, sizeof(path)))
     {
-        logger->Error("[AML FSR] Cannot resolve writable config path");
+        if (logger) logger->Error("[AML FSR] Cannot resolve shared mod config path");
         return;
     }
 
@@ -365,9 +366,9 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     const char* renderer, const char* vendor, bool contextCreated, bool fallback)
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("Rendering.log", path, sizeof(path)))
+    if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path)))
     {
-        if (logger) logger->Error("[AML FSR] DIAGNOSTIC_PATH_ERROR: Rendering.log path resolution failed at stage %s", stage ? stage : "UNKNOWN");
+        if (logger) logger->Error("[AML FSR] DIAGNOSTIC_PATH_ERROR: AmlFsr.log path resolution failed at stage %s", stage ? stage : "UNKNOWN");
         return;
     }
     const bool firstStage = stage && strcmp(stage, "MOD_LOAD") == 0;
