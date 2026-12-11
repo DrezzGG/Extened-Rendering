@@ -577,11 +577,20 @@ static unsigned int g_cameraDrawCalls = 0, g_cameraDefaultFboDraws = 0, g_camera
 static unsigned int g_cameraFramebufferBinds = 0, g_cameraViewportChanges = 0, g_cameraClearCalls = 0;
 static GLuint g_cameraBeginFbo = 0, g_cameraEndFboBefore = 0, g_cameraEndFboAfter = 0;
 static GLint g_cameraBeginViewport[4] = {}, g_cameraEndViewportBefore[4] = {}, g_cameraEndViewportAfter[4] = {};
+struct CameraBoundarySnapshot {
+    uintptr_t context, surface;
+    unsigned int threadId;
+    GLuint drawFbo;
+    GLenum colorObjectType;
+    GLint colorObjectName;
+};
+
 struct CameraSessionInfo {
     uintptr_t camera;
     unsigned int sessions, sessionsWithDraws, sessionsWithoutDraws;
     unsigned int lastDraws, lastClears, lastViewports;
     GLuint beginFbo, endFbo;
+    CameraBoundarySnapshot beginSnapshot, endSnapshot;
     uintptr_t beginRwTarget, endRwTarget, firstRwTarget, lastRwTarget;
     unsigned int rwTargetSelects;
     GLint firstViewport[4], lastViewport[4];
@@ -608,6 +617,36 @@ static CameraSessionInfo* FindCameraSession(uintptr_t camera, bool create)
         return empty;
     }
     return NULL;
+}
+
+static void CaptureCameraBoundarySnapshot(CameraBoundarySnapshot* snapshot,
+    GLint viewport[4])
+{
+    if (!snapshot) return;
+    memset(snapshot, 0, sizeof(*snapshot));
+    snapshot->threadId = (unsigned int)syscall(__NR_gettid);
+    EGLContext context = eglGetCurrentContext();
+    EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+    snapshot->context = (uintptr_t)context;
+    snapshot->surface = (uintptr_t)surface;
+    if (context == EGL_NO_CONTEXT) return;
+
+    GLint fbo = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    snapshot->drawFbo = (GLuint)fbo;
+    if (fbo != 0) {
+        GLint objectType = GL_NONE;
+        GLint objectName = 0;
+        glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER,
+            GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &objectType);
+        if (objectType != GL_NONE) {
+            glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER,
+                GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &objectName);
+        }
+        snapshot->colorObjectType = (GLenum)objectType;
+        snapshot->colorObjectName = objectName;
+    }
 }
 
 static unsigned int g_rqSelectCalls = 0;
@@ -1023,24 +1062,26 @@ SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
         memset(g_activeCameraSession->firstViewport, 0, sizeof(g_activeCameraSession->firstViewport));
         memset(g_activeCameraSession->lastViewport, 0, sizeof(g_activeCameraSession->lastViewport));
     }
-    GLint fbo = 0;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fbo);
-    glGetIntegerv(GL_VIEWPORT, g_cameraBeginViewport);
-    g_cameraBeginFbo = (GLuint)fbo;
-    if (g_activeCameraSession) g_activeCameraSession->beginFbo = (GLuint)fbo;
+    CameraBoundarySnapshot snapshot = {};
+    CaptureCameraBoundarySnapshot(&snapshot, g_cameraBeginViewport);
+    g_cameraBeginFbo = snapshot.drawFbo;
+    if (g_activeCameraSession) {
+        g_activeCameraSession->beginFbo = snapshot.drawFbo;
+        g_activeCameraSession->beginSnapshot = snapshot;
+    }
     return result;
 }
 
 SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 {
     if (!g_captureRenderDiagnostics) return RwOpenGLCameraEndUpdate(self, camera, flags);
-    GLint fboBefore = 0;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fboBefore);
-    glGetIntegerv(GL_VIEWPORT, g_cameraEndViewportBefore);
-    g_cameraEndFboBefore = (GLuint)fboBefore;
+    CameraBoundarySnapshot snapshot = {};
+    CaptureCameraBoundarySnapshot(&snapshot, g_cameraEndViewportBefore);
+    g_cameraEndFboBefore = snapshot.drawFbo;
     if (g_activeCameraSession && g_activeCameraSession->camera == (uintptr_t)camera) {
         CameraSessionInfo& c = *g_activeCameraSession;
-        c.endFbo = (GLuint)fboBefore;
+        c.endFbo = snapshot.drawFbo;
+        c.endSnapshot = snapshot;
         c.endRwTarget = g_currentRwTarget;
         ++c.sessions;
         if (c.lastDraws) ++c.sessionsWithDraws;
@@ -1474,7 +1515,7 @@ static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
 void AppendRenderTraceDiagnostic()
 {
     char path[1200]={};
-    if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: RenderWare/GL trace"); return; }
+    if (!GetRendererFilePath("AmlFsr-Diagnostic.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: RenderWare/GL trace"); return; }
     FILE* f=fopen(path,"a");
     if (!f) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: render trace %s errno=%d", path, errno); return; }
     GLint drawFbo=0, readFbo=0, viewport[4]={};
@@ -1633,6 +1674,14 @@ void AppendRenderTraceDiagnostic()
         fprintf(f,"  CAMERA=%p sessions=%u withDraws=%u withoutDraws=%u lastDraws=%u clears=%u viewportCalls=%u beginFBO=%u endFBO=%u\n",
             (void*)c.camera, c.sessions, c.sessionsWithDraws, c.sessionsWithoutDraws,
             c.lastDraws, c.lastClears, c.lastViewports, c.beginFbo, c.endFbo);
+        fprintf(f,"    BEGIN context=%p surface=%p tid=%u FBO=%u colorType=0x%X colorObject=%d\n",
+            (void*)c.beginSnapshot.context, (void*)c.beginSnapshot.surface,
+            c.beginSnapshot.threadId, c.beginSnapshot.drawFbo,
+            (unsigned int)c.beginSnapshot.colorObjectType, c.beginSnapshot.colorObjectName);
+        fprintf(f,"    END-PRE context=%p surface=%p tid=%u FBO=%u colorType=0x%X colorObject=%d\n",
+            (void*)c.endSnapshot.context, (void*)c.endSnapshot.surface,
+            c.endSnapshot.threadId, c.endSnapshot.drawFbo,
+            (unsigned int)c.endSnapshot.colorObjectType, c.endSnapshot.colorObjectName);
         fprintf(f,"    RW target: begin=%p firstSelected=%p lastSelected=%p end=%p selections=%u\n",
             (void*)c.beginRwTarget, (void*)c.firstRwTarget, (void*)c.lastRwTarget,
             (void*)c.endRwTarget, c.rwTargetSelects);
