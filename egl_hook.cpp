@@ -345,6 +345,7 @@ SDECL_HOOK(EGLBoolean, EglDestroyContext,
         else
         {
             FSR_AbandonContext(context);
+            AbandonRenderTraceContext(context);
             if (context == g_lastObservedContext)
                 g_lastObservedContext = EGL_NO_CONTEXT;
         }
@@ -360,6 +361,7 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
         context != g_pendingDestroyedContext)
     {
         FSR_AbandonContext(g_pendingDestroyedContext);
+        AbandonRenderTraceContext(g_pendingDestroyedContext);
         if (g_lastObservedContext == g_pendingDestroyedContext)
             g_lastObservedContext = EGL_NO_CONTEXT;
         g_pendingDestroyedContext = EGL_NO_CONTEXT;
