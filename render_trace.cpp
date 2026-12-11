@@ -197,6 +197,9 @@ static GLuint g_sceneTargetFbo = 0;
 static GLuint g_sceneTargetTexture = 0;
 static GLuint g_sceneTargetDepthStencil = 0;
 static EGLContext g_sceneTargetContext = EGL_NO_CONTEXT;
+static uintptr_t g_sceneCandidateRwTarget = 0;
+static GLuint g_sceneCandidateFbo = 0;
+static EGLContext g_sceneCandidateContext = EGL_NO_CONTEXT;
 static int g_sceneTargetWidth = 0, g_sceneTargetHeight = 0;
 static int g_sceneTargetLowWidth = 0, g_sceneTargetLowHeight = 0;
 static bool g_sceneRedirectLogged = false;
@@ -352,11 +355,12 @@ static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
     return true;
 }
 
-static bool BeginSceneResolutionRedirect(bool draw)
+static bool BeginSceneResolutionRedirectForRenderTarget(GLenum bindTarget,
+    GLuint destinationFramebuffer, int width, int height)
 {
     __sync_fetch_and_add(&g_sceneRedirectAttempts, 1u);
-    if (!draw) {
-        __sync_fetch_and_add(&g_sceneRedirectRejects[kSceneRejectDrawFalse], 1u);
+    if (bindTarget != GL_FRAMEBUFFER && bindTarget != GL_DRAW_FRAMEBUFFER) {
+        RecordSceneRedirectRejection(kSceneRejectFramebufferState);
         return false;
     }
     if (!IsFSREnabled()) { RecordSceneRedirectRejection(kSceneRejectFsrDisabled); return false; }
@@ -373,11 +377,15 @@ static bool BeginSceneResolutionRedirect(bool draw)
         return false;
     }
 
-    EGLint width = 0, height = 0;
-    if (!eglQuerySurface(eglGetCurrentDisplay(), surface, EGL_WIDTH, &width) ||
-        !eglQuerySurface(eglGetCurrentDisplay(), surface, EGL_HEIGHT, &height) ||
-        width <= 0 || height <= 0) {
-        RecordSceneRedirectRejection(kSceneRejectSurfaceQuery);
+    EGLint surfaceWidth = 0, surfaceHeight = 0;
+    EGLDisplay display = eglGetCurrentDisplay();
+    if (display == EGL_NO_DISPLAY ||
+        !eglQuerySurface(display, surface, EGL_WIDTH, &surfaceWidth) ||
+        !eglQuerySurface(display, surface, EGL_HEIGHT, &surfaceHeight) ||
+        surfaceWidth <= 0 || surfaceHeight <= 0 ||
+        width != surfaceWidth || height != surfaceHeight) {
+        RecordSceneRedirectRejection(kSceneRejectSurfaceQuery,
+            -1, -1, NULL, surfaceWidth, surfaceHeight, width, height);
         return false;
     }
 
@@ -389,11 +397,11 @@ static bool BeginSceneResolutionRedirect(bool draw)
     glGetIntegerv(GL_SAMPLES, &samples);
     glGetIntegerv(GL_SAMPLE_BUFFERS, &sampleBuffers);
 
-    // Only redirect the known single-sample EGL back-buffer path. Nested game
-    // FBOs and multisampled surfaces remain untouched in this first slice.
-    if (drawFbo != 0 || readFbo != 0 || samples != 0 || sampleBuffers != 0 ||
+    if ((GLuint)drawFbo != destinationFramebuffer ||
+        samples != 0 || sampleBuffers != 0 ||
         viewport[0] != 0 || viewport[1] != 0 ||
-        viewport[2] != width || viewport[3] != height) {
+        viewport[2] != width || viewport[3] != height ||
+        glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
         RecordSceneRedirectRejection(kSceneRejectFramebufferState,
             drawFbo, readFbo, viewport, width, height);
         return false;
@@ -436,9 +444,9 @@ static bool BeginSceneResolutionRedirect(bool draw)
     frame.active = true;
 
     g_sceneRedirectActive = true;
-    g_sceneInternalGl = true;
-    glBindFramebuffer(GL_FRAMEBUFFER, g_sceneTargetFbo);
     g_sceneRedirectTargetBound = true;
+    g_sceneInternalGl = true;
+    glBindFramebuffer(bindTarget, g_sceneTargetFbo);
     glViewport(0, 0, lowWidth, lowHeight);
     if (frame.scissorEnabled) {
         GLint sx = (GLint)(frame.scissor[0] * scale + 0.5f);
@@ -453,8 +461,8 @@ static bool BeginSceneResolutionRedirect(bool draw)
     RecordSceneRedirectRejection(kSceneRejectNone,
         drawFbo, readFbo, viewport, width, height, lowWidth, lowHeight);
     if (!g_sceneRedirectLogged) {
-        logger->Info("[AML FSR] Scene redirection activated at RenderScene: %dx%d -> %dx%d",
-            width, height, lowWidth, lowHeight);
+        logger->Info("[AML FSR] RenderWare scene target redirected: %dx%d -> %dx%d (destination FBO=%u)",
+            width, height, lowWidth, lowHeight, destinationFramebuffer);
         g_sceneRedirectLogged = true;
     }
     return true;
@@ -511,7 +519,19 @@ static void EndSceneResolutionRedirect()
 
 void DisableRenderTraceCapture()
 {
+    // Stop expensive diagnostic collection, but keep the lightweight target
+    // metadata and GL interception needed by the active FSR render path.
     g_captureRenderDiagnostics = false;
+}
+
+void EndSceneResolutionRedirectAtFrameBoundary()
+{
+    if (!g_sceneRedirectActive) return;
+    if (eglGetCurrentContext() != g_sceneFrame.context) {
+        logger->Error("[AML FSR] Cannot close scene redirect at present: EGL context changed; native target will be restored on the next matching bind");
+        return;
+    }
+    EndSceneResolutionRedirect();
 }
 static GLuint g_lastDrawFbo = 0;
 static GLint g_lastDrawViewport[4] = {};
@@ -597,6 +617,8 @@ struct RenderTargetInfo {
     bool used;
 };
 static RenderTargetInfo g_renderTargets[64] = {};
+static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object);
+static uintptr_t g_rqSelectInProgressTarget = 0;
 static unsigned int g_renderTargetCreateCalls = 0;
 static unsigned int g_renderTargetCreateWithDepthCalls = 0;
 static uintptr_t g_activeCamera = 0;
@@ -807,23 +829,69 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
     if (g_sceneInternalGl) { GlBindFramebuffer(target, framebuffer); return; }
-    if (g_sceneRedirectActive && framebuffer == 0 &&
-        (target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER))
-        framebuffer = g_sceneTargetFbo;
 
     const uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    const bool affectsDraw = target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER;
+    const bool affectsRead = target == GL_FRAMEBUFFER || target == GL_READ_FRAMEBUFFER;
+
+    // Finish the low-resolution scene before the game leaves its full-resolution
+    // RenderWare target. The original requested bind is then applied unchanged.
+    if (g_sceneRedirectActive && affectsDraw &&
+        framebuffer != (GLuint)g_sceneFrame.drawFbo) {
+        EndSceneResolutionRedirect();
+    }
+
+    // While the scene pass is active, every game rebind of its original target
+    // is redirected to the private low-resolution target. Read-only target
+    // bindings are mirrored too, but do not end the draw pass.
+    if (g_sceneRedirectActive) {
+        if ((affectsDraw || affectsRead) &&
+            framebuffer == (GLuint)g_sceneFrame.drawFbo) {
+            framebuffer = g_sceneTargetFbo;
+            if (affectsDraw) g_sceneRedirectTargetBound = true;
+        }
+    }
+
+    const uintptr_t selectingTarget = g_rqSelectInProgressTarget ?
+        g_rqSelectInProgressTarget : g_currentRwTarget;
+    RenderTargetInfo* selectingInfo = FindRecordedRenderTarget(selectingTarget);
+    const EGLContext currentContext = eglGetCurrentContext();
+    const bool candidateBind = !g_sceneRedirectActive && affectsDraw &&
+        framebuffer != 0 && selectingTarget && selectingInfo &&
+        selectingInfo->width > 0 && selectingInfo->height > 0 &&
+        ((g_rqSelectInProgressTarget != 0) ||
+         (selectingTarget == g_sceneCandidateRwTarget &&
+          framebuffer == g_sceneCandidateFbo &&
+          currentContext == g_sceneCandidateContext));
+
     GlBindFramebuffer(target, framebuffer);
-    if (target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER)
-        g_sceneRedirectTargetBound = g_sceneRedirectActive &&
-            framebuffer == g_sceneTargetFbo;
+
+    if (candidateBind && !g_sceneRedirectActive) {
+        GLint actualDrawFbo = -1;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &actualDrawFbo);
+        if ((GLuint)actualDrawFbo == framebuffer) {
+            g_sceneCandidateRwTarget = selectingTarget;
+            g_sceneCandidateFbo = framebuffer;
+            g_sceneCandidateContext = currentContext;
+            BeginSceneResolutionRedirectForRenderTarget(target, framebuffer,
+                (int)selectingInfo->width, (int)selectingInfo->height);
+        }
+    }
+
     if (!g_captureRenderDiagnostics) return;
-    if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) g_currentDrawFbo=framebuffer;
-    if(target==GL_FRAMEBUFFER || target==GL_READ_FRAMEBUFFER) g_currentReadFbo=framebuffer;
-    if(target==GL_FRAMEBUFFER || target==GL_DRAW_FRAMEBUFFER) RecordRenderEvent(caller, 1, 0, 0, 0);
-    FramebufferInfo* fbInfo = FindFramebuffer(framebuffer, true);
+    GLint actualDrawFbo = (GLint)framebuffer;
+    GLint actualReadFbo = (GLint)framebuffer;
+    if (g_sceneRedirectActive || affectsDraw || affectsRead) {
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &actualDrawFbo);
+        glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &actualReadFbo);
+    }
+    if (affectsDraw) g_currentDrawFbo = (GLuint)actualDrawFbo;
+    if (affectsRead) g_currentReadFbo = (GLuint)actualReadFbo;
+    if (affectsDraw) RecordRenderEvent(caller, 1, 0, 0, 0);
+    FramebufferInfo* fbInfo = FindFramebuffer((GLuint)actualDrawFbo, true);
     if (fbInfo) { fbInfo->lastBindCaller = caller; ++fbInfo->bindCalls; }
     ++g_framebufferBindCalls;
-    RecordRenderCallsite(caller, 1, target, framebuffer, g_currentViewport);
+    RecordRenderCallsite(caller, 1, target, (GLuint)actualDrawFbo, g_currentViewport);
     if (g_activeCamera) ++g_cameraFramebufferBinds;
 }
 
@@ -984,9 +1052,10 @@ static void RecordRenderTargetCreate(void* object, unsigned int width,
 SDECL_HOOK(void*, RqRenderTargetCreate, unsigned int width, unsigned int height,
     int colorType, int depthType)
 {
-    if (!g_captureRenderDiagnostics) return RqRenderTargetCreate(width, height, colorType, depthType);
     void* result = RqRenderTargetCreate(width, height, colorType, depthType);
-    ++g_renderTargetCreateCalls;
+    if (g_captureRenderDiagnostics) ++g_renderTargetCreateCalls;
+    // Keep runtime target metadata alive after the one-shot diagnostic snapshot;
+    // the redirect must continue to identify objects created later in gameplay.
     RecordRenderTargetCreate(result, width, height, colorType,
         (uintptr_t)(unsigned int)depthType, false);
     return result;
@@ -995,9 +1064,8 @@ SDECL_HOOK(void*, RqRenderTargetCreate, unsigned int width, unsigned int height,
 SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned int height,
     int colorType, void* depthTarget)
 {
-    if (!g_captureRenderDiagnostics) return RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
     void* result = RqRenderTargetCreateWithDepth(width, height, colorType, depthTarget);
-    ++g_renderTargetCreateWithDepthCalls;
+    if (g_captureRenderDiagnostics) ++g_renderTargetCreateWithDepthCalls;
     RecordRenderTargetCreate(result, width, height, colorType,
         (uintptr_t)depthTarget, true);
     return result;
@@ -1037,14 +1105,24 @@ static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
 // Keep argument 0 named 'target' (not C++ this) so null selections are explicit.
 SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
 {
-    if (!g_captureRenderDiagnostics) { RqRenderTargetSelect(target, clear); return; }
-    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     const uintptr_t previousTarget = g_currentRwTarget;
+    const uintptr_t previousInProgress = g_rqSelectInProgressTarget;
+    g_rqSelectInProgressTarget = (uintptr_t)target;
+    if (!g_captureRenderDiagnostics) {
+        RqRenderTargetSelect(target, clear);
+        g_rqSelectInProgressTarget = previousInProgress;
+        g_lastRwTargetSelected = (uintptr_t)target;
+        g_currentRwTarget = (uintptr_t)target;
+        g_lastRwTargetClear = clear;
+        return;
+    }
+    uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     const bool captureContext = target != NULL || previousTarget != 0;
     SceneBoundarySnapshot selectEntry = {};
     SceneBoundarySnapshot selectExit = {};
     if (captureContext) CaptureSceneBoundarySnapshot(&selectEntry);
     RqRenderTargetSelect(target, clear);
+    g_rqSelectInProgressTarget = previousInProgress;
     if (captureContext) {
         CaptureSceneBoundarySnapshot(&selectExit);
         SaveRenderTargetSelectContextEvent((uintptr_t)target, previousTarget,
