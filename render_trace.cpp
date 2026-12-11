@@ -13,6 +13,10 @@
 #include "renderer_config.h"
 #include "fsr_engine.h"
 
+#ifndef AML_FSR_BUILD_ID
+#define AML_FSR_BUILD_ID "UNKNOWN_BUILD"
+#endif
+
 // Some GLES3 headers omit texture-level query tokens used by the trace.
 #ifndef GL_TEXTURE_WIDTH
 #define GL_TEXTURE_WIDTH 0x1000
@@ -526,12 +530,17 @@ struct RenderEvent {
     GLenum eventType, mode;
     GLsizei count;
     GLbitfield clearMask;
+    GLuint queriedFbo;
+    GLint queriedViewport[4];
+    bool stateQueryValid;
 };
-// Keep state transitions and a small number of following draws instead of
-// allowing thousands of draw calls to overwrite the useful FBO/viewport history.
-static const unsigned int kRenderEventCapacity = 256;
+// Deep diagnostics retain a longer gameplay window and more draw context.
+// This is a bounded in-memory ring; no per-event disk writes are performed.
+static const unsigned int kRenderEventCapacity = 2048;
 static RenderEvent g_renderEvents[kRenderEventCapacity] = {};
 static unsigned int g_renderEventHead = 0, g_renderEventCount = 0;
+static unsigned long long g_renderEventTotal = 0;
+static unsigned int g_renderEventOverwritten = 0;
 static unsigned int g_transitionDrawBudget = 0;
 static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     GLenum mode, GLsizei count, GLbitfield clearMask)
@@ -541,7 +550,7 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
         !info.dli_fname || !strstr(info.dli_fname, "libGTASA.so")) return;
 
     if (eventType == 1 || eventType == 2 || eventType == 3)
-        g_transitionDrawBudget = 2;
+        g_transitionDrawBudget = 8;
     else if (eventType == 4) {
         if (g_transitionDrawBudget == 0) return;
         --g_transitionDrawBudget;
@@ -561,8 +570,17 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     memcpy(e.viewport, g_currentViewport, sizeof(e.viewport));
     e.eventType = eventType; e.mode = mode; e.count = count;
     e.clearMask = clearMask;
+    if (eglGetCurrentContext() != EGL_NO_CONTEXT && eventType != 4) {
+        GLint actualFbo = -1;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &actualFbo);
+        glGetIntegerv(GL_VIEWPORT, e.queriedViewport);
+        e.queriedFbo = (GLuint)actualFbo;
+        e.stateQueryValid = true;
+    }
     g_renderEventHead = (g_renderEventHead + 1) % kRenderEventCapacity;
+    ++g_renderEventTotal;
     if (g_renderEventCount < kRenderEventCapacity) ++g_renderEventCount;
+    else ++g_renderEventOverwritten;
 }
 
 static uintptr_t g_lastRwTargetSelected = 0;
@@ -1163,9 +1181,9 @@ SDECL_HOOK(void, RenderSceneBoundary, bool draw)
         CaptureSceneBoundarySnapshot(&event.entry);
     }
 
-    const bool redirected = BeginSceneResolutionRedirect(draw);
+    // Build #393 is diagnostic-only: never redirect the game's scene target.
+    // We first need a proven RenderWare target and a valid GL render boundary.
     RenderSceneBoundary(draw);
-    if (redirected) EndSceneResolutionRedirect();
 
     if (capture) {
         CaptureSceneBoundarySnapshot(&event.exit);
@@ -1903,6 +1921,10 @@ void AppendRenderTraceDiagnostic()
             (void*)e.eglContext, (void*)e.eglSurface, e.threadId, e.timestampNs,
             e.fbo, e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
             e.program, (unsigned int)e.mode, e.count, (unsigned int)e.clearMask);
+        if (e.stateQueryValid)
+            fprintf(f,"      LIVE-QUERY FBO=%u VP=%d,%d %dx%d\\n", e.queriedFbo,
+                e.queriedViewport[0], e.queriedViewport[1],
+                e.queriedViewport[2], e.queriedViewport[3]);
     }
     fprintf(f,"Trace note: GL calls are observed from the game process; this is not yet proof of the final post-processed scene target.\n");
     bool flushOk = fflush(f) == 0; int closeResult = fclose(f);
