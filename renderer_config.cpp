@@ -24,10 +24,15 @@ static bool MakeDirectory(const char* path)
 bool GetRendererFilePath(const char* relativePath, char* output, unsigned int outputSize)
 {
     if (!relativePath || !output || outputSize == 0 || !aml)
+    {
+        if (logger) logger->Error("[AML FSR] Path lookup rejected: invalid argument or AML interface unavailable");
         return false;
+    }
 
     const char* standardRoot = aml->GetAndroidDataRootPath();
     const char* internalRoot = aml->GetDataPath();
+    logger->Info("[AML FSR] Storage roots: AndroidData=%s | AMLData=%s",
+        standardRoot ? standardRoot : "(null)", internalRoot ? internalRoot : "(null)");
     char unprotectedRoot[1024] = {};
     const char* roots[3] = { NULL, standardRoot, internalRoot };
 
@@ -61,18 +66,27 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
         char configDir[1024] = {};
         int n = snprintf(configDir, sizeof(configDir), "%s/configs", roots[i]);
         if (n <= 0 || (size_t)n >= sizeof(configDir)) continue;
-        if (!MakeDirectory(configDir)) continue;
+        if (!MakeDirectory(configDir))
+        {
+            logger->Error("[AML FSR] Cannot create/check directory %s (errno=%d)", configDir, errno);
+            continue;
+        }
 
         char probePath[1100] = {};
         snprintf(probePath, sizeof(probePath), "%s/.br_write_test", configDir);
         FILE* probe = fopen(probePath, "w");
-        if (!probe) continue;
+        if (!probe)
+        {
+            logger->Error("[AML FSR] Storage write probe failed: %s (errno=%d)", probePath, errno);
+            continue;
+        }
         fclose(probe);
         unlink(probePath);
 
         int written = snprintf(output, outputSize, "%s/%s", roots[i], relativePath);
         if (written > 0 && (unsigned int)written < outputSize) return true;
     }
+    logger->Error("[AML FSR] No writable storage root for %s", relativePath);
     return false;
 }
 
@@ -372,9 +386,17 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     const char* renderer, const char* vendor, bool contextCreated, bool fallback)
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("Rendering.log", path, sizeof(path))) return;
+    if (!GetRendererFilePath("Rendering.log", path, sizeof(path)))
+    {
+        logger->Error("[AML FSR] Rendering.log path resolution failed at stage %s", stage ? stage : "UNKNOWN");
+        return;
+    }
     FILE* file = fopen(path, "w");
-    if (!file) return;
+    if (!file)
+    {
+        logger->Error("[AML FSR] Cannot create Rendering.log at %s (errno=%d)", path, errno);
+        return;
+    }
 
     void* gameLib = aml ? aml->GetLibHandle("libGTASA.so") : NULL;
     void* eglLib = aml ? aml->GetLibHandle("libEGL.so") : NULL;
