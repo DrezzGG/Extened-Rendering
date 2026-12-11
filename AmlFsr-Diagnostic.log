@@ -1435,3 +1435,51 @@ Scissor: 0, 0, 1464, 720
 Samples: buffers=0 samples=0
 Color bits RGBA: 8, 8, 8, 0 | depth=24 stencil=0
 GL error after read-only probe: 0x0
+
+[OpenGL ES 3.2 Compute Capability]
+GLSL version: OpenGL ES GLSL ES 3.20 build 1.9@4971894
+FSR compute initialization attempted: YES
+FSR compute shader initialization: SUCCESS
+GL_MAX_TEXTURE_SIZE: 4096
+GL_MAX_IMAGE_UNITS: 8
+GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS: 16
+GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS: 512
+GL_MAX_COMPUTE_WORK_GROUP_COUNT: 65535, 65535, 65535
+GL_MAX_COMPUTE_WORK_GROUP_SIZE: 512, 512, 64
+GL_EXT_color_buffer_float: YES
+GL_EXT_color_buffer_half_float: NO
+
+[FSR GPU Self-Test]
+Attempted: YES
+Result: PASSED
+Details: GPU self-test passed: EASU + RCAS executed and readback verified
+
+[OpenGL ES 3.2 Compute Capability]
+GLSL version: OpenGL ES GLSL ES 3.20 build 1.9@4971894
+FSR compute initialization attempted: YES
+FSR compute shader initialization: SUCCESS
+GL_MAX_TEXTURE_SIZE: 4096
+GL_MAX_IMAGE_UNITS: 8
+GL_MAX_COMPUTE_TEXTURE_IMAGE_UNITS: 16
+GL_MAX_COMPUTE_WORK_GROUP_INVOCATIONS: 512
+GL_MAX_COMPUTE_WORK_GROUP_COUNT: 65535, 65535, 65535
+GL_MAX_COMPUTE_WORK_GROUP_SIZE: 512, 512, 64
+GL_EXT_color_buffer_float: YES
+GL_EXT_color_buffer_half_float: NO
+
+[FSR GPU Self-Test]
+Attempted: YES
+Result: PASSED
+Details: GPU self-test passed: EASU + RCAS executed and readback verified
+
+[Live GTA Frame FSR Probe]
+Attempted: YES
+Result: PASSED
+Source: 1464 x 720
+Low resolution: 1244 x 612
+Details: PASSED: back buffer 1464x720 -> private 1244x612 -> EASU+RCAS -> back buffer
+
+[FSR Render Trace Progress]
+Successful eglSwapBuffers captured: 600
+Render trace hooks installed: YES
+Final snapshot written: NO
