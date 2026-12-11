@@ -205,6 +205,22 @@ static int g_sceneTargetLowWidth = 0, g_sceneTargetLowHeight = 0;
 static bool g_sceneRedirectLogged = false;
 static bool g_sceneTargetFailureLogged = false;
 static bool g_sceneDepthBlitLogged = false;
+// The previous bind-time gate never reached BeginSceneResolutionRedirect on-device.
+// Record the exact viewport-target matching stages and also retry at the first
+// full-size viewport, after RenderWare has established its real draw target.
+static volatile unsigned int g_sceneViewportChecks = 0;
+static volatile unsigned int g_sceneViewportKnownTarget = 0;
+static volatile unsigned int g_sceneViewportSizeMatches = 0;
+static volatile unsigned int g_sceneViewportAttachmentMatches = 0;
+static volatile unsigned int g_sceneViewportBeginAttempts = 0;
+static volatile unsigned int g_sceneViewportBeginSuccess = 0;
+static volatile unsigned int g_sceneViewportNoTarget = 0;
+static volatile unsigned int g_sceneViewportSizeMismatch = 0;
+static volatile unsigned int g_sceneViewportAttachmentMismatch = 0;
+static uintptr_t g_sceneViewportLastRwTarget = 0;
+static GLuint g_sceneViewportLastFbo = 0;
+static EGLContext g_sceneViewportLastContext = EGL_NO_CONTEXT;
+static GLint g_sceneViewportLastRect[4] = {};
 typedef void (GL_APIENTRYP PFN_DREZZ_SCENE_BLITFRAMEBUFFER)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
 static PFN_DREZZ_SCENE_BLITFRAMEBUFFER g_sceneBlitFramebuffer = NULL;
 
@@ -385,8 +401,7 @@ static bool BeginSceneResolutionRedirectForRenderTarget(GLenum bindTarget,
     if (display == EGL_NO_DISPLAY ||
         !eglQuerySurface(display, surface, EGL_WIDTH, &surfaceWidth) ||
         !eglQuerySurface(display, surface, EGL_HEIGHT, &surfaceHeight) ||
-        surfaceWidth <= 0 || surfaceHeight <= 0 ||
-        width != surfaceWidth || height != surfaceHeight) {
+        surfaceWidth <= 0 || surfaceHeight <= 0) {
         RecordSceneRedirectRejection(kSceneRejectSurfaceQuery,
             -1, -1, NULL, surfaceWidth, surfaceHeight, width, height);
         return false;
@@ -964,6 +979,65 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     if (g_activeCamera) ++g_cameraFramebufferBinds;
 }
 
+static bool TryBeginSceneResolutionRedirectFromViewport(
+    GLint x, GLint y, GLsizei width, GLsizei height)
+{
+    if (g_sceneInternalGl || g_sceneRedirectActive ||
+        x != 0 || y != 0 || width <= 0 || height <= 0)
+        return false;
+
+    __sync_fetch_and_add(&g_sceneViewportChecks, 1u);
+
+    const uintptr_t selectedTarget = g_rqSelectInProgressTarget ?
+        g_rqSelectInProgressTarget : g_currentRwTarget;
+    g_sceneViewportLastRwTarget = selectedTarget;
+    g_sceneViewportLastRect[0] = x;
+    g_sceneViewportLastRect[1] = y;
+    g_sceneViewportLastRect[2] = width;
+    g_sceneViewportLastRect[3] = height;
+    if (!selectedTarget) {
+        __sync_fetch_and_add(&g_sceneViewportNoTarget, 1u);
+        return false;
+    }
+
+    RenderTargetInfo* targetInfo = FindRecordedRenderTarget(selectedTarget);
+    if (!targetInfo || !targetInfo->width || !targetInfo->height) {
+        __sync_fetch_and_add(&g_sceneViewportNoTarget, 1u);
+        return false;
+    }
+    __sync_fetch_and_add(&g_sceneViewportKnownTarget, 1u);
+
+    if (targetInfo->width != (unsigned int)width ||
+        targetInfo->height != (unsigned int)height) {
+        __sync_fetch_and_add(&g_sceneViewportSizeMismatch, 1u);
+        return false;
+    }
+    __sync_fetch_and_add(&g_sceneViewportSizeMatches, 1u);
+
+    GLint drawFbo = 0;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    const EGLContext context = eglGetCurrentContext();
+    g_sceneViewportLastFbo = (GLuint)drawFbo;
+    g_sceneViewportLastContext = context;
+    if (drawFbo <= 0 || context == EGL_NO_CONTEXT ||
+        !IsMatchingRenderWareSceneFramebuffer((GLuint)drawFbo,
+            targetInfo->width, targetInfo->height)) {
+        __sync_fetch_and_add(&g_sceneViewportAttachmentMismatch, 1u);
+        return false;
+    }
+    __sync_fetch_and_add(&g_sceneViewportAttachmentMatches, 1u);
+
+    g_sceneCandidateRwTarget = selectedTarget;
+    g_sceneCandidateFbo = (GLuint)drawFbo;
+    g_sceneCandidateContext = context;
+    __sync_fetch_and_add(&g_sceneViewportBeginAttempts, 1u);
+    const bool started = BeginSceneResolutionRedirectForRenderTarget(
+        GL_FRAMEBUFFER, (GLuint)drawFbo, (int)targetInfo->width,
+        (int)targetInfo->height);
+    if (started) __sync_fetch_and_add(&g_sceneViewportBeginSuccess, 1u);
+    return started;
+}
+
 SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
 {
     if (g_sceneInternalGl) { GlViewport(x, y, width, height); return; }
@@ -974,7 +1048,11 @@ SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
         width = (GLsizei)(width * sx + 0.5f);
         height = (GLsizei)(height * sy + 0.5f);
     }
-    if (!g_captureRenderDiagnostics) { GlViewport(x, y, width, height); return; }
+    if (!g_captureRenderDiagnostics) {
+        GlViewport(x, y, width, height);
+        TryBeginSceneResolutionRedirectFromViewport(x, y, width, height);
+        return;
+    }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlViewport(x,y,width,height);
     g_currentViewport[0]=x; g_currentViewport[1]=y;
@@ -991,6 +1069,7 @@ SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
                    sizeof(g_activeCameraSession->lastViewport));
         }
     }
+    TryBeginSceneResolutionRedirectFromViewport(x, y, width, height);
 }
 SDECL_HOOK(void, GlActiveTexture, GLenum texture)
 {
@@ -1775,6 +1854,22 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectInvalidScale], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrInitialize], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectTargetAllocation], __ATOMIC_RELAXED));
+    fprintf(f,"[Viewport Trigger Candidate Counters]\n");
+    fprintf(f,"checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u\n",
+        __atomic_load_n(&g_sceneViewportChecks, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportKnownTarget, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportSizeMatches, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportAttachmentMatches, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportBeginAttempts, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportBeginSuccess, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportNoTarget, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportSizeMismatch, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportAttachmentMismatch, __ATOMIC_RELAXED));
+    fprintf(f,"last candidate: RW=%p FBO=%u EGL=%p viewport=%d,%d %dx%d\n",
+        (void*)g_sceneViewportLastRwTarget, g_sceneViewportLastFbo,
+        (void*)g_sceneViewportLastContext, g_sceneViewportLastRect[0],
+        g_sceneViewportLastRect[1], g_sceneViewportLastRect[2],
+        g_sceneViewportLastRect[3]);
     const int lastRedirectReason = __atomic_load_n(&g_sceneRedirectLastReason, __ATOMIC_RELAXED);
     GLint lastRedirectViewport[4] = {
         __atomic_load_n(&g_sceneRedirectLastViewport[0], __ATOMIC_RELAXED),
