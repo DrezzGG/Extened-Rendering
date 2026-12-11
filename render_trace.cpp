@@ -1012,8 +1012,6 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
     const bool candidateBind = !g_sceneRedirectActive && affectsDraw &&
         framebuffer != 0 && selectingTarget && selectingInfo &&
         selectingInfo->width > 0 && selectingInfo->height > 0 &&
-        IsMatchingRenderWareSceneFramebuffer(framebuffer,
-            selectingInfo->width, selectingInfo->height) &&
         (g_rqSelectInProgressTarget != 0 || selectingTarget == g_currentRwTarget ||
          (selectingTarget == g_sceneCandidateRwTarget &&
           framebuffer == g_sceneCandidateFbo &&
@@ -1025,11 +1023,24 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
         GLint actualDrawFbo = -1;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &actualDrawFbo);
         if ((GLuint)actualDrawFbo == framebuffer) {
-            g_sceneCandidateRwTarget = selectingTarget;
-            g_sceneCandidateFbo = framebuffer;
-            g_sceneCandidateContext = currentContext;
-            BeginSceneResolutionRedirectForRenderTarget(target, framebuffer,
-                (int)selectingInfo->width, (int)selectingInfo->height);
+            LiveFramebufferAttachment liveColor = {};
+            LiveFramebufferAttachment liveDepth = {};
+            const bool colorQueried = QueryLiveFramebufferAttachment(
+                GL_COLOR_ATTACHMENT0, &liveColor);
+            bool depthQueried = QueryLiveFramebufferAttachment(
+                GL_DEPTH_ATTACHMENT, &liveDepth);
+            if (!depthQueried)
+                depthQueried = QueryLiveFramebufferAttachment(
+                    GL_DEPTH_STENCIL_ATTACHMENT, &liveDepth);
+            if (colorQueried && depthQueried &&
+                IsMatchingRenderWareSceneFramebuffer(liveColor, liveDepth,
+                    selectingInfo->width, selectingInfo->height)) {
+                g_sceneCandidateRwTarget = selectingTarget;
+                g_sceneCandidateFbo = framebuffer;
+                g_sceneCandidateContext = currentContext;
+                BeginSceneResolutionRedirectForRenderTarget(target, framebuffer,
+                    (int)selectingInfo->width, (int)selectingInfo->height);
+            }
         }
     }
 
