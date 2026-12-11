@@ -12,7 +12,7 @@
 static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, const char* computeError)
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: runtime capabilities"); return; }
+    if (!GetRendererFilePath("AmlFsr-Diagnostic.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: runtime capabilities"); return; }
     FILE* file = fopen(path, "a");
     if (!file) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: %s errno=%d", path, errno); return; }
 
@@ -294,7 +294,7 @@ static bool RunLiveFrameProbe(EGLDisplay display, EGLSurface surface)
 static void AppendPresentationBoundaryDiagnostic()
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: presentation boundary"); return; }
+    if (!GetRendererFilePath("AmlFsr-Diagnostic.log", path, sizeof(path))) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: presentation boundary"); return; }
     FILE* file = fopen(path, "a");
     if (!file) { if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: %s errno=%d", path, errno); return; }
     fprintf(file, "\n[Presentation Boundary - before eglSwapBuffers]\n");
@@ -395,7 +395,7 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
             if (computeAttempted)
             {
                 char path[1200] = {};
-                if (GetRendererFilePath("AmlFsr.log", path, sizeof(path)))
+                if (GetRendererFilePath("AmlFsr-Diagnostic.log", path, sizeof(path)))
                 {
                     FILE* file = fopen(path, "a");
                     if (file)
@@ -420,7 +420,7 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
 static void AppendRenderTraceProgressDiagnostic()
 {
     char path[1200] = {};
-    if (!GetRendererFilePath("AmlFsr.log", path, sizeof(path))) return;
+    if (!GetRendererFilePath("AmlFsr-Diagnostic.log", path, sizeof(path))) return;
     FILE* file = fopen(path, "a");
     if (!file) return;
     fprintf(file, "\n[FSR Render Trace Progress]\n");
@@ -446,7 +446,7 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
         g_liveFrameProbeAttempted = true;
         g_liveFrameProbePassed = RunLiveFrameProbe(display, surface);
         char path[1200] = {};
-        if (GetRendererFilePath("AmlFsr.log", path, sizeof(path)))
+        if (GetRendererFilePath("AmlFsr-Diagnostic.log", path, sizeof(path)))
         {
             FILE* file = fopen(path, "a");
             if (file)
