@@ -8,7 +8,7 @@ AML FSR Settings is an experimental graphics plugin focused on integrating AMD F
 
 **Active development — experimental.**
 
-The GPU processing pipeline has been tested, including the EASU upscaling and RCAS sharpening stages. The RenderWare scene-redirection and final presentation path are still being validated on-device. Visual correctness, compatibility, and performance are not yet guaranteed.
+The GPU processing pipeline has been tested, including the EASU upscaling and RCAS sharpening stages. Diagnostic logs also show successful RenderWare scene-redirection activations. The final presentation path is not yet proven, and some diagnostic sessions contain OpenGL error 0x502. Visual correctness, compatibility, and performance are not yet guaranteed.
 
 ## Current development goals
 
@@ -18,6 +18,46 @@ The GPU processing pipeline has been tested, including the EASU upscaling and RC
 - Validate that the processed frame reaches the final display output.
 - Improve runtime stability and reduce diagnostic overhead.
 - Provide clear configuration and diagnostic logs.
+
+## Engineering roadmap
+
+### Phase 1 — Stabilize the FSR compute pipeline
+- Reproduce and isolate intermittent OpenGL error 0x502 reports.
+- Ensure EASU and RCAS program validation, dispatch, and output checks are consistent.
+- Keep a clear distinction between successful self-tests and actual in-game frame processing.
+
+**Exit criteria:** repeatable EASU + RCAS execution without GL errors on the target device.
+
+### Phase 2 — Complete the required RenderWare scene path
+- Trace the scene render target from RenderWare into the redirected low-resolution framebuffer.
+- Confirm target dimensions, attachments, viewport, and framebuffer state at each transition.
+- Handle rejected or non-eligible framebuffer states safely.
+- Avoid broad RenderWare rewrites; modify only the engine path needed for reliable FSR integration.
+
+**Exit criteria:** the intended 3D scene is consistently rendered into the low-resolution target, with no invalid framebuffer transitions.
+
+### Phase 3 — Prove final presentation
+- Trace the processed texture from EASU/RCAS output to the final presentation draw.
+- Verify that the presentation framebuffer actually samples the processed result before buffer swap.
+- Check HUD, menus, text, and other overlays for correct placement and clarity.
+- Confirm safe fallback when redirection or processing cannot run.
+
+**Exit criteria:** on-device evidence that the displayed frame contains the upscaled scene and that UI composition remains correct.
+
+### Phase 4 — Tune quality, performance, and settings
+- Measure frame time and GPU cost at each preset.
+- Tune render scales and RCAS sharpness for the target PowerVR device.
+- Verify configuration changes and runtime apply/restart behavior.
+- Remove unnecessary diagnostic overhead from release builds.
+
+**Exit criteria:** stable presets with measured visual and performance behavior.
+
+### Phase 5 — Compatibility and release readiness
+- Test clean installation, upgrade, configuration recovery, and failure fallback.
+- Document supported game/AML/Android/GPU combinations.
+- Produce a reproducible release build and publish known limitations.
+
+**Exit criteria:** repeatable install and gameplay tests with no critical rendering regressions.
 
 ## Compatibility
 
