@@ -469,22 +469,18 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
-        // Keep collecting beyond the startup/loading window. Progress markers
-        // are lightweight; the full trace is captured after a longer gameplay
-        // window so the user's actual in-game render-target transitions are included.
-        if (g_presentedFrames == 1500 ||
-            g_presentedFrames == 4500 ||
-            g_presentedFrames == 7500)
+        // Capture a complete gameplay trace after 1500 successful presents.
+        // The previous 9000-present threshold made this diagnostic take too long
+        // and often left the EGL-boundary ring buffer without a final snapshot.
+        if (g_presentedFrames == 1500)
             AppendRenderTraceProgressDiagnostic();
-        // Capture the gameplay trace earlier so a short real-world test still
-        // includes the selected render target and EGL context boundaries.
-        if (g_presentedFrames >= 9000 && !g_traceSnapshotWritten)
+        if (g_presentedFrames >= 1500 && !g_traceSnapshotWritten)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
             DisableRenderTraceCapture();
             g_traceSnapshotWritten = true;
-            logger->Info("[AML FSR] Gameplay-window render trace and pre-swap boundary snapshot written after %u successful presents (deep diagnostic window)",
+            logger->Info("[AML FSR] Gameplay-window render trace and pre-swap boundary snapshot written after %u successful presents",
                 g_presentedFrames);
         }
     }
