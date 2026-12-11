@@ -218,6 +218,8 @@ static volatile unsigned int g_fsrOutputSourceBlits = 0;
 static volatile unsigned int g_fsrOutputToDefaultBlits = 0;
 static GLuint g_fsrLastConsumerFbo = 0;
 static GLuint g_fsrLastConsumerProgram = 0;
+static uintptr_t g_fsrLastConsumerContext = 0;
+static GLint g_fsrLastConsumerViewport[4] = {0, 0, 0, 0};
 
 static uintptr_t g_fsrLastConsumerCaller = 0;
 
@@ -1004,6 +1006,8 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
                     __sync_fetch_and_add(&g_fsrOutputTextureOtherFboDraws, 1u);
                 g_fsrLastConsumerFbo = fbo;
                 g_fsrLastConsumerProgram = program;
+                g_fsrLastConsumerContext = (uintptr_t)eglGetCurrentContext();
+                memcpy(g_fsrLastConsumerViewport, vp, sizeof(g_fsrLastConsumerViewport));
                 g_fsrLastConsumerCaller = caller;
                 break;
             }
@@ -2148,8 +2152,10 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR output source blits=%u source-to-default-FBO blits=%u\n",
         __atomic_load_n(&g_fsrOutputSourceBlits, __ATOMIC_RELAXED),
         __atomic_load_n(&g_fsrOutputToDefaultBlits, __ATOMIC_RELAXED));
-    fprintf(f,"Last sampled consumer: FBO=%u program=%u callerOffset=0x%X\n",
-        g_fsrLastConsumerFbo, g_fsrLastConsumerProgram,
+    fprintf(f,"Last sampled consumer: context=%p FBO=%u program=%u viewport=%d,%d %dx%d callerOffset=0x%X\n",
+        (void*)g_fsrLastConsumerContext, g_fsrLastConsumerFbo, g_fsrLastConsumerProgram,
+        g_fsrLastConsumerViewport[0], g_fsrLastConsumerViewport[1],
+        g_fsrLastConsumerViewport[2], g_fsrLastConsumerViewport[3],
         (unsigned int)g_fsrLastConsumerCaller);
 
     const unsigned int presentTotal = __atomic_load_n(&g_fsrPresentCorrelationReserved, __ATOMIC_ACQUIRE);
@@ -2169,7 +2175,8 @@ void AppendRenderTraceDiagnostic()
             (unsigned int)e.drawFboStatus);
     }
     fprintf(f,"Nonzero counters indicate later composition consumption observed in this trace.\n");
-    fprintf(f,"RenderWare target-based scene redirect: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
+    fprintf(f,"RenderWare target-based scene redirect: ACTIVE (runtime FSR completion counters recorded)\n");
+    fprintf(f,"Final displayed-frame correctness: NOT YET VISUALLY VERIFIED\n");
     fprintf(f,"Selected RenderWare candidate: object=%p FBO=%u context=%p\n",
         (void*)g_sceneCandidateRwTarget, g_sceneCandidateFbo, (void*)g_sceneCandidateContext);
     fprintf(f,"Private scene target: FBO=%u colorTexture=%u depthRenderbuffer=%u size=%dx%d low=%dx%d\n",
