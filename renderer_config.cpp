@@ -30,14 +30,36 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
         return false;
     }
 
-    // Use the existing game-specific directory provided by AML.
-    // Config is placed under Configs/; the diagnostic log stays at the root.
-    const char* gameDirectory = aml->GetAndroidDataPath();
-    if (!gameDirectory || !gameDirectory[0])
+    // AML returns the app's files/ directory. Resolve its parent (the
+    // existing GTA SA package directory) without hardcoding Android/data paths.
+    // Keep Configs/net.drezzamlfsr.ini and AmlFsr.log at their fixed locations.
+    const char* amlFilesDirectory = aml->GetAndroidDataPath();
+    if (!amlFilesDirectory || !amlFilesDirectory[0])
     {
         if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: AML GetAndroidDataPath returned NULL/empty");
         return false;
     }
+
+    char gameDirectoryBuffer[1024] = {};
+    int rootLength = snprintf(gameDirectoryBuffer, sizeof(gameDirectoryBuffer), "%s", amlFilesDirectory);
+    if (rootLength <= 0 || (size_t)rootLength >= sizeof(gameDirectoryBuffer))
+    {
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: AML path too long");
+        return false;
+    }
+
+    // Trim trailing slash(es), then move up exactly one level from files/.
+    size_t directoryLength = strlen(gameDirectoryBuffer);
+    while (directoryLength > 1 && gameDirectoryBuffer[directoryLength - 1] == '/')
+        gameDirectoryBuffer[--directoryLength] = '\\0';
+    char* parentSeparator = strrchr(gameDirectoryBuffer, '/');
+    if (!parentSeparator || parentSeparator == gameDirectoryBuffer)
+    {
+        if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: cannot resolve package directory from %s", amlFilesDirectory);
+        return false;
+    }
+    *parentSeparator = '\\0';
+    const char* gameDirectory = gameDirectoryBuffer;
 
     int written = snprintf(output, outputSize, "%s/%s", gameDirectory, relativePath);
     if (written <= 0 || (unsigned int)written >= outputSize)
@@ -64,7 +86,7 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
     if (!reportedDirectory)
     {
         reportedDirectory = true;
-        if (logger) logger->Info("[AML FSR] Game directory resolved by AML GetAndroidDataPath: %s", gameDirectory);
+        if (logger) logger->Info("[AML FSR] Package directory resolved from AML GetAndroidDataPath: %s", gameDirectory);
     }
     return true;
 }
@@ -166,7 +188,7 @@ void InitializeRendererConfig()
     if (!file)
     {
         // One-time migration: read the previous config from the game's files
-        // directory, but write the migrated copy only to AML's shared mod folder.
+        // files/ directory, but write the migrated copy to the fixed Configs path.
         bool migrated = false;
         const char* legacyRoot = aml ? aml->GetAndroidDataPath() : NULL;
         if (legacyRoot && legacyRoot[0])
