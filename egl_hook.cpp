@@ -450,7 +450,10 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
-        if (g_presentedFrames >= 300 && !g_traceSnapshotWritten)
+        // Delay the one-shot trace so the capture window is more likely to
+        // include actual gameplay instead of only the startup/menu sequence.
+        // The live-frame pipeline probe remains independently gated at 300 frames.
+        if (g_presentedFrames >= 1800 && !g_traceSnapshotWritten)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
