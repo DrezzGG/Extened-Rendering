@@ -334,6 +334,8 @@ SDECL_HOOK(EGLBoolean, EglDestroyContext,
     EGLBoolean result = EglDestroyContext(display, context);
     if (result == EGL_TRUE)
     {
+        logger->Info("[AML FSR] eglDestroyContext succeeded for context=%p current=%p",
+            (void*)context, (void*)eglGetCurrentContext());
         if (eglGetCurrentContext() == context)
         {
             // EGL defers destruction while a context remains current. Do not
@@ -364,6 +366,8 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
     }
     if (result == EGL_TRUE && context != EGL_NO_CONTEXT && context != g_lastObservedContext)
     {
+        logger->Info("[AML FSR] EGL current-context transition: previous=%p current=%p",
+            (void*)g_lastObservedContext, (void*)context);
         // eglMakeCurrent can switch from a bootstrap/splash context to the
         // actual GTA render context. Reinitialize FSR for every newly-current
         // context; program/texture names are not portable between contexts.
