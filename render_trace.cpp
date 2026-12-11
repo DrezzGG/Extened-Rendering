@@ -930,9 +930,25 @@ static bool QueryLiveFramebufferAttachment(GLenum attachment,
         glGetIntegerv(GL_TEXTURE_BINDING_2D, &previousTexture);
         glBindTexture(GL_TEXTURE_2D, result->object);
         GLint width = 0, height = 0, format = 0;
-        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
-        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
-        glGetTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+        typedef void (GL_APIENTRYP PFN_DREZZ_GETTEXLEVELPARAMETERIV)(
+            GLenum, GLint, GLenum, GLint*);
+        static PFN_DREZZ_GETTEXLEVELPARAMETERIV getTexLevelParameteriv = NULL;
+        if (!getTexLevelParameteriv) {
+            getTexLevelParameteriv = (PFN_DREZZ_GETTEXLEVELPARAMETERIV)
+                eglGetProcAddress("glGetTexLevelParameteriv");
+        }
+        if (getTexLevelParameteriv) {
+            getTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_WIDTH, &width);
+            getTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_HEIGHT, &height);
+            getTexLevelParameteriv(GL_TEXTURE_2D, 0, GL_TEXTURE_INTERNAL_FORMAT, &format);
+        } else {
+            TextureInfo* knownTexture = FindTexture(result->object, false);
+            if (knownTexture) {
+                width = knownTexture->width;
+                height = knownTexture->height;
+                format = (GLint)knownTexture->format;
+            }
+        }
         glBindTexture(GL_TEXTURE_2D, (GLuint)previousTexture);
         glActiveTexture((GLenum)previousActiveTexture);
         result->width = width;
