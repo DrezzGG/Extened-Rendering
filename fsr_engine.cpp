@@ -8,6 +8,7 @@
 #include <math.h>
 #include <stdlib.h>
 #include <EGL/egl.h>
+#include <pthread.h>
 
 #define A_CPU 1
 #include "third_party/amd_fsr/ffx_a.h"
@@ -95,6 +96,11 @@ static int g_outputHeight = 0;
 static bool g_initialized = false;
 static EGLContext g_initializedContext = EGL_NO_CONTEXT;
 static char g_lastError[256] = "FSR compute pipeline not initialized";
+
+static unsigned long CurrentFsrThreadTag()
+{
+    return (unsigned long)(uintptr_t)pthread_self();
+}
 
 static void SetError(const char* message)
 {
@@ -261,8 +267,9 @@ bool FSR_Initialize()
 
     g_initializedContext = initContext;
     g_initialized = true;
-    logger->Info("[FSR] Program objects created in EGL context %p (EASU=%u RCAS=%u)",
-        (void*)g_initializedContext, (unsigned int)g_easuProgram, (unsigned int)g_rcasProgram);
+    logger->Info("[FSR] Program objects created in EGL context %p (EASU=%u RCAS=%u thread=0x%lx)",
+        (void*)g_initializedContext, (unsigned int)g_easuProgram, (unsigned int)g_rcasProgram,
+        CurrentFsrThreadTag());
     snprintf(g_lastError, sizeof(g_lastError), "Ready; awaiting the game's low-resolution scene texture");
     logger->Info("[FSR] EASU and RCAS compute programs compiled for OpenGL ES %d.%d", major, minor);
     return true;
@@ -576,6 +583,8 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     // Pass 1: AMD EASU edge-adaptive spatial upsampling.
     // Verify the program object immediately before binding it. This separates
     // an invalid/deleted program from an error left by earlier host GL work.
+    bool programValidityFailed = false;
+    char programValidityDetail[320] = {};
     GLint easuLinked = GL_FALSE;
     const EGLContext validityContext = eglGetCurrentContext();
     const GLboolean easuIsProgram = glIsProgram(g_easuProgram);
@@ -588,77 +597,104 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     if (beforeUseError != GL_NO_ERROR) {
         GLenum extra = GL_NO_ERROR;
         while ((extra = glGetError()) != GL_NO_ERROR) {}
-        char message[192] = {};
+        char message[224] = {};
         snprintf(message, sizeof(message),
-            "Pre-existing GL error before EASU glUseProgram: 0x%X (EASU id=%u isProgram=%s)",
+            "Pre-existing GL error before EASU bind: 0x%X (program=%u thread=0x%lx)",
             (unsigned int)beforeUseError, (unsigned int)g_easuProgram,
-            easuIsProgram ? "YES" : "NO");
+            CurrentFsrThreadTag());
         SetError(message);
         firstPipelineError = beforeUseError;
         snprintf(firstPipelineStage, sizeof(firstPipelineStage), "pre-EASU program check");
     }
     if (isProgramError != GL_NO_ERROR || linkQueryError != GL_NO_ERROR)
         CheckPipelineStage("EASU validity query");
-    if (!easuIsProgram || easuLinked != GL_TRUE || isProgramError != GL_NO_ERROR || linkQueryError != GL_NO_ERROR) {
-        char message[240] = {};
-        snprintf(message, sizeof(message),
-            "EASU validity: id=%u isProgram=%s linked=%s isProgramGL=0x%X linkQueryGL=0x%X initContext=%p currentContext=%p",
+    if (!easuIsProgram || easuLinked != GL_TRUE ||
+        isProgramError != GL_NO_ERROR || linkQueryError != GL_NO_ERROR) {
+        programValidityFailed = true;
+        snprintf(programValidityDetail, sizeof(programValidityDetail),
+            "EASU program invalid: id=%u isProgram=%s linked=%s isProgramGL=0x%X linkQueryGL=0x%X ownerContext=%p currentContext=%p thread=0x%lx",
             (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
             easuLinked == GL_TRUE ? "YES" : "NO", (unsigned int)isProgramError,
-            (unsigned int)linkQueryError, (void*)g_initializedContext, (void*)validityContext);
-        SetError(message);
-        if (firstPipelineError == GL_NO_ERROR) {
+            (unsigned int)linkQueryError, (void*)g_initializedContext,
+            (void*)validityContext, CurrentFsrThreadTag());
+        SetError(programValidityDetail);
+    }
+
+    if (!programValidityFailed) {
+        glUseProgram(g_easuProgram);
+        GLint boundEasuProgram = 0;
+        glGetIntegerv(GL_CURRENT_PROGRAM, &boundEasuProgram);
+        GLenum useProgramError = glGetError();
+        if (useProgramError != GL_NO_ERROR && firstPipelineError == GL_NO_ERROR) {
+            firstPipelineError = useProgramError;
+            snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU glUseProgram");
+        }
+        if ((GLuint)boundEasuProgram != g_easuProgram && firstPipelineError == GL_NO_ERROR) {
             firstPipelineError = GL_INVALID_OPERATION;
-            snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU program validity");
+            snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU program bind verification");
+        }
+        if (useProgramError != GL_NO_ERROR || (GLuint)boundEasuProgram != g_easuProgram) {
+            char message[224] = {};
+            snprintf(message, sizeof(message),
+                "EASU bind check failed: id=%u isProgram=%s linked=%s current=%d GL=0x%X thread=0x%lx",
+                (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
+                easuLinked == GL_TRUE ? "YES" : "NO", boundEasuProgram,
+                (unsigned int)useProgramError, CurrentFsrThreadTag());
+            SetError(message);
+        }
+        glBindTexture(GL_TEXTURE_2D, sourceTexture);
+        CheckPipelineStage("EASU bind source texture");
+        glBindImageTexture(2, g_intermediateTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+        CheckPipelineStage("EASU bind output image");
+        glDispatchCompute(groupsX, groupsY, 1);
+        CheckPipelineStage("EASU glDispatchCompute");
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
+        CheckPipelineStage("EASU glMemoryBarrier");
+    }
+
+    // Validate RCAS in the same current context before binding it.
+    if (!programValidityFailed) {
+        GLint rcasLinked = GL_FALSE;
+        const GLboolean rcasIsProgram = glIsProgram(g_rcasProgram);
+        const GLenum rcasIsProgramError = glGetError();
+        if (rcasIsProgram && rcasIsProgramError == GL_NO_ERROR)
+            glGetProgramiv(g_rcasProgram, GL_LINK_STATUS, &rcasLinked);
+        const GLenum rcasLinkQueryError = glGetError();
+        if (!rcasIsProgram || rcasLinked != GL_TRUE ||
+            rcasIsProgramError != GL_NO_ERROR || rcasLinkQueryError != GL_NO_ERROR) {
+            programValidityFailed = true;
+            snprintf(programValidityDetail, sizeof(programValidityDetail),
+                "RCAS program invalid: id=%u isProgram=%s linked=%s isProgramGL=0x%X linkQueryGL=0x%X ownerContext=%p currentContext=%p thread=0x%lx",
+                (unsigned int)g_rcasProgram, rcasIsProgram ? "YES" : "NO",
+                rcasLinked == GL_TRUE ? "YES" : "NO",
+                (unsigned int)rcasIsProgramError, (unsigned int)rcasLinkQueryError,
+                (void*)g_initializedContext, (void*)eglGetCurrentContext(),
+                CurrentFsrThreadTag());
+            SetError(programValidityDetail);
         }
     }
-    glUseProgram(g_easuProgram);
-    GLint boundEasuProgram = 0;
-    glGetIntegerv(GL_CURRENT_PROGRAM, &boundEasuProgram);
-    GLenum useProgramError = glGetError();
-    if (useProgramError != GL_NO_ERROR && firstPipelineError == GL_NO_ERROR) {
-        firstPipelineError = useProgramError;
-        snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU glUseProgram");
-    }
-    if ((GLuint)boundEasuProgram != g_easuProgram && firstPipelineError == GL_NO_ERROR) {
-        firstPipelineError = GL_INVALID_OPERATION;
-        snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU program bind verification");
-    }
-    if (useProgramError != GL_NO_ERROR || (GLuint)boundEasuProgram != g_easuProgram) {
-        char message[192] = {};
-        snprintf(message, sizeof(message),
-            "EASU bind check failed: id=%u isProgram=%s linked=%s current=%d GL=0x%X",
-            (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
-            easuLinked == GL_TRUE ? "YES" : "NO", boundEasuProgram,
-            (unsigned int)useProgramError);
-        SetError(message);
-    }
-    glBindTexture(GL_TEXTURE_2D, sourceTexture);
-    CheckPipelineStage("EASU bind source texture");
-    glBindImageTexture(2, g_intermediateTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
-    CheckPipelineStage("EASU bind output image");
-    glDispatchCompute(groupsX, groupsY, 1);
-    CheckPipelineStage("EASU glDispatchCompute");
-    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_TEXTURE_FETCH_BARRIER_BIT);
-    CheckPipelineStage("EASU glMemoryBarrier");
 
     // Pass 2: AMD RCAS contrast-adaptive sharpening, writing to a distinct target.
-    glUseProgram(g_rcasProgram);
-    glBindTexture(GL_TEXTURE_2D, g_intermediateTexture);
-    glBindImageTexture(2, g_outputTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
-    glDispatchCompute(groupsX, groupsY, 1);
-    glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT |
-                    GL_TEXTURE_FETCH_BARRIER_BIT);
-    CheckPipelineStage("RCAS dispatch and barrier");
+    if (!programValidityFailed) {
+        glUseProgram(g_rcasProgram);
+        glBindTexture(GL_TEXTURE_2D, g_intermediateTexture);
+        glBindImageTexture(2, g_outputTexture, 0, GL_FALSE, 0, GL_WRITE_ONLY, GL_RGBA16F);
+        glDispatchCompute(groupsX, groupsY, 1);
+        glMemoryBarrier(GL_SHADER_IMAGE_ACCESS_BARRIER_BIT | GL_FRAMEBUFFER_BARRIER_BIT |
+                        GL_TEXTURE_FETCH_BARRIER_BIT);
+        CheckPipelineStage("RCAS dispatch and barrier");
+    }
 
     // Present the upscaled result into the caller-selected framebuffer.
-    glDisable(GL_SCISSOR_TEST);
-    glBindFramebuffer(GL_READ_FRAMEBUFFER, g_outputFramebuffer);
-    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, destinationFramebuffer);
-    glBlitFramebuffer(0, 0, outputWidth, outputHeight,
-                      0, 0, outputWidth, outputHeight,
-                      GL_COLOR_BUFFER_BIT, GL_LINEAR);
-    CheckPipelineStage("final framebuffer blit");
+    if (!programValidityFailed) {
+        glDisable(GL_SCISSOR_TEST);
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, g_outputFramebuffer);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, destinationFramebuffer);
+        glBlitFramebuffer(0, 0, outputWidth, outputHeight,
+                          0, 0, outputWidth, outputHeight,
+                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        CheckPipelineStage("final framebuffer blit");
+    }
 
     // Restore the GL state touched by the two compute passes and final blit.
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
@@ -686,9 +722,18 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     GLenum error = firstPipelineError;
     if (error != GL_NO_ERROR)
     {
-        char message[128] = {};
-        snprintf(message, sizeof(message), "OpenGL error at %s: 0x%X (EASU id=%u initContext=%p currentContext=%p)", firstPipelineStage[0] ? firstPipelineStage : "pipeline", (unsigned int)error, (unsigned int)g_easuProgram, (void*)g_initializedContext, (void*)eglGetCurrentContext());
+        char message[192] = {};
+        snprintf(message, sizeof(message),
+            "OpenGL error at %s: 0x%X (EASU id=%u ownerContext=%p currentContext=%p thread=0x%lx)",
+            firstPipelineStage[0] ? firstPipelineStage : "pipeline",
+            (unsigned int)error, (unsigned int)g_easuProgram,
+            (void*)g_initializedContext, (void*)eglGetCurrentContext(),
+            CurrentFsrThreadTag());
         SetError(message);
+        return false;
+    }
+    if (programValidityFailed) {
+        SetError(programValidityDetail);
         return false;
     }
 
