@@ -13,7 +13,7 @@ LOCAL_SRC_FILES := \
     mod/logger.cpp \
     mod/config.cpp
 
-LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\\\"DEEP_DIAG_393\\\"
+LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\\\"RW_TARGET_REDIRECT_401\\\"
 
 LOCAL_C_INCLUDES += \
     $(LOCAL_PATH) \
