@@ -974,13 +974,53 @@ SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned in
     return result;
 }
 
+struct RenderTargetSelectContextEvent {
+    unsigned int ready;
+    uintptr_t selectedTarget;
+    uintptr_t previousTarget;
+    bool clear;
+    SceneBoundarySnapshot entry, exit;
+};
+static const unsigned int kRenderTargetSelectContextCapacity = 128;
+static RenderTargetSelectContextEvent g_renderTargetSelectContextEvents[kRenderTargetSelectContextCapacity] = {};
+static volatile unsigned int g_renderTargetSelectContextReserved = 0;
+static volatile unsigned int g_renderTargetSelectContextOverflow = 0;
+
+static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
+    uintptr_t previousTarget, bool clear,
+    const SceneBoundarySnapshot& entry, const SceneBoundarySnapshot& exit)
+{
+    const unsigned int index = __sync_fetch_and_add(&g_renderTargetSelectContextReserved, 1u);
+    if (index >= kRenderTargetSelectContextCapacity) {
+        __sync_fetch_and_add(&g_renderTargetSelectContextOverflow, 1u);
+        return;
+    }
+    RenderTargetSelectContextEvent& slot = g_renderTargetSelectContextEvents[index];
+    slot.selectedTarget = selectedTarget;
+    slot.previousTarget = previousTarget;
+    slot.clear = clear;
+    slot.entry = entry;
+    slot.exit = exit;
+    __atomic_store_n(&slot.ready, 1u, __ATOMIC_RELEASE);
+}
+
 // ABI: RQRenderTarget::Select receives two ARM32 arguments in r0/r1.
 // Keep argument 0 named 'target' (not C++ this) so null selections are explicit.
 SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
 {
     if (!g_captureRenderDiagnostics) { RqRenderTargetSelect(target, clear); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    const uintptr_t previousTarget = g_currentRwTarget;
+    const bool captureContext = target != NULL || previousTarget != 0;
+    SceneBoundarySnapshot selectEntry = {};
+    SceneBoundarySnapshot selectExit = {};
+    if (captureContext) CaptureSceneBoundarySnapshot(&selectEntry);
     RqRenderTargetSelect(target, clear);
+    if (captureContext) {
+        CaptureSceneBoundarySnapshot(&selectExit);
+        SaveRenderTargetSelectContextEvent((uintptr_t)target, previousTarget,
+            clear, selectEntry, selectExit);
+    }
     ++g_rqSelectCalls;
     if (g_rqSelectCalls == 1) {
         g_rqSelectFirstTarget = (uintptr_t)target;
@@ -1606,6 +1646,24 @@ void AppendRenderTraceDiagnostic()
             entry.clear ? "YES" : "NO", entry.calls);
     }
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
+    fprintf(f,"\\n[RQRenderTarget Select EGL Context Boundary]\\n");
+    fprintf(f,"Captured target-select transitions: %u overflow=%u (non-null selections and their deselections)\\n",
+        (unsigned int)g_renderTargetSelectContextReserved,
+        (unsigned int)g_renderTargetSelectContextOverflow);
+    for (unsigned int i = 0; i < kRenderTargetSelectContextCapacity; ++i) {
+        const RenderTargetSelectContextEvent& e = g_renderTargetSelectContextEvents[i];
+        if (!__atomic_load_n(&e.ready, __ATOMIC_ACQUIRE)) continue;
+        fprintf(f,"  #%u target=%p previous=%p clear=%s\\n", i + 1,
+            (void*)e.selectedTarget, (void*)e.previousTarget, e.clear ? "YES" : "NO");
+        fprintf(f,"    ENTRY tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\\n",
+            e.entry.threadId, (void*)e.entry.context, (void*)e.entry.surface,
+            e.entry.hasContext ? "YES" : "NO", e.entry.drawFbo,
+            e.entry.viewport[0], e.entry.viewport[1], e.entry.viewport[2], e.entry.viewport[3]);
+        fprintf(f,"    EXIT  tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\\n",
+            e.exit.threadId, (void*)e.exit.context, (void*)e.exit.surface,
+            e.exit.hasContext ? "YES" : "NO", e.exit.drawFbo,
+            e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
+    }
     fprintf(f,"RQRenderTarget selected(this)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetClear ? "YES" : "NO");
     RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
     if (selectedTargetInfo) {
