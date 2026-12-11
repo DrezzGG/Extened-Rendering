@@ -316,13 +316,15 @@ static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
 
     glGenRenderbuffers(1, &g_sceneTargetDepthStencil);
     glBindRenderbuffer(GL_RENDERBUFFER, g_sceneTargetDepthStencil);
-    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowWidth, lowHeight);
+    // Match the game's observed GL_DEPTH_COMPONENT24 attachment so depth
+    // can be copied back to the original RenderWare target after upscaling.
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT24, lowWidth, lowHeight);
 
     glGenFramebuffers(1, &g_sceneTargetFbo);
     glBindFramebuffer(GL_FRAMEBUFFER, g_sceneTargetFbo);
     glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
                            GL_TEXTURE_2D, g_sceneTargetTexture, 0);
-    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT,
                               GL_RENDERBUFFER, g_sceneTargetDepthStencil);
     const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
 
@@ -350,7 +352,7 @@ static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
     g_sceneTargetHeight = height;
     g_sceneTargetLowWidth = lowWidth;
     g_sceneTargetLowHeight = lowHeight;
-    logger->Info("[AML FSR] Scene target ready: %dx%d -> %dx%d (RGBA8 + DEPTH24_STENCIL8)",
+    logger->Info("[AML FSR] Scene target ready: %dx%d -> %dx%d (RGBA8 + DEPTH_COMPONENT24)",
         width, height, lowWidth, lowHeight);
     return true;
 }
@@ -488,9 +490,33 @@ static void EndSceneResolutionRedirect()
     glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)frame.drawFbo);
     glDisable(GL_SCISSOR_TEST);
 
+    // The game target has a 24-bit depth renderbuffer. Copy the low-resolution
+    // depth result back with nearest filtering so later passes do not sample
+    // stale full-resolution depth. Color is still reconstructed by EASU+RCAS.
+    if (!g_sceneBlitFramebuffer)
+        g_sceneBlitFramebuffer = (PFN_DREZZ_SCENE_BLITFRAMEBUFFER)eglGetProcAddress("glBlitFramebuffer");
+    bool depthCopied = false;
+    if (g_sceneBlitFramebuffer) {
+        g_sceneBlitFramebuffer(0, 0, frame.lowWidth, frame.lowHeight,
+            0, 0, frame.width, frame.height, GL_DEPTH_BUFFER_BIT, GL_NEAREST);
+        const GLenum depthBlitError = glGetError();
+        depthCopied = depthBlitError == GL_NO_ERROR;
+        if (!depthCopied) {
+            logger->Error("[AML FSR] Scene depth upscale blit failed: GL=0x%X; color FSR will continue",
+                (unsigned int)depthBlitError);
+            while (glGetError() != GL_NO_ERROR) {}
+        }
+    } else {
+        logger->Error("[AML FSR] glBlitFramebuffer unavailable; scene depth remains native target data");
+    }
+
     const bool fsrPresented = FSR_Process(g_sceneTargetTexture,
         frame.lowWidth, frame.lowHeight, (GLuint)frame.drawFbo,
         frame.width, frame.height);
+    if (depthCopied && !g_sceneDepthBlitLogged) {
+        logger->Info("[AML FSR] Scene depth returned to native target with GL_NEAREST");
+        g_sceneDepthBlitLogged = true;
+    }
 
     if (fsrPresented) {
         __sync_fetch_and_add(&g_sceneRedirectFsrCompleted, 1u);
