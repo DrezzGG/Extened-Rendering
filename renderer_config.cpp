@@ -166,18 +166,69 @@ void InitializeRendererConfig()
     FILE* file = fopen(path, "r");
     if (!file)
     {
-        file = fopen(path, "w");
-        if (!file)
+        // One-time migration: read the previous config from the game's files
+        // directory, but write the migrated copy only to AML's shared mod folder.
+        bool migrated = false;
+        const char* legacyRoot = aml ? aml->GetAndroidDataPath() : NULL;
+        if (legacyRoot && legacyRoot[0])
         {
-            logger->Error("[AML FSR] Cannot create config: %s (errno=%d)", path, errno);
+            char legacyPath[1200] = {};
+            int legacyLength = snprintf(legacyPath, sizeof(legacyPath),
+                "%s/configs/renderer.ini", legacyRoot);
+            if (legacyLength > 0 && (size_t)legacyLength < sizeof(legacyPath))
+            {
+                FILE* legacyFile = fopen(legacyPath, "r");
+                if (legacyFile)
+                {
+                    FILE* newFile = fopen(path, "w");
+                    if (newFile)
+                    {
+                        char copyBuffer[1024];
+                        size_t copied;
+                        bool copyOk = true;
+                        while ((copied = fread(copyBuffer, 1, sizeof(copyBuffer), legacyFile)) > 0)
+                        {
+                            if (fwrite(copyBuffer, 1, copied, newFile) != copied)
+                            {
+                                copyOk = false;
+                                break;
+                            }
+                        }
+                        if (ferror(legacyFile)) copyOk = false;
+                        if (fclose(newFile) != 0) copyOk = false;
+                        migrated = copyOk;
+                        if (!migrated) unlink(path);
+                    }
+                    fclose(legacyFile);
+                }
+            }
+        }
+
+        if (migrated)
+        {
+            logger->Info("[AML FSR] Migrated legacy config into shared mod directory: %s", path);
+            file = fopen(path, "r");
+        }
+        else
+        {
+            file = fopen(path, "w");
+            if (!file)
+            {
+                if (logger) logger->Error("[AML FSR] Cannot create config: %s (errno=%d)", path, errno);
+                return;
+            }
+            WriteDefaultConfig(file);
+            fclose(file);
+            logger->Info("[AML FSR] Created config with Quality preset: %s", path);
             return;
         }
-        WriteDefaultConfig(file);
-        fclose(file);
-        logger->Info("[AML FSR] Created config with Quality preset: %s", path);
-        return;
     }
 
+    if (!file)
+    {
+        if (logger) logger->Error("[AML FSR] Cannot open config after migration: %s (errno=%d)", path, errno);
+        return;
+    }
     fclose(file);
     if (!EnsureConfigHeader(path))
         logger->Error("[AML FSR] Could not add author/credits header to existing config");
