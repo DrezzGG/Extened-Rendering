@@ -517,6 +517,9 @@ static uintptr_t g_currentRwTarget = 0;
 // Chronological ring buffer of GTASA-owned render-state transitions.
 struct RenderEvent {
     uintptr_t moduleOffset;
+    uintptr_t eglContext, eglSurface;
+    unsigned int threadId;
+    unsigned long long timestampNs;
     GLuint fbo, program;
     GLint viewport[4];
     GLenum eventType, mode;
@@ -546,6 +549,13 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     RenderEvent& e = g_renderEvents[g_renderEventHead];
     memset(&e, 0, sizeof(e));
     if (info.dli_fbase) e.moduleOffset = caller - (uintptr_t)info.dli_fbase;
+    e.eglContext = (uintptr_t)eglGetCurrentContext();
+    e.eglSurface = (uintptr_t)eglGetCurrentSurface(EGL_DRAW);
+    e.threadId = (unsigned int)syscall(SYS_gettid);
+    struct timespec eventTime = {};
+    if (clock_gettime(CLOCK_MONOTONIC, &eventTime) == 0)
+        e.timestampNs = (unsigned long long)eventTime.tv_sec * 1000000000ULL +
+                        (unsigned long long)eventTime.tv_nsec;
     e.fbo = g_currentDrawFbo; e.program = g_currentProgram;
     memcpy(e.viewport, g_currentViewport, sizeof(e.viewport));
     e.eventType = eventType; e.mode = mode; e.count = count;
@@ -1887,8 +1897,9 @@ void AppendRenderTraceDiagnostic()
     const unsigned int eventStart = (g_renderEventHead + kRenderEventCapacity - g_renderEventCount) % kRenderEventCapacity;
     for (unsigned int n = 0; n < g_renderEventCount; ++n) {
         const RenderEvent& e = g_renderEvents[(eventStart + n) % kRenderEventCapacity];
-        fprintf(f,"  #%u type=%u caller=libGTASA.so+0x%lx FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\n",
+        fprintf(f,"  #%u type=%u caller=libGTASA.so+0x%lx EGL=%p surface=%p tid=%u mono_ns=%llu FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\n",
             n + 1, (unsigned int)e.eventType, (unsigned long)e.moduleOffset,
+            (void*)e.eglContext, (void*)e.eglSurface, e.threadId, e.timestampNs,
             e.fbo, e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
             e.program, (unsigned int)e.mode, e.count, (unsigned int)e.clearMask);
     }
