@@ -441,8 +441,9 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     EndSceneResolutionRedirectAtFrameBoundary();
     const bool captureBoundary = g_renderTraceInstalled && !g_traceSnapshotWritten;
     if (captureBoundary) {
+        // Capture the EGL surface state before swapping, but do not count this
+        // as a presented FSR frame until eglSwapBuffers actually succeeds.
         CapturePresentationBoundary(display, surface);
-        RecordFsrPresentationFrameBoundary();
     }
 
     if (false && !g_liveFrameProbeAttempted && g_fsrSelfTestPassed &&
@@ -473,6 +474,9 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     EGLBoolean result = EglSwapBuffers(display, surface);
     if (result == EGL_TRUE && captureBoundary)
     {
+        // This is now a successful-swap correlation boundary, not a prediction
+        // made before the EGL driver accepts the frame.
+        RecordFsrPresentationFrameBoundary();
         ++g_presentedFrames;
         // Capture a complete gameplay trace after 1500 successful presents.
         // The previous 9000-present threshold made this diagnostic take too long
