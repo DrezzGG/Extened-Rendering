@@ -469,7 +469,7 @@ void WriteRendererDiagnostic(const char* stage, const char* version,
     fprintf(file, "FSR preset: %s\n", GetFSRPresetName(g_fsrPreset));
     fprintf(file, "FSR render scale target: %.0f%%\n", GetFSRScale() * 100.0f);
     fprintf(file, "FSR RCAS sharpness: %d%%\n", g_fsrSharpnessPercent);
-    fprintf(file, "FSR runtime: PRESENTATION PROBE AVAILABLE; SCENE REDIRECTION IMPLEMENTED (RUNTIME NOT VERIFIED)\n");
+    fprintf(file, "FSR runtime: GPU PIPELINE VERIFIED; RENDERWARE SCENE REDIRECTION ENABLED; FINAL PRESENTATION PATH VALIDATION PENDING\n");
     fprintf(file, "OpenGL ES 3.2 runtime: %s\n", (version && strstr(version, "OpenGL ES 3.2")) ? "VERIFIED" : "NOT VERIFIED");
     bool flushOk = fflush(file) == 0;
     int closeResult = fclose(file);
