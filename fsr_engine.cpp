@@ -480,6 +480,38 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     }
     if (!EnsureOutputTargets(outputWidth, outputHeight)) return false;
 
+    // Validate both programs before touching caller GL state. A stale or
+    // context-invalid object must never reach glDispatchCompute.
+    const EGLContext validationContext = eglGetCurrentContext();
+    GLint easuLinkStatus = GL_FALSE, rcasLinkStatus = GL_FALSE;
+    const GLboolean easuValid = g_easuProgram ? glIsProgram(g_easuProgram) : GL_FALSE;
+    const GLenum easuCheckError = glGetError();
+    if (easuValid && easuCheckError == GL_NO_ERROR)
+        glGetProgramiv(g_easuProgram, GL_LINK_STATUS, &easuLinkStatus);
+    const GLenum easuLinkError = glGetError();
+    const GLboolean rcasValid = g_rcasProgram ? glIsProgram(g_rcasProgram) : GL_FALSE;
+    const GLenum rcasCheckError = glGetError();
+    if (rcasValid && rcasCheckError == GL_NO_ERROR)
+        glGetProgramiv(g_rcasProgram, GL_LINK_STATUS, &rcasLinkStatus);
+    const GLenum rcasLinkError = glGetError();
+    if (!easuValid || easuLinkStatus != GL_TRUE || easuCheckError != GL_NO_ERROR ||
+        easuLinkError != GL_NO_ERROR || !rcasValid || rcasLinkStatus != GL_TRUE ||
+        rcasCheckError != GL_NO_ERROR || rcasLinkError != GL_NO_ERROR)
+    {
+        char message[256] = {};
+        snprintf(message, sizeof(message),
+            "FSR program validation rejected before GL state changes: EASU=%u valid=%s linked=%s GL=0x%X/0x%X RCAS=%u valid=%s linked=%s GL=0x%X/0x%X context=%p",
+            (unsigned int)g_easuProgram, easuValid ? "YES" : "NO",
+            easuLinkStatus == GL_TRUE ? "YES" : "NO",
+            (unsigned int)easuCheckError, (unsigned int)easuLinkError,
+            (unsigned int)g_rcasProgram, rcasValid ? "YES" : "NO",
+            rcasLinkStatus == GL_TRUE ? "YES" : "NO",
+            (unsigned int)rcasCheckError, (unsigned int)rcasLinkError,
+            (void*)validationContext);
+        SetError(message);
+        return false;
+    }
+
     FSRConstants constants = {};
     constants.input.width = (uint32_t)sourceWidth;
     constants.input.height = (uint32_t)sourceHeight;
@@ -565,44 +597,6 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
     const GLuint groupsY = (GLuint)((outputHeight + 15) / 16);
 
     // Pass 1: AMD EASU edge-adaptive spatial upsampling.
-    // Verify the program object immediately before binding it. This separates
-    // an invalid/deleted program from an error left by earlier host GL work.
-    GLint easuLinked = GL_FALSE;
-    const EGLContext validityContext = eglGetCurrentContext();
-    const GLboolean easuIsProgram = glIsProgram(g_easuProgram);
-    const GLenum isProgramError = glGetError();
-    if (easuIsProgram && isProgramError == GL_NO_ERROR) {
-        glGetProgramiv(g_easuProgram, GL_LINK_STATUS, &easuLinked);
-    }
-    const GLenum linkQueryError = glGetError();
-    GLenum beforeUseError = glGetError();
-    if (beforeUseError != GL_NO_ERROR) {
-        GLenum extra = GL_NO_ERROR;
-        while ((extra = glGetError()) != GL_NO_ERROR) {}
-        char message[192] = {};
-        snprintf(message, sizeof(message),
-            "Pre-existing GL error before EASU glUseProgram: 0x%X (EASU id=%u isProgram=%s)",
-            (unsigned int)beforeUseError, (unsigned int)g_easuProgram,
-            easuIsProgram ? "YES" : "NO");
-        SetError(message);
-        firstPipelineError = beforeUseError;
-        snprintf(firstPipelineStage, sizeof(firstPipelineStage), "pre-EASU program check");
-    }
-    if (isProgramError != GL_NO_ERROR || linkQueryError != GL_NO_ERROR)
-        CheckPipelineStage("EASU validity query");
-    if (!easuIsProgram || easuLinked != GL_TRUE || isProgramError != GL_NO_ERROR || linkQueryError != GL_NO_ERROR) {
-        char message[240] = {};
-        snprintf(message, sizeof(message),
-            "EASU validity: id=%u isProgram=%s linked=%s isProgramGL=0x%X linkQueryGL=0x%X initContext=%p currentContext=%p",
-            (unsigned int)g_easuProgram, easuIsProgram ? "YES" : "NO",
-            easuLinked == GL_TRUE ? "YES" : "NO", (unsigned int)isProgramError,
-            (unsigned int)linkQueryError, (void*)g_initializedContext, (void*)validityContext);
-        SetError(message);
-        if (firstPipelineError == GL_NO_ERROR) {
-            firstPipelineError = GL_INVALID_OPERATION;
-            snprintf(firstPipelineStage, sizeof(firstPipelineStage), "EASU program validity");
-        }
-    }
     glUseProgram(g_easuProgram);
     GLint boundEasuProgram = 0;
     glGetIntegerv(GL_CURRENT_PROGRAM, &boundEasuProgram);
