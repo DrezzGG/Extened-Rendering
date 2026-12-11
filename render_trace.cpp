@@ -952,27 +952,17 @@ static bool IsColorRenderableFormat(GLenum format)
         format == GL_SRGB8_ALPHA8;
 }
 
-static bool IsMatchingRenderWareSceneFramebuffer(GLuint framebuffer,
+static bool IsMatchingRenderWareSceneFramebuffer(
+    const LiveFramebufferAttachment& color,
+    const LiveFramebufferAttachment& depth,
     unsigned int width, unsigned int height)
 {
-    if (!framebuffer || !width || !height) return false;
-
-    LiveFramebufferAttachment color = {};
-    LiveFramebufferAttachment depth = {};
-    if (!QueryLiveFramebufferAttachment(GL_COLOR_ATTACHMENT0, &color))
-        return false;
-
-    if (!QueryLiveFramebufferAttachment(GL_DEPTH_ATTACHMENT, &depth)) {
-        // GLES exposes packed depth/stencil storage through this attachment
-        // point on implementations that use a combined depth-stencil target.
-        if (!QueryLiveFramebufferAttachment(GL_DEPTH_STENCIL_ATTACHMENT, &depth))
-            return false;
-    }
-
-    const bool colorMatches = IsColorRenderableFormat(color.format) &&
+    if (!width || !height) return false;
+    const bool colorMatches = color.objectType != GL_NONE &&
+        IsColorRenderableFormat(color.format) &&
         color.width == (GLsizei)width && color.height == (GLsizei)height;
-    const bool depthMatches = depth.width == (GLsizei)width &&
-        depth.height == (GLsizei)height;
+    const bool depthMatches = depth.objectType != GL_NONE &&
+        depth.width == (GLsizei)width && depth.height == (GLsizei)height;
     return colorMatches && depthMatches;
 }
 
@@ -1108,7 +1098,7 @@ static bool TryBeginSceneResolutionRedirectFromViewport(
     g_sceneViewportLastDepthFormat = liveDepth.format;
 
     if (!colorQueried || !depthQueried ||
-        !IsMatchingRenderWareSceneFramebuffer((GLuint)drawFbo,
+        !IsMatchingRenderWareSceneFramebuffer(liveColor, liveDepth,
             targetInfo->width, targetInfo->height)) {
         __sync_fetch_and_add(&g_sceneViewportAttachmentMismatch, 1u);
         __sync_fetch_and_add(&g_sceneViewportLiveQueryFailure, 1u);
@@ -1945,7 +1935,7 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrInitialize], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectTargetAllocation], __ATOMIC_RELAXED));
     fprintf(f,"[Viewport Trigger Candidate Counters]\n");
-    fprintf(f,"checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u live-query-success=%u live-query-failure=%u\\n",
+    fprintf(f,"checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u live-query-success=%u live-query-failure=%u\n",
         __atomic_load_n(&g_sceneViewportChecks, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportKnownTarget, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportSizeMatches, __ATOMIC_RELAXED),
@@ -1957,11 +1947,11 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneViewportAttachmentMismatch, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportLiveQuerySuccess, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportLiveQueryFailure, __ATOMIC_RELAXED));
-    fprintf(f,"last live color: type=0x%X object=%u size=%dx%d format=0x%X\\n",
+    fprintf(f,"last live color: type=0x%X object=%u size=%dx%d format=0x%X\n",
         (unsigned int)g_sceneViewportLastColorType, g_sceneViewportLastColorObject,
         g_sceneViewportLastColorWidth, g_sceneViewportLastColorHeight,
         (unsigned int)g_sceneViewportLastColorFormat);
-    fprintf(f,"last live depth: type=0x%X object=%u size=%dx%d format=0x%X\\n",
+    fprintf(f,"last live depth: type=0x%X object=%u size=%dx%d format=0x%X\n",
         (unsigned int)g_sceneViewportLastDepthType, g_sceneViewportLastDepthObject,
         g_sceneViewportLastDepthWidth, g_sceneViewportLastDepthHeight,
         (unsigned int)g_sceneViewportLastDepthFormat);
