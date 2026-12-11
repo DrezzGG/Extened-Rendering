@@ -205,6 +205,20 @@ static int g_sceneTargetLowWidth = 0, g_sceneTargetLowHeight = 0;
 static bool g_sceneRedirectLogged = false;
 static bool g_sceneTargetFailureLogged = false;
 static bool g_sceneDepthBlitLogged = false;
+
+// Correlate the FSR-upscaled RenderWare target with later GTA composition.
+static GLuint g_fsrPresentedTargetFbo = 0;
+static GLuint g_fsrPresentedColorObject = 0;
+static GLenum g_fsrPresentedColorType = GL_NONE;
+static EGLContext g_fsrPresentedContext = EGL_NO_CONTEXT;
+static volatile unsigned int g_fsrOutputTextureSampleDraws = 0;
+static volatile unsigned int g_fsrOutputTextureDefaultFboDraws = 0;
+static volatile unsigned int g_fsrOutputTextureOtherFboDraws = 0;
+static volatile unsigned int g_fsrOutputSourceBlits = 0;
+static volatile unsigned int g_fsrOutputToDefaultBlits = 0;
+static GLuint g_fsrLastConsumerFbo = 0;
+static GLuint g_fsrLastConsumerProgram = 0;
+static uintptr_t g_fsrLastConsumerCaller = 0;
 // The previous bind-time gate never reached BeginSceneResolutionRedirect on-device.
 // Record the exact viewport-target matching stages and also retry at the first
 // full-size viewport, after RenderWare has established its real draw target.
@@ -536,6 +550,25 @@ static void EndSceneResolutionRedirect()
     const bool fsrPresented = FSR_Process(g_sceneTargetTexture,
         frame.lowWidth, frame.lowHeight, (GLuint)frame.drawFbo,
         frame.width, frame.height);
+
+    // FSR_Process restores the destination draw FBO before returning.
+    if (fsrPresented) {
+        GLint colorType = GL_NONE, colorObject = 0;
+        glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER,
+            GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_TYPE, &colorType);
+        glGetFramebufferAttachmentParameteriv(GL_DRAW_FRAMEBUFFER,
+            GL_COLOR_ATTACHMENT0, GL_FRAMEBUFFER_ATTACHMENT_OBJECT_NAME, &colorObject);
+        const GLenum attachmentError = glGetError();
+        g_fsrPresentedTargetFbo = (GLuint)frame.drawFbo;
+        g_fsrPresentedContext = frame.context;
+        if (attachmentError == GL_NO_ERROR && colorType != GL_NONE && colorObject > 0) {
+            g_fsrPresentedColorType = (GLenum)colorType;
+            g_fsrPresentedColorObject = (GLuint)colorObject;
+        } else {
+            g_fsrPresentedColorType = GL_NONE;
+            g_fsrPresentedColorObject = 0;
+        }
+    }
     if (depthCopied && !g_sceneDepthBlitLogged) {
         logger->Info("[AML FSR] Scene depth returned to native target with GL_NEAREST");
         g_sceneDepthBlitLogged = true;
@@ -657,6 +690,11 @@ static void RecordGameBlitTrace(uintptr_t caller,
     GLint readFbo = 0, drawFbo = 0;
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
     glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    if (eglGetCurrentContext() == g_fsrPresentedContext &&
+        g_fsrPresentedTargetFbo != 0 && (GLuint)readFbo == g_fsrPresentedTargetFbo) {
+        __sync_fetch_and_add(&g_fsrOutputSourceBlits, 1u);
+        if (drawFbo == 0) __sync_fetch_and_add(&g_fsrOutputToDefaultBlits, 1u);
+    }
     event.readFbo = (GLuint)readFbo;
     event.drawFbo = (GLuint)drawFbo;
     event.src[0] = sx0; event.src[1] = sy0; event.src[2] = sx1; event.src[3] = sy1;
@@ -864,6 +902,22 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
     uintptr_t camera=g_activeCamera;
     GLuint sampled[8];
     memcpy(sampled,g_boundTexture2D,sizeof(sampled));
+    if (g_fsrPresentedColorType == GL_TEXTURE && g_fsrPresentedColorObject != 0 &&
+        eglGetCurrentContext() == g_fsrPresentedContext) {
+        for (unsigned int unit = 0; unit < 8; ++unit) {
+            if (sampled[unit] == g_fsrPresentedColorObject) {
+                __sync_fetch_and_add(&g_fsrOutputTextureSampleDraws, 1u);
+                if (fbo == 0)
+                    __sync_fetch_and_add(&g_fsrOutputTextureDefaultFboDraws, 1u);
+                else
+                    __sync_fetch_and_add(&g_fsrOutputTextureOtherFboDraws, 1u);
+                g_fsrLastConsumerFbo = fbo;
+                g_fsrLastConsumerProgram = program;
+                g_fsrLastConsumerCaller = caller;
+                break;
+            }
+        }
+    }
     for(unsigned int unit=0;unit<8;++unit) if(sampled[unit]) {
         TextureInfo* texture=FindTexture(sampled[unit],true);
         if(texture) {
@@ -1988,6 +2042,21 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR preset: %s (%d)\n", GetFSRPresetName(GetFSRPreset()), GetFSRPreset());
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
+    fprintf(f,"\n[FSR Output Composition Correlation]\n");
+    fprintf(f,"Last FSR destination: context=%p FBO=%u colorType=0x%X colorObject=%u\n",
+        (void*)g_fsrPresentedContext, g_fsrPresentedTargetFbo,
+        (unsigned int)g_fsrPresentedColorType, g_fsrPresentedColorObject);
+    fprintf(f,"FSR output texture sampled draws=%u default-FBO draws=%u other-FBO draws=%u\n",
+        __atomic_load_n(&g_fsrOutputTextureSampleDraws, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_fsrOutputTextureDefaultFboDraws, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_fsrOutputTextureOtherFboDraws, __ATOMIC_RELAXED));
+    fprintf(f,"FSR output source blits=%u source-to-default-FBO blits=%u\n",
+        __atomic_load_n(&g_fsrOutputSourceBlits, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_fsrOutputToDefaultBlits, __ATOMIC_RELAXED));
+    fprintf(f,"Last sampled consumer: FBO=%u program=%u callerOffset=0x%X\n",
+        g_fsrLastConsumerFbo, g_fsrLastConsumerProgram,
+        (unsigned int)g_fsrLastConsumerCaller);
+    fprintf(f,"Nonzero counters indicate later composition consumption observed in this trace.\n");
     fprintf(f,"RenderWare target-based scene redirect: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
     fprintf(f,"Selected RenderWare candidate: object=%p FBO=%u context=%p\n",
         (void*)g_sceneCandidateRwTarget, g_sceneCandidateFbo, (void*)g_sceneCandidateContext);
