@@ -472,7 +472,9 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
         // Write the one-shot trace after a shorter gameplay window. At 600 successful
         // presents this still avoids most startup-only frames without making
         // the user wait through an unnecessarily long diagnostic session.
-        if (g_presentedFrames == 300 || g_presentedFrames == 600)\n            AppendRenderTraceProgressDiagnostic();\n        if (g_presentedFrames >= 600 && !g_traceSnapshotWritten)
+        if (g_presentedFrames == 300 || g_presentedFrames == 600)
+            AppendRenderTraceProgressDiagnostic();
+        if (g_presentedFrames >= 600 && !g_traceSnapshotWritten)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
