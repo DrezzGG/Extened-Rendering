@@ -617,6 +617,51 @@ static RenderEvent g_renderEvents[kRenderEventCapacity] = {};
 static unsigned int g_renderEventHead = 0, g_renderEventCount = 0;
 static unsigned long long g_renderEventTotal = 0;
 static unsigned int g_renderEventOverwritten = 0;
+
+// Capture game-owned framebuffer blits in chronological order. This lets the
+// final trace distinguish scene-target upscaling from the game's later
+// composition into the EGL back buffer, without reading or modifying pixels.
+struct BlitTraceEvent {
+    unsigned int sequence;
+    uintptr_t moduleOffset;
+    unsigned int threadId;
+    unsigned long long timestampNs;
+    GLuint readFbo, drawFbo;
+    GLint src[4], dst[4];
+    GLbitfield mask;
+    GLenum filter;
+};
+static const unsigned int kBlitTraceCapacity = 128;
+static BlitTraceEvent g_blitTraceEvents[kBlitTraceCapacity] = {};
+static volatile unsigned int g_blitTraceReserved = 0;
+
+static void RecordGameBlitTrace(uintptr_t caller,
+    GLint sx0, GLint sy0, GLint sx1, GLint sy1,
+    GLint dx0, GLint dy0, GLint dx1, GLint dy1,
+    GLbitfield mask, GLenum filter)
+{
+    Dl_info info = {};
+    if (!caller || dladdr((void*)caller, &info) == 0 ||
+        !info.dli_fname || !strstr(info.dli_fname, "libGTASA.so")) return;
+
+    const unsigned int sequence = __sync_fetch_and_add(&g_blitTraceReserved, 1u);
+    BlitTraceEvent& event = g_blitTraceEvents[sequence % kBlitTraceCapacity];
+    __atomic_store_n(&event.sequence, 0u, __ATOMIC_RELAXED);
+    event.moduleOffset = info.dli_fbase ?
+        caller - (uintptr_t)info.dli_fbase : 0;
+    event.threadId = (unsigned int)syscall(__NR_gettid);
+    struct timespec eventTime = {};
+    if (clock_gettime(CLOCK_MONOTONIC, &eventTime) == 0)
+        event.timestampNs = (unsigned long long)eventTime.tv_sec * 1000000000ULL +
+                            (unsigned long long)eventTime.tv_nsec;
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, (GLint*)&event.readFbo);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, (GLint*)&event.drawFbo);
+    event.src[0] = sx0; event.src[1] = sy0; event.src[2] = sx1; event.src[3] = sy1;
+    event.dst[0] = dx0; event.dst[1] = dy0; event.dst[2] = dx1; event.dst[3] = dy1;
+    event.mask = mask;
+    event.filter = filter;
+    __atomic_store_n(&event.sequence, sequence + 1u, __ATOMIC_RELEASE);
+}
 static unsigned int g_transitionDrawBudget = 0;
 static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     GLenum mode, GLsizei count, GLbitfield clearMask)
@@ -1753,7 +1798,10 @@ SDECL_HOOK(void, GlBlitFramebuffer, GLint sx0, GLint sy0, GLint sx1, GLint sy1,
     GLint dx0, GLint dy0, GLint dx1, GLint dy1, GLbitfield mask, GLenum filter)
 {
     if (!g_captureRenderDiagnostics) { GlBlitFramebuffer(sx0, sy0, sx1, sy1, dx0, dy0, dx1, dy1, mask, filter); return; }
-    RecordCaller(__builtin_return_address(0));
+    const uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    RecordCaller((void*)caller);
+    RecordGameBlitTrace(caller, sx0, sy0, sx1, sy1,
+        dx0, dy0, dx1, dy1, mask, filter);
     ++g_blitCalls;
     g_lastBlitSrc[0]=sx0; g_lastBlitSrc[1]=sy0; g_lastBlitSrc[2]=sx1; g_lastBlitSrc[3]=sy1;
     g_lastBlitDst[0]=dx0; g_lastBlitDst[1]=dy0; g_lastBlitDst[2]=dx1; g_lastBlitDst[3]=dy1;
@@ -2239,7 +2287,23 @@ void AppendRenderTraceDiagnostic()
     if (g_blitCalls) fprintf(f,"Last blit src: %d,%d -> %d,%d; dst: %d,%d -> %d,%d; mask=0x%X\n",
         g_lastBlitSrc[0],g_lastBlitSrc[1],g_lastBlitSrc[2],g_lastBlitSrc[3],
         g_lastBlitDst[0],g_lastBlitDst[1],g_lastBlitDst[2],g_lastBlitDst[3],(unsigned int)g_lastBlitMask);
-    fprintf(f,"Tracked texture allocations (up to 1024):\n");
+    fprintf(f,"\\n[Recent GTASA Framebuffer Blits]\\n");
+    const unsigned int blitTotal = __atomic_load_n(&g_blitTraceReserved, __ATOMIC_ACQUIRE);
+    const unsigned int blitStart = blitTotal > kBlitTraceCapacity ?
+        blitTotal - kBlitTraceCapacity : 0;
+    fprintf(f,"Captured game blits=%u (retained=%u); plugin FSR blits use a separate direct entry point\\n",
+        blitTotal, blitTotal - blitStart);
+    for (unsigned int sequence = blitStart; sequence < blitTotal; ++sequence) {
+        const BlitTraceEvent& event = g_blitTraceEvents[sequence % kBlitTraceCapacity];
+        if (__atomic_load_n(&event.sequence, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
+        fprintf(f,"  #%u tid=%u time_ns=%llu caller=libGTASA.so+0x%lx READ=%u DRAW=%u src=%d,%d-%d,%d dst=%d,%d-%d,%d mask=0x%X filter=0x%X\\n",
+            sequence + 1u, event.threadId, event.timestampNs,
+            (unsigned long)event.moduleOffset, event.readFbo, event.drawFbo,
+            event.src[0], event.src[1], event.src[2], event.src[3],
+            event.dst[0], event.dst[1], event.dst[2], event.dst[3],
+            (unsigned int)event.mask, (unsigned int)event.filter);
+    }
+    fprintf(f,"Tracked texture allocations (up to 1024):\\n");
     for (unsigned int i=0;i<1024;++i) if(g_textures[i].used)
         fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X sampleBindings=%u unitMask=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format,g_textures[i].sampleBindings,g_textures[i].sampledUnitMask);
 
