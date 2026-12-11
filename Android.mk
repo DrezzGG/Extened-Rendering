@@ -13,7 +13,7 @@ LOCAL_SRC_FILES := \
     mod/logger.cpp \
     mod/config.cpp
 
-LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\"RW_FSR_COMPOSITION_CORRELATION_434\"
+LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\"RW_FSR_PER_PRESENT_CORRELATION_436\"
 
 LOCAL_C_INCLUDES += \
     $(LOCAL_PATH) \
