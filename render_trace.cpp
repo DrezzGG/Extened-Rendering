@@ -152,7 +152,6 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
 }
 
 static uintptr_t g_lastRwTargetSelected = 0;
-static uintptr_t g_lastRwTargetArgument = 0;
 static bool g_lastRwTargetClear = false;
 
 struct RenderTargetInfo {
@@ -210,7 +209,8 @@ static CameraSessionInfo* FindCameraSession(uintptr_t camera, bool create)
 
 static unsigned int g_rqSelectCalls = 0;
 static unsigned int g_rqSelectNullThisCalls = 0, g_rqSelectNonNullThisCalls = 0;
-static uintptr_t g_rqSelectFirstThis = 0, g_rqSelectFirstArgument = 0;
+static uintptr_t g_rqSelectFirstThis = 0;
+static bool g_rqSelectFirstClear = false;
 static unsigned int g_rqViewportCalls = 0;
 static int g_rqLastViewportX = 0, g_rqLastViewportY = 0;
 static unsigned int g_rqLastViewportW = 0, g_rqLastViewportH = 0;
@@ -501,26 +501,25 @@ SDECL_HOOK(void*, RqRenderTargetCreateWithDepth, unsigned int width, unsigned in
     return result;
 }
 
-// ABI verified from the supplied ARM32 libGTASA.so disassembly.
-// RQRenderTarget::Select is a non-static method: this, target, clear.
-SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
+// ABI verified against the supplied ARM32 ELF disassembly:
+// RQRenderTarget::Select(RQRenderTarget* this, bool clear).
+// AAPCS places the object pointer in r0 and the bool in r1.
+SDECL_HOOK(void, RqRenderTargetSelect, void* self, bool clear)
 {
-    if (!g_captureRenderDiagnostics) { RqRenderTargetSelect(self, target, clear); return; }
-    RqRenderTargetSelect(self, target, clear);
+    if (!g_captureRenderDiagnostics) { RqRenderTargetSelect(self, clear); return; }
+    RqRenderTargetSelect(self, clear);
     ++g_rqSelectCalls;
     if (g_rqSelectCalls == 1) {
         g_rqSelectFirstThis = (uintptr_t)self;
-        g_rqSelectFirstArgument = (uintptr_t)target;
+        g_rqSelectFirstClear = clear;
     }
     if (self) ++g_rqSelectNonNullThisCalls;
     else ++g_rqSelectNullThisCalls;
-    // RQRenderTarget::Select stores its `this` object as the selected target.
-    // The explicit `target` argument is a separate selector/sentinel (often 0x1).
-    // Track the actual selected object for draw grouping, and retain the argument
-    // separately for diagnostics.
+
+    // The first argument is the selected RQRenderTarget object.
+    // A null object is a valid deselection path; it is not an ABI error.
     g_lastRwTargetSelected = (uintptr_t)self;
     g_currentRwTarget = (uintptr_t)self;
-    g_lastRwTargetArgument = (uintptr_t)target;
     g_lastRwTargetClear = clear;
     if (g_activeCameraSession) {
         CameraSessionInfo& camera = *g_activeCameraSession;
@@ -946,11 +945,11 @@ void AppendRenderTraceDiagnostic()
     glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING,&readFbo);
     glGetIntegerv(GL_VIEWPORT,viewport);
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
-    fprintf(f,"RQRenderTarget::Select calls: %u (null-this=%u nonnull-this=%u first-this=%p first-argument=%p)\n",
+    fprintf(f,"RQRenderTarget::Select calls: %u (null-this=%u nonnull-this=%u first-this=%p first-clear=%s)\n",
         g_rqSelectCalls, g_rqSelectNullThisCalls, g_rqSelectNonNullThisCalls,
-        (void*)g_rqSelectFirstThis, (void*)g_rqSelectFirstArgument);
+        (void*)g_rqSelectFirstThis, g_rqSelectFirstClear ? "YES" : "NO");
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
-    fprintf(f,"RQRenderTarget selected(this)=%p current=%p argument=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, (void*)g_lastRwTargetArgument, g_lastRwTargetClear ? "YES" : "NO");
+    fprintf(f,"RQRenderTarget selected(this)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetClear ? "YES" : "NO");
     RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
     if (selectedTargetInfo) {
         fprintf(f,"Selected RQRenderTarget MATCHED factory record: size=%ux%u colorType=%d %s=%p\\n",
@@ -1171,7 +1170,6 @@ void AppendRenderTraceDiagnostic()
     g_currentDrawFbo=g_currentReadFbo=g_currentProgram=0;
     g_currentRwTarget=0;
     g_lastRwTargetSelected=0;
-    g_lastRwTargetArgument=0;
     g_lastRwTargetClear=false;
     g_renderTargetCreateCalls=0;
     g_renderTargetCreateWithDepthCalls=0;
