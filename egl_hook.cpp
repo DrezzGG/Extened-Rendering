@@ -472,9 +472,11 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
         // Keep collecting beyond the startup/loading window. Progress markers
         // are lightweight; the full trace is captured after a longer gameplay
         // window so the user's actual in-game render-target transitions are included.
-        if (g_presentedFrames == 600 || g_presentedFrames == 1200)
+        if (g_presentedFrames == 600)
             AppendRenderTraceProgressDiagnostic();
-        if (g_presentedFrames >= 1800 && !g_traceSnapshotWritten)
+        // Capture the gameplay trace earlier so a short real-world test still
+        // includes the selected render target and EGL context boundaries.
+        if (g_presentedFrames >= 900 && !g_traceSnapshotWritten)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
