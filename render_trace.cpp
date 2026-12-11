@@ -417,12 +417,19 @@ static bool BeginSceneResolutionRedirectForRenderTarget(GLenum bindTarget,
         return false;
     }
 
-    if (!FSR_Initialize()) {
+    // FSR setup binds its own private objects. Suppress scene-target discovery
+    // while those internal FBO binds occur inside RQRenderTarget::Select.
+    g_sceneInternalGl = true;
+    const bool fsrReady = FSR_Initialize();
+    const bool targetReady = fsrReady &&
+        EnsureSceneRedirectTarget(context, width, height, lowWidth, lowHeight);
+    g_sceneInternalGl = false;
+    if (!fsrReady) {
         RecordSceneRedirectRejection(kSceneRejectFsrInitialize,
             drawFbo, readFbo, viewport, width, height, lowWidth, lowHeight);
         return false;
     }
-    if (!EnsureSceneRedirectTarget(context, width, height, lowWidth, lowHeight)) {
+    if (!targetReady) {
         RecordSceneRedirectRejection(kSceneRejectTargetAllocation,
             drawFbo, readFbo, viewport, width, height, lowWidth, lowHeight);
         return false;
