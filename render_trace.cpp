@@ -845,7 +845,11 @@ struct RenderTargetInfo {
     unsigned int clearSelectCalls;
     bool used;
 };
-static RenderTargetInfo g_renderTargets[64] = {};
+static const unsigned int kRenderTargetCapacity = 256;
+static RenderTargetInfo g_renderTargets[kRenderTargetCapacity] = {};
+static unsigned int g_renderTargetMetadataRecorded = 0;
+static unsigned int g_renderTargetMetadataUpdated = 0;
+static unsigned int g_renderTargetMetadataOverflow = 0;
 static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object);
 static uintptr_t g_rqSelectInProgressTarget = 0;
 static unsigned int g_renderTargetCreateCalls = 0;
@@ -1474,11 +1478,12 @@ static void RecordRenderTargetCreate(void* object, unsigned int width,
 {
     if (!object) return;
     RenderTargetInfo* empty = NULL;
-    for (unsigned int i = 0; i < 64; ++i) {
+    for (unsigned int i = 0; i < kRenderTargetCapacity; ++i) {
         RenderTargetInfo& info = g_renderTargets[i];
         if (info.used && info.object == (uintptr_t)object) {
             info.width = width; info.height = height; info.colorType = colorType;
             info.auxiliary = auxiliary; info.externalDepth = externalDepth;
+            __sync_fetch_and_add(&g_renderTargetMetadataUpdated, 1u);
             return;
         }
         if (!info.used && !empty) empty = &info;
@@ -1487,6 +1492,9 @@ static void RecordRenderTargetCreate(void* object, unsigned int width,
         empty->object = (uintptr_t)object; empty->width = width; empty->height = height;
         empty->colorType = colorType; empty->auxiliary = auxiliary;
         empty->externalDepth = externalDepth; empty->used = true;
+        __sync_fetch_and_add(&g_renderTargetMetadataRecorded, 1u);
+    } else {
+        __sync_fetch_and_add(&g_renderTargetMetadataOverflow, 1u);
     }
 }
 
@@ -1626,7 +1634,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
         if (!camera.firstRwTarget) camera.firstRwTarget = (uintptr_t)target;
         camera.lastRwTarget = (uintptr_t)target;
     }
-    for (unsigned int i = 0; i < 64; ++i) {
+    for (unsigned int i = 0; i < kRenderTargetCapacity; ++i) {
         RenderTargetInfo& info = g_renderTargets[i];
         if (info.used && info.object == (uintptr_t)target) {
             ++info.selectCalls;
@@ -2107,7 +2115,7 @@ void InstallRenderWareTraceHooks(void* gameHandle)
 static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
 {
     if (!object) return NULL;
-    for (unsigned int i = 0; i < 64; ++i) {
+    for (unsigned int i = 0; i < kRenderTargetCapacity; ++i) {
         if (g_renderTargets[i].used && g_renderTargets[i].object == object)
             return &g_renderTargets[i];
     }
@@ -2317,11 +2325,14 @@ void AppendRenderTraceDiagnostic()
     }
     fprintf(f,"RQRenderTarget Create calls: %u; Create-with-depth calls: %u\n",
         g_renderTargetCreateCalls, g_renderTargetCreateWithDepthCalls);
+    fprintf(f,"RQRenderTarget metadata: capacity=%u recorded=%u updated=%u overflow=%u\n",
+        kRenderTargetCapacity, g_renderTargetMetadataRecorded,
+        g_renderTargetMetadataUpdated, g_renderTargetMetadataOverflow);
     fprintf(f,"Created RQRenderTarget objects ranked by scene draw usage (up to 64):\n");
-    unsigned int targetDrawCalls[64] = {};
-    unsigned int targetCameraDrawCalls[64] = {};
-    bool targetPrinted[64] = {};
-    for (unsigned int t = 0; t < 64; ++t) {
+    unsigned int targetDrawCalls[kRenderTargetCapacity] = {};
+    unsigned int targetCameraDrawCalls[kRenderTargetCapacity] = {};
+    bool targetPrinted[kRenderTargetCapacity] = {};
+    for (unsigned int t = 0; t < kRenderTargetCapacity; ++t) {
         if (!g_renderTargets[t].used) continue;
         for (unsigned int d = 0; d < 512; ++d) {
             if (g_drawTargets[d].used && g_drawTargets[d].rwTarget == g_renderTargets[t].object) {
@@ -2333,7 +2344,7 @@ void AppendRenderTraceDiagnostic()
     }
     for (unsigned int rank = 0; rank < 64; ++rank) {
         int best = -1;
-        for (unsigned int t = 0; t < 64; ++t) {
+        for (unsigned int t = 0; t < kRenderTargetCapacity; ++t) {
             if (!g_renderTargets[t].used || targetPrinted[t]) continue;
             if (best < 0 || targetCameraDrawCalls[t] > targetCameraDrawCalls[best] ||
                 (targetCameraDrawCalls[t] == targetCameraDrawCalls[best] &&
