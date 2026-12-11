@@ -62,6 +62,7 @@ static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, 
 
 static bool g_contextProbeDone = false;
 static EGLContext g_lastObservedContext = EGL_NO_CONTEXT;
+static EGLContext g_pendingDestroyedContext = EGL_NO_CONTEXT;
 static bool g_renderTraceInstalled = false;
 static unsigned int g_presentedFrames = 0;
 static bool g_traceSnapshotWritten = false;
@@ -333,20 +334,17 @@ SDECL_HOOK(EGLBoolean, EglDestroyContext,
     EGLBoolean result = EglDestroyContext(display, context);
     if (result == EGL_TRUE)
     {
-        FSR_AbandonContext(context);
-        if (context == g_lastObservedContext)
+        if (eglGetCurrentContext() == context)
         {
-            g_lastObservedContext = EGL_NO_CONTEXT;
-            g_contextProbeDone = false;
-            g_fsrSelfTestDone = false;
-            g_fsrSelfTestPassed = false;
-            snprintf(g_fsrSelfTestDetails, sizeof(g_fsrSelfTestDetails), "EGL context destroyed; awaiting replacement context");
-            g_liveFrameProbeAttempted = false;
-            g_liveFrameProbePassed = false;
-            g_liveFrameTexture = 0;
-            g_liveFrameFramebuffer = 0;
-            g_liveFrameWidth = g_liveFrameHeight = 0;
-            g_liveLowWidth = g_liveLowHeight = 0;
+            // EGL defers destruction while a context remains current. Do not
+            // discard its live pipeline until a successful make-current leaves it.
+            g_pendingDestroyedContext = context;
+        }
+        else
+        {
+            FSR_AbandonContext(context);
+            if (context == g_lastObservedContext)
+                g_lastObservedContext = EGL_NO_CONTEXT;
         }
     }
     return result;
@@ -356,6 +354,14 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
     EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context)
 {
     EGLBoolean result = EglMakeCurrent(display, draw, read, context);
+    if (result == EGL_TRUE && g_pendingDestroyedContext != EGL_NO_CONTEXT &&
+        context != g_pendingDestroyedContext)
+    {
+        FSR_AbandonContext(g_pendingDestroyedContext);
+        if (g_lastObservedContext == g_pendingDestroyedContext)
+            g_lastObservedContext = EGL_NO_CONTEXT;
+        g_pendingDestroyedContext = EGL_NO_CONTEXT;
+    }
     if (result == EGL_TRUE && context != EGL_NO_CONTEXT && context != g_lastObservedContext)
     {
         // eglMakeCurrent can switch from a bootstrap/splash context to the
