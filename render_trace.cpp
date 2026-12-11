@@ -198,6 +198,74 @@ static bool g_sceneTargetFailureLogged = false;
 typedef void (GL_APIENTRYP PFN_DREZZ_SCENE_BLITFRAMEBUFFER)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
 static PFN_DREZZ_SCENE_BLITFRAMEBUFFER g_sceneBlitFramebuffer = NULL;
 
+// Runtime counters distinguish an installed hook from a redirect that actually
+// activates and completes. They are read by the one-shot AmlFsr.log snapshot.
+enum SceneRedirectRejectReason {
+    kSceneRejectNone = 0,
+    kSceneRejectDrawFalse,
+    kSceneRejectFsrDisabled,
+    kSceneRejectAlreadyActive,
+    kSceneRejectNoContext,
+    kSceneRejectNoSurface,
+    kSceneRejectSurfaceQuery,
+    kSceneRejectFramebufferState,
+    kSceneRejectInvalidScale,
+    kSceneRejectFsrInitialize,
+    kSceneRejectTargetAllocation,
+    kSceneRejectCount
+};
+static volatile unsigned int g_sceneRedirectAttempts = 0;
+static volatile unsigned int g_sceneRedirectRejects[kSceneRejectCount] = {};
+static volatile unsigned int g_sceneRedirectActivated = 0;
+static volatile unsigned int g_sceneRedirectFsrCompleted = 0;
+static volatile unsigned int g_sceneRedirectFsrFailed = 0;
+static volatile unsigned int g_sceneRedirectLinearFallback = 0;
+static volatile int g_sceneRedirectLastReason = kSceneRejectNone;
+static volatile GLint g_sceneRedirectLastDrawFbo = -1;
+static volatile GLint g_sceneRedirectLastReadFbo = -1;
+static volatile GLint g_sceneRedirectLastViewport[4] = {};
+static volatile int g_sceneRedirectLastSurfaceWidth = 0;
+static volatile int g_sceneRedirectLastSurfaceHeight = 0;
+static volatile int g_sceneRedirectLastLowWidth = 0;
+static volatile int g_sceneRedirectLastLowHeight = 0;
+
+static void RecordSceneRedirectRejection(unsigned int reason,
+    GLint drawFbo = -1, GLint readFbo = -1, const GLint* viewport = NULL,
+    int width = 0, int height = 0, int lowWidth = 0, int lowHeight = 0)
+{
+    if (reason > kSceneRejectNone && reason < kSceneRejectCount)
+        __sync_fetch_and_add(&g_sceneRedirectRejects[reason], 1u);
+    __atomic_store_n(&g_sceneRedirectLastReason, (int)reason, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_sceneRedirectLastDrawFbo, drawFbo, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_sceneRedirectLastReadFbo, readFbo, __ATOMIC_RELAXED);
+    if (viewport) {
+        for (unsigned int i = 0; i < 4; ++i)
+            __atomic_store_n(&g_sceneRedirectLastViewport[i], viewport[i], __ATOMIC_RELAXED);
+    }
+    __atomic_store_n(&g_sceneRedirectLastSurfaceWidth, width, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_sceneRedirectLastSurfaceHeight, height, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_sceneRedirectLastLowWidth, lowWidth, __ATOMIC_RELAXED);
+    __atomic_store_n(&g_sceneRedirectLastLowHeight, lowHeight, __ATOMIC_RELAXED);
+}
+
+static const char* SceneRedirectRejectName(int reason)
+{
+    switch (reason) {
+        case kSceneRejectNone: return "ACTIVE_OR_LAST_SUCCESS";
+        case kSceneRejectDrawFalse: return "DRAW_FALSE";
+        case kSceneRejectFsrDisabled: return "FSR_DISABLED";
+        case kSceneRejectAlreadyActive: return "ALREADY_ACTIVE";
+        case kSceneRejectNoContext: return "NO_EGL_CONTEXT";
+        case kSceneRejectNoSurface: return "NO_EGL_SURFACE";
+        case kSceneRejectSurfaceQuery: return "SURFACE_QUERY_FAILED";
+        case kSceneRejectFramebufferState: return "UNSUPPORTED_FRAMEBUFFER_OR_VIEWPORT";
+        case kSceneRejectInvalidScale: return "INVALID_RENDER_SCALE";
+        case kSceneRejectFsrInitialize: return "FSR_INITIALIZE_FAILED";
+        case kSceneRejectTargetAllocation: return "SCENE_TARGET_ALLOCATION_FAILED";
+        default: return "UNKNOWN";
+    }
+}
+
 static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
     int lowWidth, int lowHeight)
 {
@@ -280,19 +348,29 @@ static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
 
 static bool BeginSceneResolutionRedirect(bool draw)
 {
-    if (!draw || !IsFSREnabled() || g_sceneRedirectActive ||
-        eglGetCurrentContext() == EGL_NO_CONTEXT)
-        return false;
+    __sync_fetch_and_add(&g_sceneRedirectAttempts, 1u);
+    if (!draw) { RecordSceneRedirectRejection(kSceneRejectDrawFalse); return false; }
+    if (!IsFSREnabled()) { RecordSceneRedirectRejection(kSceneRejectFsrDisabled); return false; }
+    if (g_sceneRedirectActive) { RecordSceneRedirectRejection(kSceneRejectAlreadyActive); return false; }
 
     const EGLContext context = eglGetCurrentContext();
+    if (context == EGL_NO_CONTEXT) {
+        RecordSceneRedirectRejection(kSceneRejectNoContext);
+        return false;
+    }
     const EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
-    if (surface == EGL_NO_SURFACE) return false;
+    if (surface == EGL_NO_SURFACE) {
+        RecordSceneRedirectRejection(kSceneRejectNoSurface);
+        return false;
+    }
 
     EGLint width = 0, height = 0;
     if (!eglQuerySurface(eglGetCurrentDisplay(), surface, EGL_WIDTH, &width) ||
         !eglQuerySurface(eglGetCurrentDisplay(), surface, EGL_HEIGHT, &height) ||
-        width <= 0 || height <= 0)
+        width <= 0 || height <= 0) {
+        RecordSceneRedirectRejection(kSceneRejectSurfaceQuery);
         return false;
+    }
 
     GLint drawFbo = -1, readFbo = -1, viewport[4] = {};
     GLint samples = -1, sampleBuffers = -1;
@@ -306,19 +384,32 @@ static bool BeginSceneResolutionRedirect(bool draw)
     // FBOs and multisampled surfaces remain untouched in this first slice.
     if (drawFbo != 0 || readFbo != 0 || samples != 0 || sampleBuffers != 0 ||
         viewport[0] != 0 || viewport[1] != 0 ||
-        viewport[2] != width || viewport[3] != height)
+        viewport[2] != width || viewport[3] != height) {
+        RecordSceneRedirectRejection(kSceneRejectFramebufferState,
+            drawFbo, readFbo, viewport, width, height);
         return false;
+    }
 
     const float scale = GetFSRScale();
     const int lowWidth = (int)(width * scale + 0.5f);
     const int lowHeight = (int)(height * scale + 0.5f);
     if (lowWidth <= 0 || lowHeight <= 0 ||
-        lowWidth >= width || lowHeight >= height)
+        lowWidth >= width || lowHeight >= height) {
+        RecordSceneRedirectRejection(kSceneRejectInvalidScale,
+            drawFbo, readFbo, viewport, width, height, lowWidth, lowHeight);
         return false;
+    }
 
-    if (!FSR_Initialize() ||
-        !EnsureSceneRedirectTarget(context, width, height, lowWidth, lowHeight))
+    if (!FSR_Initialize()) {
+        RecordSceneRedirectRejection(kSceneRejectFsrInitialize,
+            drawFbo, readFbo, viewport, width, height, lowWidth, lowHeight);
         return false;
+    }
+    if (!EnsureSceneRedirectTarget(context, width, height, lowWidth, lowHeight)) {
+        RecordSceneRedirectRejection(kSceneRejectTargetAllocation,
+            drawFbo, readFbo, viewport, width, height, lowWidth, lowHeight);
+        return false;
+    }
 
     SceneRedirectFrame& frame = g_sceneFrame;
     memset(&frame, 0, sizeof(frame));
@@ -348,6 +439,9 @@ static bool BeginSceneResolutionRedirect(bool draw)
     }
     g_sceneInternalGl = false;
 
+    __sync_fetch_and_add(&g_sceneRedirectActivated, 1u);
+    RecordSceneRedirectRejection(kSceneRejectNone,
+        drawFbo, readFbo, viewport, width, height, lowWidth, lowHeight);
     if (!g_sceneRedirectLogged) {
         logger->Info("[AML FSR] Scene redirection activated at RenderScene: %dx%d -> %dx%d",
             width, height, lowWidth, lowHeight);
@@ -372,18 +466,23 @@ static void EndSceneResolutionRedirect()
         frame.lowWidth, frame.lowHeight, (GLuint)frame.drawFbo,
         frame.width, frame.height);
 
-    if (!fsrPresented) {
+    if (fsrPresented) {
+        __sync_fetch_and_add(&g_sceneRedirectFsrCompleted, 1u);
+    } else {
+        __sync_fetch_and_add(&g_sceneRedirectFsrFailed, 1u);
         // Preserve a visible frame if EASU/RCAS fails after scene rendering.
         glBindFramebuffer(GL_READ_FRAMEBUFFER, g_sceneTargetFbo);
         glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)frame.drawFbo);
         if (!g_sceneBlitFramebuffer)
             g_sceneBlitFramebuffer = (PFN_DREZZ_SCENE_BLITFRAMEBUFFER)eglGetProcAddress("glBlitFramebuffer");
-        if (g_sceneBlitFramebuffer)
+        if (g_sceneBlitFramebuffer) {
             g_sceneBlitFramebuffer(0, 0, frame.lowWidth, frame.lowHeight,
                                    0, 0, frame.width, frame.height,
                                    GL_COLOR_BUFFER_BIT, GL_LINEAR);
-        logger->Error("[AML FSR] Scene upscaling failed; linear framebuffer fallback used: %s",
-            FSR_GetLastError());
+            __sync_fetch_and_add(&g_sceneRedirectLinearFallback, 1u);
+        }
+        logger->Error("[AML FSR] Scene upscaling failed; linear framebuffer fallback %s: %s",
+            g_sceneBlitFramebuffer ? "attempted" : "unavailable", FSR_GetLastError());
     }
 
     glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)frame.readFbo);
@@ -1386,6 +1485,41 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
     fprintf(f,"Scene render resolution redirection: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
+    fprintf(f,"\\n[Scene Resolution Redirect Runtime Counters]\\n");
+    fprintf(f,"RenderScene entries=%u activated=%u FSR completed=%u FSR failed=%u linear fallback attempts=%u\\n",
+        __atomic_load_n(&g_sceneRedirectAttempts, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectActivated, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectFsrCompleted, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectFsrFailed, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLinearFallback, __ATOMIC_RELAXED));
+    fprintf(f,"Rejected: draw=false=%u FSR-disabled=%u already-active=%u no-context=%u no-surface=%u surface-query=%u framebuffer-state=%u invalid-scale=%u FSR-init=%u target-allocation=%u\\n",
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectDrawFalse], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrDisabled], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectAlreadyActive], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectNoContext], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectNoSurface], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectSurfaceQuery], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFramebufferState], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectInvalidScale], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrInitialize], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectTargetAllocation], __ATOMIC_RELAXED));
+    const int lastRedirectReason = __atomic_load_n(&g_sceneRedirectLastReason, __ATOMIC_RELAXED);
+    GLint lastRedirectViewport[4] = {
+        __atomic_load_n(&g_sceneRedirectLastViewport[0], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLastViewport[1], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLastViewport[2], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLastViewport[3], __ATOMIC_RELAXED)
+    };
+    fprintf(f,"Last gate=%s drawFBO=%d readFBO=%d viewport=%d,%d %dx%d surface=%dx%d low=%dx%d\\n",
+        SceneRedirectRejectName(lastRedirectReason),
+        __atomic_load_n(&g_sceneRedirectLastDrawFbo, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLastReadFbo, __ATOMIC_RELAXED),
+        lastRedirectViewport[0], lastRedirectViewport[1],
+        lastRedirectViewport[2], lastRedirectViewport[3],
+        __atomic_load_n(&g_sceneRedirectLastSurfaceWidth, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLastSurfaceHeight, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLastLowWidth, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectLastLowHeight, __ATOMIC_RELAXED));
     fprintf(f,"\n[High-Level Scene Callback Context Trace]\n");
     const unsigned int sceneReserved = __atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_ACQUIRE);
     const unsigned int sceneCaptured = sceneReserved < kSceneBoundaryCapacity ? sceneReserved : kSceneBoundaryCapacity;
