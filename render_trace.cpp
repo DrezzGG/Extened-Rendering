@@ -1485,14 +1485,14 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
     fprintf(f,"Scene render resolution redirection: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
-    fprintf(f,"\\n[Scene Resolution Redirect Runtime Counters]\\n");
-    fprintf(f,"RenderScene entries=%u activated=%u FSR completed=%u FSR failed=%u linear fallback attempts=%u\\n",
+    fprintf(f,"\n[Scene Resolution Redirect Runtime Counters]\n");
+    fprintf(f,"RenderScene entries=%u activated=%u FSR completed=%u FSR failed=%u linear fallback attempts=%u\n",
         __atomic_load_n(&g_sceneRedirectAttempts, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectActivated, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectFsrCompleted, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectFsrFailed, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectLinearFallback, __ATOMIC_RELAXED));
-    fprintf(f,"Rejected: draw=false=%u FSR-disabled=%u already-active=%u no-context=%u no-surface=%u surface-query=%u framebuffer-state=%u invalid-scale=%u FSR-init=%u target-allocation=%u\\n",
+    fprintf(f,"Rejected: draw=false=%u FSR-disabled=%u already-active=%u no-context=%u no-surface=%u surface-query=%u framebuffer-state=%u invalid-scale=%u FSR-init=%u target-allocation=%u\n",
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectDrawFalse], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrDisabled], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectAlreadyActive], __ATOMIC_RELAXED),
@@ -1510,7 +1510,7 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneRedirectLastViewport[2], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectLastViewport[3], __ATOMIC_RELAXED)
     };
-    fprintf(f,"Last gate=%s drawFBO=%d readFBO=%d viewport=%d,%d %dx%d surface=%dx%d low=%dx%d\\n",
+    fprintf(f,"Last gate=%s drawFBO=%d readFBO=%d viewport=%d,%d %dx%d surface=%dx%d low=%dx%d\n",
         SceneRedirectRejectName(lastRedirectReason),
         __atomic_load_n(&g_sceneRedirectLastDrawFbo, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectLastReadFbo, __ATOMIC_RELAXED),
