@@ -10,6 +10,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include "renderer_config.h"
+#include "fsr_engine.h"
 
 // Some GLES3 headers omit texture-level query tokens used by the trace.
 #ifndef GL_TEXTURE_WIDTH
@@ -170,6 +171,228 @@ static void SaveSceneBoundaryEvent(const SceneBoundaryEvent& event)
 
 // Keep hooks installed for ABI safety, but stop expensive per-draw analysis once the one-shot trace is saved.
 static bool g_captureRenderDiagnostics = true;
+
+// Runtime scene-resolution redirection. The target is scoped to RenderScene(bool)
+// and is deliberately disabled for unsupported surfaces/contexts. A native
+// framebuffer remains the fallback whenever allocation or processing fails.
+struct SceneRedirectFrame {
+    bool active;
+    EGLContext context;
+    EGLSurface surface;
+    int width, height, lowWidth, lowHeight;
+    GLint drawFbo, readFbo;
+    GLint viewport[4], scissor[4];
+    GLboolean scissorEnabled;
+};
+static thread_local SceneRedirectFrame g_sceneFrame = {};
+static thread_local bool g_sceneRedirectActive = false;
+static thread_local bool g_sceneInternalGl = false;
+static GLuint g_sceneTargetFbo = 0;
+static GLuint g_sceneTargetTexture = 0;
+static GLuint g_sceneTargetDepthStencil = 0;
+static EGLContext g_sceneTargetContext = EGL_NO_CONTEXT;
+static int g_sceneTargetWidth = 0, g_sceneTargetHeight = 0;
+static int g_sceneTargetLowWidth = 0, g_sceneTargetLowHeight = 0;
+static bool g_sceneRedirectLogged = false;
+static bool g_sceneTargetFailureLogged = false;
+
+static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
+    int lowWidth, int lowHeight)
+{
+    if (g_sceneTargetContext != context) {
+        // GL names are context-local. Never delete old names after switching
+        // to a different EGL context because they may alias unrelated objects.
+        g_sceneTargetFbo = g_sceneTargetTexture = g_sceneTargetDepthStencil = 0;
+        g_sceneTargetWidth = g_sceneTargetHeight = 0;
+        g_sceneTargetLowWidth = g_sceneTargetLowHeight = 0;
+        g_sceneTargetContext = context;
+    }
+    if (g_sceneTargetFbo && g_sceneTargetTexture && g_sceneTargetDepthStencil &&
+        g_sceneTargetWidth == width && g_sceneTargetHeight == height &&
+        g_sceneTargetLowWidth == lowWidth && g_sceneTargetLowHeight == lowHeight)
+        return true;
+
+    GLint oldActive = GL_TEXTURE0, oldTexture = 0, oldRenderbuffer = 0;
+    GLint oldRead = 0, oldDraw = 0;
+    glGetIntegerv(GL_ACTIVE_TEXTURE, &oldActive);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &oldRead);
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &oldDraw);
+    glGetIntegerv(GL_RENDERBUFFER_BINDING, &oldRenderbuffer);
+    glActiveTexture(GL_TEXTURE0);
+    glGetIntegerv(GL_TEXTURE_BINDING_2D, &oldTexture);
+
+    if (g_sceneTargetFbo) glDeleteFramebuffers(1, &g_sceneTargetFbo);
+    if (g_sceneTargetTexture) glDeleteTextures(1, &g_sceneTargetTexture);
+    if (g_sceneTargetDepthStencil) glDeleteRenderbuffers(1, &g_sceneTargetDepthStencil);
+    g_sceneTargetFbo = g_sceneTargetTexture = g_sceneTargetDepthStencil = 0;
+
+    glGenTextures(1, &g_sceneTargetTexture);
+    glBindTexture(GL_TEXTURE_2D, g_sceneTargetTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, lowWidth, lowHeight, 0,
+                 GL_RGBA, GL_UNSIGNED_BYTE, NULL);
+
+    glGenRenderbuffers(1, &g_sceneTargetDepthStencil);
+    glBindRenderbuffer(GL_RENDERBUFFER, g_sceneTargetDepthStencil);
+    glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH24_STENCIL8, lowWidth, lowHeight);
+
+    glGenFramebuffers(1, &g_sceneTargetFbo);
+    glBindFramebuffer(GL_FRAMEBUFFER, g_sceneTargetFbo);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0,
+                           GL_TEXTURE_2D, g_sceneTargetTexture, 0);
+    glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_STENCIL_ATTACHMENT,
+                              GL_RENDERBUFFER, g_sceneTargetDepthStencil);
+    const GLenum status = glCheckFramebufferStatus(GL_FRAMEBUFFER);
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)oldRead);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)oldDraw);
+    glBindRenderbuffer(GL_RENDERBUFFER, (GLuint)oldRenderbuffer);
+    glBindTexture(GL_TEXTURE_2D, (GLuint)oldTexture);
+    glActiveTexture((GLenum)oldActive);
+
+    if (!g_sceneTargetFbo || !g_sceneTargetTexture ||
+        !g_sceneTargetDepthStencil || status != GL_FRAMEBUFFER_COMPLETE) {
+        if (g_sceneTargetFbo) glDeleteFramebuffers(1, &g_sceneTargetFbo);
+        if (g_sceneTargetTexture) glDeleteTextures(1, &g_sceneTargetTexture);
+        if (g_sceneTargetDepthStencil) glDeleteRenderbuffers(1, &g_sceneTargetDepthStencil);
+        g_sceneTargetFbo = g_sceneTargetTexture = g_sceneTargetDepthStencil = 0;
+        if (!g_sceneTargetFailureLogged) {
+            logger->Error("[AML FSR] Scene target unavailable: FBO status=0x%X; native rendering retained",
+                (unsigned int)status);
+            g_sceneTargetFailureLogged = true;
+        }
+        return false;
+    }
+
+    g_sceneTargetWidth = width;
+    g_sceneTargetHeight = height;
+    g_sceneTargetLowWidth = lowWidth;
+    g_sceneTargetLowHeight = lowHeight;
+    logger->Info("[AML FSR] Scene target ready: %dx%d -> %dx%d (RGBA8 + DEPTH24_STENCIL8)",
+        width, height, lowWidth, lowHeight);
+    return true;
+}
+
+static bool BeginSceneResolutionRedirect(bool draw)
+{
+    if (!draw || !IsFSREnabled() || g_sceneRedirectActive ||
+        eglGetCurrentContext() == EGL_NO_CONTEXT)
+        return false;
+
+    const EGLContext context = eglGetCurrentContext();
+    const EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+    if (surface == EGL_NO_SURFACE) return false;
+
+    EGLint width = 0, height = 0;
+    if (!eglQuerySurface(eglGetCurrentDisplay(), surface, EGL_WIDTH, &width) ||
+        !eglQuerySurface(eglGetCurrentDisplay(), surface, EGL_HEIGHT, &height) ||
+        width <= 0 || height <= 0)
+        return false;
+
+    GLint drawFbo = -1, readFbo = -1, viewport[4] = {};
+    GLint samples = -1, sampleBuffers = -1;
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    glGetIntegerv(GL_READ_FRAMEBUFFER_BINDING, &readFbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    glGetIntegerv(GL_SAMPLES, &samples);
+    glGetIntegerv(GL_SAMPLE_BUFFERS, &sampleBuffers);
+
+    // Only redirect the known single-sample EGL back-buffer path. Nested game
+    // FBOs and multisampled surfaces remain untouched in this first slice.
+    if (drawFbo != 0 || readFbo != 0 || samples != 0 || sampleBuffers != 0 ||
+        viewport[0] != 0 || viewport[1] != 0 ||
+        viewport[2] != width || viewport[3] != height)
+        return false;
+
+    const float scale = GetFSRScale();
+    const int lowWidth = (int)(width * scale + 0.5f);
+    const int lowHeight = (int)(height * scale + 0.5f);
+    if (lowWidth <= 0 || lowHeight <= 0 ||
+        lowWidth >= width || lowHeight >= height)
+        return false;
+
+    if (!FSR_Initialize() ||
+        !EnsureSceneRedirectTarget(context, width, height, lowWidth, lowHeight))
+        return false;
+
+    SceneRedirectFrame& frame = g_sceneFrame;
+    memset(&frame, 0, sizeof(frame));
+    frame.context = context;
+    frame.surface = surface;
+    frame.width = width;
+    frame.height = height;
+    frame.lowWidth = lowWidth;
+    frame.lowHeight = lowHeight;
+    frame.drawFbo = drawFbo;
+    frame.readFbo = readFbo;
+    memcpy(frame.viewport, viewport, sizeof(viewport));
+    glGetIntegerv(GL_SCISSOR_BOX, frame.scissor);
+    frame.scissorEnabled = glIsEnabled(GL_SCISSOR_TEST);
+    frame.active = true;
+
+    g_sceneRedirectActive = true;
+    g_sceneInternalGl = true;
+    glBindFramebuffer(GL_FRAMEBUFFER, g_sceneTargetFbo);
+    glViewport(0, 0, lowWidth, lowHeight);
+    if (frame.scissorEnabled) {
+        GLint sx = (GLint)(frame.scissor[0] * scale + 0.5f);
+        GLint sy = (GLint)(frame.scissor[1] * scale + 0.5f);
+        GLsizei sw = (GLsizei)(frame.scissor[2] * scale + 0.5f);
+        GLsizei sh = (GLsizei)(frame.scissor[3] * scale + 0.5f);
+        glScissor(sx, sy, sw, sh);
+    }
+    g_sceneInternalGl = false;
+
+    if (!g_sceneRedirectLogged) {
+        logger->Info("[AML FSR] Scene redirection activated at RenderScene: %dx%d -> %dx%d",
+            width, height, lowWidth, lowHeight);
+        g_sceneRedirectLogged = true;
+    }
+    return true;
+}
+
+static void EndSceneResolutionRedirect()
+{
+    SceneRedirectFrame& frame = g_sceneFrame;
+    if (!frame.active) return;
+
+    // Disable game-call remapping before FSR touches the presentation FBO.
+    g_sceneRedirectActive = false;
+    g_sceneInternalGl = true;
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, g_sceneTargetFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)frame.drawFbo);
+    glDisable(GL_SCISSOR_TEST);
+
+    const bool fsrPresented = FSR_Process(g_sceneTargetTexture,
+        frame.lowWidth, frame.lowHeight, (GLuint)frame.drawFbo,
+        frame.width, frame.height);
+
+    if (!fsrPresented) {
+        // Preserve a visible frame if EASU/RCAS fails after scene rendering.
+        glBindFramebuffer(GL_READ_FRAMEBUFFER, g_sceneTargetFbo);
+        glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)frame.drawFbo);
+        glBlitFramebuffer(0, 0, frame.lowWidth, frame.lowHeight,
+                          0, 0, frame.width, frame.height,
+                          GL_COLOR_BUFFER_BIT, GL_LINEAR);
+        logger->Error("[AML FSR] Scene upscaling failed; linear framebuffer fallback used: %s",
+            FSR_GetLastError());
+    }
+
+    glBindFramebuffer(GL_READ_FRAMEBUFFER, (GLuint)frame.readFbo);
+    glBindFramebuffer(GL_DRAW_FRAMEBUFFER, (GLuint)frame.drawFbo);
+    glViewport(frame.viewport[0], frame.viewport[1],
+               frame.viewport[2], frame.viewport[3]);
+    glScissor(frame.scissor[0], frame.scissor[1],
+              frame.scissor[2], frame.scissor[3]);
+    if (frame.scissorEnabled) glEnable(GL_SCISSOR_TEST);
+    else glDisable(GL_SCISSOR_TEST);
+    g_sceneInternalGl = false;
+    frame.active = false;
+}
+
 
 void DisableRenderTraceCapture()
 {
@@ -405,6 +628,9 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
+    if (g_sceneInternalGl) { GlBindFramebuffer(target, framebuffer); return; }
+    if (g_sceneRedirectActive && framebuffer == 0)
+        framebuffer = g_sceneTargetFbo;
     if (!g_captureRenderDiagnostics) { GlBindFramebuffer(target, framebuffer); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlBindFramebuffer(target, framebuffer);
@@ -420,6 +646,18 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 
 SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
 {
+    if (g_sceneInternalGl) { GlViewport(x, y, width, height); return; }
+    if (g_sceneRedirectActive) {
+        GLint drawFbo = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+        if ((GLuint)drawFbo == g_sceneTargetFbo) {
+            const float sx = (float)g_sceneFrame.lowWidth / (float)g_sceneFrame.width;
+            const float sy = (float)g_sceneFrame.lowHeight / (float)g_sceneFrame.height;
+            x = (GLint)(x * sx + 0.5f); y = (GLint)(y * sy + 0.5f);
+            width = (GLsizei)(width * sx + 0.5f);
+            height = (GLsizei)(height * sy + 0.5f);
+        }
+    }
     if (!g_captureRenderDiagnostics) { GlViewport(x, y, width, height); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlViewport(x,y,width,height);
@@ -496,6 +734,18 @@ SDECL_HOOK(void, GlClear, GLbitfield mask)
 
 SDECL_HOOK(void, GlScissor, GLint x, GLint y, GLsizei width, GLsizei height)
 {
+    if (g_sceneInternalGl) { GlScissor(x, y, width, height); return; }
+    if (g_sceneRedirectActive) {
+        GLint drawFbo = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+        if ((GLuint)drawFbo == g_sceneTargetFbo) {
+            const float sx = (float)g_sceneFrame.lowWidth / (float)g_sceneFrame.width;
+            const float sy = (float)g_sceneFrame.lowHeight / (float)g_sceneFrame.height;
+            x = (GLint)(x * sx + 0.5f); y = (GLint)(y * sy + 0.5f);
+            width = (GLsizei)(width * sx + 0.5f);
+            height = (GLsizei)(height * sy + 0.5f);
+        }
+    }
     if (!g_captureRenderDiagnostics) { GlScissor(x, y, width, height); return; }
     GlScissor(x,y,width,height);
     ++g_scissorCalls;
@@ -706,17 +956,22 @@ SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 // Viewport is a static method in this binary: x, y, width, height.
 SDECL_HOOK(void, RenderSceneBoundary, bool draw)
 {
-    if (__atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_RELAXED) >= kSceneBoundaryCapacity) {
-        RenderSceneBoundary(draw);
-        return;
-    }
+    const bool capture = __atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_RELAXED) < kSceneBoundaryCapacity;
     SceneBoundaryEvent event = {};
-    event.kind = 1;
-    event.flag = draw ? 1 : 0;
-    CaptureSceneBoundarySnapshot(&event.entry);
+    if (capture) {
+        event.kind = 1;
+        event.flag = draw ? 1 : 0;
+        CaptureSceneBoundarySnapshot(&event.entry);
+    }
+
+    const bool redirected = BeginSceneResolutionRedirect(draw);
     RenderSceneBoundary(draw);
-    CaptureSceneBoundarySnapshot(&event.exit);
-    SaveSceneBoundaryEvent(event);
+    if (redirected) EndSceneResolutionRedirect();
+
+    if (capture) {
+        CaptureSceneBoundarySnapshot(&event.exit);
+        SaveSceneBoundaryEvent(event);
+    }
 }
 
 SDECL_HOOK(void*, NewTileRendererBoundary, void* camera, int tileX, int tileY, void* userData)
