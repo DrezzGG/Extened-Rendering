@@ -327,6 +327,31 @@ static void InstallGameGLTrace()
     logger->Info("[AML FSR] Passive GL texture/FBO trace hooks installed");
 }
 
+SDECL_HOOK(EGLBoolean, EglDestroyContext,
+    EGLDisplay display, EGLContext context)
+{
+    EGLBoolean result = EglDestroyContext(display, context);
+    if (result == EGL_TRUE)
+    {
+        FSR_AbandonContext(context);
+        if (context == g_lastObservedContext)
+        {
+            g_lastObservedContext = EGL_NO_CONTEXT;
+            g_contextProbeDone = false;
+            g_fsrSelfTestDone = false;
+            g_fsrSelfTestPassed = false;
+            snprintf(g_fsrSelfTestDetails, sizeof(g_fsrSelfTestDetails), "EGL context destroyed; awaiting replacement context");
+            g_liveFrameProbeAttempted = false;
+            g_liveFrameProbePassed = false;
+            g_liveFrameTexture = 0;
+            g_liveFrameFramebuffer = 0;
+            g_liveFrameWidth = g_liveFrameHeight = 0;
+            g_liveLowWidth = g_liveLowHeight = 0;
+        }
+    }
+    return result;
+}
+
 SDECL_HOOK(EGLBoolean, EglMakeCurrent,
     EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context)
 {
@@ -499,6 +524,7 @@ void InstallEGLCreateContextHook()
         return;
     }
     HOOKSYM(EglMakeCurrent, eglHandle, "eglMakeCurrent");
+    HOOKSYM(EglDestroyContext, eglHandle, "eglDestroyContext");
     HOOKSYM(EglSwapBuffers, eglHandle, "eglSwapBuffers");
-    logger->Info("[AML FSR] Passive eglMakeCurrent/eglSwapBuffers observers installed");
+    logger->Info("[AML FSR] Passive eglMakeCurrent/eglDestroyContext/eglSwapBuffers observers installed");
 }
