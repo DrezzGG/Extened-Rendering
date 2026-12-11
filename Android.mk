@@ -13,7 +13,7 @@ LOCAL_SRC_FILES := \
     mod/logger.cpp \
     mod/config.cpp
 
-LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\"RW_LIVE_ATTACHMENT_QUERY_413\"
+LOCAL_CPPFLAGS := -std=c++17 -O2 -DNDEBUG -fvisibility=hidden -DAML_FSR_BUILD_ID=\"RW_PRESENTATION_BLIT_TRACE_414\"
 
 LOCAL_C_INCLUDES += \
     $(LOCAL_PATH) \
