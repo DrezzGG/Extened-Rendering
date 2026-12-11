@@ -1131,12 +1131,12 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Reserved=%u captured-capacity=%u overflow=%u (read-only; no render-target changes)\n",
         sceneReserved, sceneCaptured, __atomic_load_n(&g_sceneBoundaryOverflow, __ATOMIC_RELAXED));
     fprintf(f,"kind=1 RenderScene(bool), kind=2 NewTileRendererCB(camera,tileX,tileY)\n");
-    fprintf(f,"RenderScene symbol=%p hook-attempted=%s hook-installed=%s original=%p\\n",
+    fprintf(f,"RenderScene symbol=%p hook-attempted=%s hook-installed=%s original=%p\n",
         (void*)g_renderSceneSymbolAddress,
         g_renderSceneHookAttempted ? "YES" : "NO",
         g_renderSceneHookInstalled ? "YES" : "NO",
         (void*)RenderSceneBoundary);
-    fprintf(f,"NewTileRendererCB symbol=%p hook-attempted=%s hook-installed=%s original=%p\\n",
+    fprintf(f,"NewTileRendererCB symbol=%p hook-attempted=%s hook-installed=%s original=%p\n",
         (void*)g_tileRendererSymbolAddress,
         g_tileRendererHookAttempted ? "YES" : "NO",
         g_tileRendererHookInstalled ? "YES" : "NO",
