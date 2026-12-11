@@ -55,3 +55,98 @@ FSR render scale target: 85%
 FSR RCAS sharpness: 100%
 FSR runtime: PRESENTATION PROBE AVAILABLE; SCENE REDIRECTION IMPLEMENTED (RUNTIME NOT VERIFIED)
 OpenGL ES 3.2 runtime: VERIFIED
+
+========== AML FSR diagnostic session ==========
+Diagnostic file: /storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/AmlFsr.log
+Storage API: AML GetAndroidDataPath (existing game-specific directory)
+Stage: GL_CONTEXT_READY
+Plugin: loaded
+libGTASA.so: FOUND
+libEGL.so: FOUND
+EGL context: CREATED
+Fallback: NO
+GL version: OpenGL ES 3.2 build 1.9@4971894
+GL renderer: PowerVR Rogue GE8320
+GL vendor: Imagination Technologies
+FSR enabled: YES
+FSR preset: Ultra Quality
+FSR render scale target: 85%
+FSR RCAS sharpness: 100%
+FSR runtime: PRESENTATION PROBE AVAILABLE; SCENE REDIRECTION IMPLEMENTED (RUNTIME NOT VERIFIED)
+OpenGL ES 3.2 runtime: VERIFIED
+
+========== AML FSR diagnostic session ==========
+Diagnostic file: /storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/AmlFsr.log
+Storage API: AML GetAndroidDataPath (existing game-specific directory)
+Stage: GL_CONTEXT_READY
+Plugin: loaded
+libGTASA.so: FOUND
+libEGL.so: FOUND
+EGL context: CREATED
+Fallback: NO
+GL version: OpenGL ES 3.2 build 1.9@4971894
+GL renderer: PowerVR Rogue GE8320
+GL vendor: Imagination Technologies
+FSR enabled: YES
+FSR preset: Ultra Quality
+FSR render scale target: 85%
+FSR RCAS sharpness: 100%
+FSR runtime: PRESENTATION PROBE AVAILABLE; SCENE REDIRECTION IMPLEMENTED (RUNTIME NOT VERIFIED)
+OpenGL ES 3.2 runtime: VERIFIED
+
+========== AML FSR diagnostic session ==========
+Diagnostic file: /storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/AmlFsr.log
+Storage API: AML GetAndroidDataPath (existing game-specific directory)
+Stage: GL_CONTEXT_READY
+Plugin: loaded
+libGTASA.so: FOUND
+libEGL.so: FOUND
+EGL context: CREATED
+Fallback: NO
+GL version: OpenGL ES 3.2 build 1.9@4971894
+GL renderer: PowerVR Rogue GE8320
+GL vendor: Imagination Technologies
+FSR enabled: YES
+FSR preset: Ultra Quality
+FSR render scale target: 85%
+FSR RCAS sharpness: 100%
+FSR runtime: PRESENTATION PROBE AVAILABLE; SCENE REDIRECTION IMPLEMENTED (RUNTIME NOT VERIFIED)
+OpenGL ES 3.2 runtime: VERIFIED
+
+========== AML FSR diagnostic session ==========
+Diagnostic file: /storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/AmlFsr.log
+Storage API: AML GetAndroidDataPath (existing game-specific directory)
+Stage: GL_CONTEXT_READY
+Plugin: loaded
+libGTASA.so: FOUND
+libEGL.so: FOUND
+EGL context: CREATED
+Fallback: NO
+GL version: OpenGL ES 3.2 build 1.9@4971894
+GL renderer: PowerVR Rogue GE8320
+GL vendor: Imagination Technologies
+FSR enabled: YES
+FSR preset: Ultra Quality
+FSR render scale target: 85%
+FSR RCAS sharpness: 100%
+FSR runtime: PRESENTATION PROBE AVAILABLE; SCENE REDIRECTION IMPLEMENTED (RUNTIME NOT VERIFIED)
+OpenGL ES 3.2 runtime: VERIFIED
+
+========== AML FSR diagnostic session ==========
+Diagnostic file: /storage/emulated/0/Android_unprotected/data/com.rockstargames.gtasa/AmlFsr.log
+Storage API: AML GetAndroidDataPath (existing game-specific directory)
+Stage: GL_CONTEXT_READY
+Plugin: loaded
+libGTASA.so: FOUND
+libEGL.so: FOUND
+EGL context: CREATED
+Fallback: NO
+GL version: OpenGL ES 3.2 build 1.9@4971894
+GL renderer: PowerVR Rogue GE8320
+GL vendor: Imagination Technologies
+FSR enabled: YES
+FSR preset: Ultra Quality
+FSR render scale target: 85%
+FSR RCAS sharpness: 100%
+FSR runtime: PRESENTATION PROBE AVAILABLE; SCENE REDIRECTION IMPLEMENTED (RUNTIME NOT VERIFIED)
+OpenGL ES 3.2 runtime: VERIFIED
