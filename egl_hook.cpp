@@ -5,6 +5,8 @@
 #include <cstring>
 #include <cstdio>
 #include <cerrno>
+#include <pthread.h>
+#include <stdint.h>
 #include "renderer_config.h"
 #include "fsr_engine.h"
 #include "render_trace.h"
@@ -62,6 +64,13 @@ static void AppendRuntimeCapabilities(bool computeAttempted, bool computeReady, 
 
 static bool g_contextProbeDone = false;
 static EGLContext g_lastObservedContext = EGL_NO_CONTEXT;
+static __thread EGLContext g_threadObservedContext = EGL_NO_CONTEXT;
+static __thread EGLContext g_threadSwapContext = EGL_NO_CONTEXT;
+
+static unsigned long CurrentEglThreadTag()
+{
+    return (unsigned long)(uintptr_t)pthread_self();
+}
 static bool g_renderTraceInstalled = false;
 static unsigned int g_presentedFrames = 0;
 static bool g_traceSnapshotWritten = false;
@@ -330,7 +339,14 @@ static void InstallGameGLTrace()
 SDECL_HOOK(EGLBoolean, EglMakeCurrent,
     EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context)
 {
+    const EGLContext previousThreadContext = g_threadObservedContext;
     EGLBoolean result = EglMakeCurrent(display, draw, read, context);
+    if (result == EGL_TRUE && context != previousThreadContext) {
+        logger->Info("[AML FSR] EGL thread context transition: thread=0x%lx display=%p previous=%p current=%p draw=%p read=%p",
+            CurrentEglThreadTag(), (void*)display, (void*)previousThreadContext,
+            (void*)context, (void*)draw, (void*)read);
+        g_threadObservedContext = context;
+    }
     if (result == EGL_TRUE && context != EGL_NO_CONTEXT && context != g_lastObservedContext)
     {
         // eglMakeCurrent can switch from a bootstrap/splash context to the
@@ -436,6 +452,12 @@ static void AppendRenderTraceProgressDiagnostic()
 
 SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
 {
+    const EGLContext swapContext = eglGetCurrentContext();
+    if (swapContext != g_threadSwapContext) {
+        logger->Info("[AML FSR] EGL presentation thread context: thread=0x%lx context=%p display=%p surface=%p",
+            CurrentEglThreadTag(), (void*)swapContext, (void*)display, (void*)surface);
+        g_threadSwapContext = swapContext;
+    }
     // If the game keeps its RenderWare scene target bound through presentation,
     // finish EASU+RCAS before the EGL surface is swapped.
     EndSceneResolutionRedirectAtFrameBoundary();
