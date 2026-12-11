@@ -2287,16 +2287,16 @@ void AppendRenderTraceDiagnostic()
     if (g_blitCalls) fprintf(f,"Last blit src: %d,%d -> %d,%d; dst: %d,%d -> %d,%d; mask=0x%X\n",
         g_lastBlitSrc[0],g_lastBlitSrc[1],g_lastBlitSrc[2],g_lastBlitSrc[3],
         g_lastBlitDst[0],g_lastBlitDst[1],g_lastBlitDst[2],g_lastBlitDst[3],(unsigned int)g_lastBlitMask);
-    fprintf(f,"\\n[Recent GTASA Framebuffer Blits]\\n");
+    fprintf(f,"\n[Recent GTASA Framebuffer Blits]\n");
     const unsigned int blitTotal = __atomic_load_n(&g_blitTraceReserved, __ATOMIC_ACQUIRE);
     const unsigned int blitStart = blitTotal > kBlitTraceCapacity ?
         blitTotal - kBlitTraceCapacity : 0;
-    fprintf(f,"Captured game blits=%u (retained=%u); plugin FSR blits use a separate direct entry point\\n",
+    fprintf(f,"Captured game blits=%u (retained=%u); plugin FSR blits use a separate direct entry point\n",
         blitTotal, blitTotal - blitStart);
     for (unsigned int sequence = blitStart; sequence < blitTotal; ++sequence) {
         const BlitTraceEvent& event = g_blitTraceEvents[sequence % kBlitTraceCapacity];
         if (__atomic_load_n(&event.sequence, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
-        fprintf(f,"  #%u tid=%u time_ns=%llu caller=libGTASA.so+0x%lx READ=%u DRAW=%u src=%d,%d-%d,%d dst=%d,%d-%d,%d mask=0x%X filter=0x%X\\n",
+        fprintf(f,"  #%u tid=%u time_ns=%llu caller=libGTASA.so+0x%lx READ=%u DRAW=%u src=%d,%d-%d,%d dst=%d,%d-%d,%d mask=0x%X filter=0x%X\n",
             sequence + 1u, event.threadId, event.timestampNs,
             (unsigned long)event.moduleOffset, event.readFbo, event.drawFbo,
             event.src[0], event.src[1], event.src[2], event.src[3],
