@@ -51,14 +51,14 @@ bool GetRendererFilePath(const char* relativePath, char* output, unsigned int ou
     // Trim trailing slash(es), then move up exactly one level from files/.
     size_t directoryLength = strlen(gameDirectoryBuffer);
     while (directoryLength > 1 && gameDirectoryBuffer[directoryLength - 1] == '/')
-        gameDirectoryBuffer[--directoryLength] = '\\0';
+        gameDirectoryBuffer[--directoryLength] = '\0';
     char* parentSeparator = strrchr(gameDirectoryBuffer, '/');
     if (!parentSeparator || parentSeparator == gameDirectoryBuffer)
     {
         if (logger) logger->Error("[AML FSR] GAME_DIRECTORY_ERROR: cannot resolve package directory from %s", amlFilesDirectory);
         return false;
     }
-    *parentSeparator = '\\0';
+    *parentSeparator = '\0';
     const char* gameDirectory = gameDirectoryBuffer;
 
     int written = snprintf(output, outputSize, "%s/%s", gameDirectory, relativePath);
