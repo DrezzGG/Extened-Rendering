@@ -1385,11 +1385,11 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR preset: %s (%d)\n", GetFSRPresetName(GetFSRPreset()), GetFSRPreset());
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
-    fprintf(f,"Scene render resolution redirection: NOT IMPLEMENTED / NOT VERIFIED\n");
+    fprintf(f,"Scene render resolution redirection: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
     fprintf(f,"\n[High-Level Scene Callback Context Trace]\n");
     const unsigned int sceneReserved = __atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_ACQUIRE);
     const unsigned int sceneCaptured = sceneReserved < kSceneBoundaryCapacity ? sceneReserved : kSceneBoundaryCapacity;
-    fprintf(f,"Reserved=%u captured-capacity=%u overflow=%u (read-only; no render-target changes)\n",
+    fprintf(f,"Reserved=%u captured-capacity=%u overflow=%u (scene redirection handled by RenderScene hook)\n",
         sceneReserved, sceneCaptured, __atomic_load_n(&g_sceneBoundaryOverflow, __ATOMIC_RELAXED));
     fprintf(f,"kind=1 RenderScene(bool), kind=2 NewTileRendererCB(camera,tileX,tileY)\n");
     fprintf(f,"RenderScene symbol=%p hook-attempted=%s hook-installed=%s original=%p\n",
