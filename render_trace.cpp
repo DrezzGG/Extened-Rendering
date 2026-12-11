@@ -2306,7 +2306,7 @@ void AppendRenderTraceDiagnostic()
             event.dst[0], event.dst[1], event.dst[2], event.dst[3],
             (unsigned int)event.mask, (unsigned int)event.filter);
     }
-    fprintf(f,"Tracked texture allocations (up to 1024):\\n");
+    fprintf(f,"Tracked texture allocations (up to 1024):\n");
     for (unsigned int i=0;i<1024;++i) if(g_textures[i].used)
         fprintf(f,"  TEX id=%u size=%dx%d internalFormat=0x%X sampleBindings=%u unitMask=0x%X\n",g_textures[i].id,g_textures[i].width,g_textures[i].height,(unsigned int)g_textures[i].format,g_textures[i].sampleBindings,g_textures[i].sampledUnitMask);
 
