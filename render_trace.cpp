@@ -204,6 +204,7 @@ static int g_sceneTargetWidth = 0, g_sceneTargetHeight = 0;
 static int g_sceneTargetLowWidth = 0, g_sceneTargetLowHeight = 0;
 static bool g_sceneRedirectLogged = false;
 static bool g_sceneTargetFailureLogged = false;
+static bool g_sceneDepthBlitLogged = false;
 typedef void (GL_APIENTRYP PFN_DREZZ_SCENE_BLITFRAMEBUFFER)(GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLint, GLbitfield, GLenum);
 static PFN_DREZZ_SCENE_BLITFRAMEBUFFER g_sceneBlitFramebuffer = NULL;
 
@@ -1649,9 +1650,9 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     if (cameraEndAddress) { HOOKSYM(RwOpenGLCameraEndUpdate, gameHandle, cameraEndSymbol); }
     else logger->Info("[AML FSR] _rwOpenGLCameraEndUpdate symbol absent");
 
-    // These high-level hooks provide the RenderScene redirection boundary and
-    // record the actual inline-hook return value. HOOKSYM discards it, which
-    // made a zero-event trace ambiguous (symbol missing, hook rejected, or inactive).
+    // Keep high-level callbacks diagnostic-only. Prior device traces show no
+    // current EGL context at these boundaries; scene redirection is triggered
+    // by the dynamically identified RenderWare framebuffer target instead.
     g_renderSceneSymbolAddress = renderSceneAddress;
     g_tileRendererSymbolAddress = tileRendererAddress;
 
@@ -1707,9 +1708,14 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR preset: %s (%d)\n", GetFSRPresetName(GetFSRPreset()), GetFSRPreset());
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
-    fprintf(f,"Scene render resolution redirection: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
+    fprintf(f,"RenderWare target-based scene redirect: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
+    fprintf(f,"Selected RenderWare candidate: object=%p FBO=%u context=%p\n",
+        (void*)g_sceneCandidateRwTarget, g_sceneCandidateFbo, (void*)g_sceneCandidateContext);
+    fprintf(f,"Private scene target: FBO=%u colorTexture=%u depthRenderbuffer=%u size=%dx%d low=%dx%d\n",
+        g_sceneTargetFbo, g_sceneTargetTexture, g_sceneTargetDepthStencil,
+        g_sceneTargetWidth, g_sceneTargetHeight, g_sceneTargetLowWidth, g_sceneTargetLowHeight);
     fprintf(f,"\n[Scene Resolution Redirect Runtime Counters]\n");
-    fprintf(f,"RenderScene entries=%u activated=%u FSR completed=%u FSR failed=%u linear fallback attempts=%u\n",
+    fprintf(f,"RenderWare redirect attempts=%u activated=%u FSR completed=%u FSR failed=%u linear fallback attempts=%u\n",
         __atomic_load_n(&g_sceneRedirectAttempts, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectActivated, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectFsrCompleted, __ATOMIC_RELAXED),
@@ -1746,7 +1752,7 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"\n[High-Level Scene Callback Context Trace]\n");
     const unsigned int sceneReserved = __atomic_load_n(&g_sceneBoundaryReserved, __ATOMIC_ACQUIRE);
     const unsigned int sceneCaptured = sceneReserved < kSceneBoundaryCapacity ? sceneReserved : kSceneBoundaryCapacity;
-    fprintf(f,"Reserved=%u captured-capacity=%u overflow=%u (scene redirection handled by RenderScene hook)\n",
+    fprintf(f,"Reserved=%u captured-capacity=%u overflow=%u (scene redirection is driven by dynamically identified RenderWare target binds)\n",
         sceneReserved, sceneCaptured, __atomic_load_n(&g_sceneBoundaryOverflow, __ATOMIC_RELAXED));
     fprintf(f,"kind=1 RenderScene(bool), kind=2 NewTileRendererCB(camera,tileX,tileY)\n");
     fprintf(f,"RenderScene symbol=%p hook-attempted=%s hook-installed=%s original=%p\n",
