@@ -278,6 +278,10 @@ enum SceneRedirectRejectReason {
     kSceneRejectNoSurface,
     kSceneRejectSurfaceQuery,
     kSceneRejectFramebufferState,
+    kSceneRejectDrawFboMismatch,
+    kSceneRejectMultisampled,
+    kSceneRejectViewportMismatch,
+    kSceneRejectIncompleteFramebuffer,
     kSceneRejectInvalidScale,
     kSceneRejectFsrInitialize,
     kSceneRejectTargetAllocation,
@@ -328,6 +332,10 @@ static const char* SceneRedirectRejectName(int reason)
         case kSceneRejectNoSurface: return "NO_EGL_SURFACE";
         case kSceneRejectSurfaceQuery: return "SURFACE_QUERY_FAILED";
         case kSceneRejectFramebufferState: return "UNSUPPORTED_FRAMEBUFFER_OR_VIEWPORT";
+        case kSceneRejectDrawFboMismatch: return "DRAW_FBO_MISMATCH";
+        case kSceneRejectMultisampled: return "MULTISAMPLED_TARGET";
+        case kSceneRejectViewportMismatch: return "VIEWPORT_MISMATCH";
+        case kSceneRejectIncompleteFramebuffer: return "INCOMPLETE_FRAMEBUFFER";
         case kSceneRejectInvalidScale: return "INVALID_RENDER_SCALE";
         case kSceneRejectFsrInitialize: return "FSR_INITIALIZE_FAILED";
         case kSceneRejectTargetAllocation: return "SCENE_TARGET_ALLOCATION_FAILED";
@@ -458,12 +466,24 @@ static bool BeginSceneResolutionRedirectForRenderTarget(GLenum bindTarget,
     glGetIntegerv(GL_SAMPLES, &samples);
     glGetIntegerv(GL_SAMPLE_BUFFERS, &sampleBuffers);
 
-    if ((GLuint)drawFbo != destinationFramebuffer ||
-        samples != 0 || sampleBuffers != 0 ||
-        viewport[0] != 0 || viewport[1] != 0 ||
-        viewport[2] != width || viewport[3] != height ||
-        glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
-        RecordSceneRedirectRejection(kSceneRejectFramebufferState,
+    if ((GLuint)drawFbo != destinationFramebuffer) {
+        RecordSceneRedirectRejection(kSceneRejectDrawFboMismatch,
+            drawFbo, readFbo, viewport, width, height);
+        return false;
+    }
+    if (samples != 0 || sampleBuffers != 0) {
+        RecordSceneRedirectRejection(kSceneRejectMultisampled,
+            drawFbo, readFbo, viewport, width, height);
+        return false;
+    }
+    if (viewport[0] != 0 || viewport[1] != 0 ||
+        viewport[2] != width || viewport[3] != height) {
+        RecordSceneRedirectRejection(kSceneRejectViewportMismatch,
+            drawFbo, readFbo, viewport, width, height);
+        return false;
+    }
+    if (glCheckFramebufferStatus(GL_DRAW_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+        RecordSceneRedirectRejection(kSceneRejectIncompleteFramebuffer,
             drawFbo, readFbo, viewport, width, height);
         return false;
     }
@@ -2154,7 +2174,7 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneRedirectFsrCompleted, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectFsrFailed, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectLinearFallback, __ATOMIC_RELAXED));
-    fprintf(f,"Rejected: draw=false=%u FSR-disabled=%u already-active=%u no-context=%u no-surface=%u surface-query=%u framebuffer-state=%u invalid-scale=%u FSR-init=%u target-allocation=%u\n",
+    fprintf(f,"Rejected: draw=false=%u FSR-disabled=%u already-active=%u no-context=%u no-surface=%u surface-query=%u invalid-bind-target=%u draw-FBO-mismatch=%u multisampled=%u viewport-mismatch=%u incomplete-FBO=%u invalid-scale=%u FSR-init=%u target-allocation=%u\\n",
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectDrawFalse], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrDisabled], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectAlreadyActive], __ATOMIC_RELAXED),
@@ -2162,6 +2182,10 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectNoSurface], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectSurfaceQuery], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFramebufferState], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectDrawFboMismatch], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectMultisampled], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectViewportMismatch], __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectIncompleteFramebuffer], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectInvalidScale], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrInitialize], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectTargetAllocation], __ATOMIC_RELAXED));
