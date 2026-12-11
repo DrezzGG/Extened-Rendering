@@ -125,6 +125,14 @@ static const unsigned int kSceneBoundaryCapacity = 64;
 static SceneBoundaryEvent g_sceneBoundaryEvents[kSceneBoundaryCapacity] = {};
 static volatile unsigned int g_sceneBoundaryReserved = 0;
 static volatile unsigned int g_sceneBoundaryOverflow = 0;
+// Persist symbol-resolution and inline-hook results so a zero-event trace can
+// distinguish an inactive callback from a failed hook installation.
+static uintptr_t g_renderSceneSymbolAddress = 0;
+static uintptr_t g_tileRendererSymbolAddress = 0;
+static bool g_renderSceneHookAttempted = false;
+static bool g_renderSceneHookInstalled = false;
+static bool g_tileRendererHookAttempted = false;
+static bool g_tileRendererHookInstalled = false;
 
 static void CaptureSceneBoundarySnapshot(SceneBoundarySnapshot* snapshot)
 {
@@ -1058,12 +1066,37 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     if (cameraEndAddress) { HOOKSYM(RwOpenGLCameraEndUpdate, gameHandle, cameraEndSymbol); }
     else logger->Info("[AML FSR] _rwOpenGLCameraEndUpdate symbol absent");
 
-    // These high-level hooks are observational only. They record thread/context
-    // ownership and entry/exit GL targets without changing game rendering.
-    if (renderSceneAddress) { HOOKSYM(RenderSceneBoundary, gameHandle, renderSceneSymbol); }
-    else logger->Info("[AML FSR] RenderScene(bool) symbol absent");
-    if (tileRendererAddress) { HOOKSYM(NewTileRendererBoundary, gameHandle, tileRendererSymbol); }
-    else logger->Info("[AML FSR] NewTileRendererCB symbol absent");
+    // These high-level hooks are observational only. Record the actual
+    // inline-hook return value: HOOKSYM discards it, which made a zero-event
+    // trace ambiguous (symbol missing, hook rejected, or callback inactive).
+    g_renderSceneSymbolAddress = renderSceneAddress;
+    g_tileRendererSymbolAddress = tileRendererAddress;
+
+    if (renderSceneAddress) {
+        g_renderSceneHookAttempted = true;
+        g_renderSceneHookInstalled = aml->Hook(
+            (void*)renderSceneAddress,
+            (void*)(&HookOf_RenderSceneBoundary),
+            (void**)(&RenderSceneBoundary));
+        logger->Info("[AML FSR] RenderScene(bool) hook: %s (symbol=%p original=%p)",
+            g_renderSceneHookInstalled ? "INSTALLED" : "FAILED",
+            (void*)renderSceneAddress, (void*)RenderSceneBoundary);
+    } else {
+        logger->Info("[AML FSR] RenderScene(bool) symbol absent");
+    }
+
+    if (tileRendererAddress) {
+        g_tileRendererHookAttempted = true;
+        g_tileRendererHookInstalled = aml->Hook(
+            (void*)tileRendererAddress,
+            (void*)(&HookOf_NewTileRendererBoundary),
+            (void**)(&NewTileRendererBoundary));
+        logger->Info("[AML FSR] NewTileRendererCB hook: %s (symbol=%p original=%p)",
+            g_tileRendererHookInstalled ? "INSTALLED" : "FAILED",
+            (void*)tileRendererAddress, (void*)NewTileRendererBoundary);
+    } else {
+        logger->Info("[AML FSR] NewTileRendererCB symbol absent");
+    }
 }
 
 static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
@@ -1098,6 +1131,16 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Reserved=%u captured-capacity=%u overflow=%u (read-only; no render-target changes)\n",
         sceneReserved, sceneCaptured, __atomic_load_n(&g_sceneBoundaryOverflow, __ATOMIC_RELAXED));
     fprintf(f,"kind=1 RenderScene(bool), kind=2 NewTileRendererCB(camera,tileX,tileY)\n");
+    fprintf(f,"RenderScene symbol=%p hook-attempted=%s hook-installed=%s original=%p\\n",
+        (void*)g_renderSceneSymbolAddress,
+        g_renderSceneHookAttempted ? "YES" : "NO",
+        g_renderSceneHookInstalled ? "YES" : "NO",
+        (void*)RenderSceneBoundary);
+    fprintf(f,"NewTileRendererCB symbol=%p hook-attempted=%s hook-installed=%s original=%p\\n",
+        (void*)g_tileRendererSymbolAddress,
+        g_tileRendererHookAttempted ? "YES" : "NO",
+        g_tileRendererHookInstalled ? "YES" : "NO",
+        (void*)NewTileRendererBoundary);
     for (unsigned int i = 0; i < sceneCaptured; ++i) {
         const SceneBoundaryEvent& e = g_sceneBoundaryEvents[i];
         if (!__atomic_load_n(&e.ready, __ATOMIC_ACQUIRE)) continue;
