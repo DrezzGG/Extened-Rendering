@@ -14,7 +14,7 @@ An Android Mod Loader (AML) plugin for GTA San Andreas Android, focused on AMD F
 - OpenGL ES 3.2 target only
 - Configuration: `Configs/net.drezzamlfsr.ini`
 - Diagnostic log: `AmlFsr.log` (directly in the existing GTA SA game-specific directory)
-- Both files use AML's existing game directory from `GetAndroidDataPath()`; no separate AMLMods folder is created.
+- AML's `GetAndroidDataPath()` supplies the existing `files/` directory; the plugin resolves its parent package directory without hardcoding `Android/data` or `Android_unprotected/data` paths. No separate AMLMods folder is created.
 
 ## Versioning
 The initial release is `1.0.0`. Future versions follow semantic versioning:
