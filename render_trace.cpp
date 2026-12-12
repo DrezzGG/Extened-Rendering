@@ -753,7 +753,7 @@ struct RenderTargetInfo {
     uintptr_t auxiliary;
     bool externalDepth;
     unsigned int selectCalls;
-    unsigned int clearSelectCalls;
+    unsigned int forceSelectCalls;
     bool used;
 };
 static RenderTargetInfo g_renderTargets[64] = {};
@@ -1450,7 +1450,7 @@ static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
     __atomic_store_n(&slot.ready, sequence + 1u, __ATOMIC_RELEASE);
 }
 
-// ABI verified against the matching RenderWare SDK: Select is STATIC, with
+// ABI verified against the matching RenderWare SDK header: Select is STATIC, with
 // signature Select(RQRenderTarget* toSelect, bool force). ARM32 uses r0=target,
 // r1=force; there is no implicit this pointer.
 SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
@@ -2171,7 +2171,7 @@ void AppendRenderTraceDiagnostic()
         if (__atomic_load_n(&slot.ready, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
         const RenderTargetSelectContextEvent e = slot;
         if (__atomic_load_n(&slot.ready, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
-        fprintf(f,"  #%u target=%p previous=%p clear=%s\n", sequence + 1u,
+        fprintf(f,"  #%u target=%p previous=%p force=%s\n", sequence + 1u,
             (void*)e.selectedTarget, (void*)e.previousTarget, e.force ? "YES" : "NO");
         fprintf(f,"    ENTRY tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\n",
             e.entry.threadId, (void*)e.entry.context, (void*)e.entry.surface,
