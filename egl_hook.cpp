@@ -64,6 +64,7 @@ static bool g_contextProbeDone = false;
 static EGLContext g_lastObservedContext = EGL_NO_CONTEXT;
 static EGLContext g_pendingDestroyedContext = EGL_NO_CONTEXT;
 static bool g_renderTraceInstalled = false;
+static const unsigned int kRenderTraceCaptureFrames = 450;
 static unsigned int g_presentedFrames = 0;
 static bool g_traceSnapshotWritten = false;
 static bool g_fsrSelfTestDone = false;
@@ -509,12 +510,12 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
-        // Capture a complete gameplay trace after 1500 successful presents.
-        // The previous 9000-present threshold made this diagnostic take too long
-        // and often left the EGL-boundary ring buffer without a final snapshot.
-        if (g_presentedFrames == 1500)
+        // Capture a bounded gameplay window, then disable expensive diagnostics.
+        // 450 presents retains several hundred completed FSR frames while
+        // reducing the startup period spent in per-draw instrumentation.
+        if (g_presentedFrames == kRenderTraceCaptureFrames)
             AppendRenderTraceProgressDiagnostic();
-        if (g_presentedFrames >= 1500 && !g_traceSnapshotWritten)
+        if (g_presentedFrames >= kRenderTraceCaptureFrames && !g_traceSnapshotWritten)
         {
             AppendRenderTraceDiagnostic();
             AppendPresentationBoundaryDiagnostic();
