@@ -2182,7 +2182,7 @@ void AppendRenderTraceDiagnostic()
             e.exit.hasContext ? "YES" : "NO", e.exit.drawFbo,
             e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
     }
-    fprintf(f,"RQRenderTarget selected(target)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetForce ? "YES" : "NO");
+    fprintf(f,"RQRenderTarget selected(target)=%p current=%p force=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetForce ? "YES" : "NO");
     RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
     if (selectedTargetInfo) {
         fprintf(f,"Selected RQRenderTarget MATCHED factory record: size=%ux%u colorType=%d %s=%p\n",
