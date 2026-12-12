@@ -260,6 +260,18 @@ enum SceneRedirectRejectReason {
     kSceneRejectCount
 };
 static volatile unsigned int g_sceneRedirectAttempts = 0;
+// Device trace identified GTA's repeated default-backbuffer bind at this exact
+// libGTASA callsite. It is a guarded fallback when RenderWare target metadata
+// is absent; every attempt still passes the normal EGL/viewport/FBO checks.
+static volatile unsigned int g_defaultBackbufferBindChecks = 0;
+static volatile unsigned int g_defaultBackbufferBindMatches = 0;
+static volatile unsigned int g_defaultBackbufferBeginAttempts = 0;
+static volatile unsigned int g_defaultBackbufferBeginSuccess = 0;
+static volatile unsigned int g_defaultBackbufferBeginRejected = 0;
+static uintptr_t g_defaultBackbufferLastCallsiteOffset = 0;
+static GLint g_defaultBackbufferLastViewport[4] = {};
+static EGLint g_defaultBackbufferLastSurfaceWidth = 0;
+static EGLint g_defaultBackbufferLastSurfaceHeight = 0;
 static volatile unsigned int g_sceneRedirectRejects[kSceneRejectCount] = {};
 static volatile unsigned int g_sceneRedirectActivated = 0;
 static volatile unsigned int g_sceneRedirectFsrCompleted = 0;
@@ -1282,6 +1294,20 @@ static bool IsMatchingRenderWareSceneFramebuffer(
     return colorMatches && depthMatches;
 }
 
+static bool IsKnownGameBackbufferBindCallsite(uintptr_t caller)
+{
+    Dl_info info = {};
+    if (!caller || dladdr((void*)caller, &info) == 0 ||
+        !info.dli_fname || !info.dli_fbase)
+        return false;
+    const char* module = strrchr(info.dli_fname, '/');
+    module = module ? module + 1 : info.dli_fname;
+    if (strcmp(module, "libGTASA.so") != 0) return false;
+    const uintptr_t offset = caller - (uintptr_t)info.dli_fbase;
+    g_defaultBackbufferLastCallsiteOffset = offset;
+    return offset == 0x1D0FAF;
+}
+
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
     if (g_sceneInternalGl) { GlBindFramebuffer(target, framebuffer); return; }
@@ -1317,6 +1343,42 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
           currentContext == g_sceneCandidateContext));
 
     GlBindFramebuffer(target, framebuffer);
+
+    // The device trace shows gameplay draws directly into EGL's default
+    // framebuffer: 1,158 camera-associated draws used FBO 0, and the game
+    // rebinds FBO 0 from libGTASA.so+0x1D0FAF once per frame. RenderWare target
+    // selection is null on this binary, so use this verified callsite only as
+    // a guarded fallback. Begin performs EGL, viewport, sample and FBO checks.
+    if (!g_sceneRedirectActive && affectsDraw && target == GL_FRAMEBUFFER &&
+        framebuffer == 0 && IsKnownGameBackbufferBindCallsite(caller)) {
+        __sync_fetch_and_add(&g_defaultBackbufferBindChecks, 1u);
+        EGLDisplay display = eglGetCurrentDisplay();
+        EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+        EGLint surfaceWidth = 0, surfaceHeight = 0;
+        GLint viewport[4] = {};
+        glGetIntegerv(GL_VIEWPORT, viewport);
+        const bool surfaceValid = display != EGL_NO_DISPLAY &&
+            surface != EGL_NO_SURFACE &&
+            eglQuerySurface(display, surface, EGL_WIDTH, &surfaceWidth) &&
+            eglQuerySurface(display, surface, EGL_HEIGHT, &surfaceHeight) &&
+            surfaceWidth > 0 && surfaceHeight > 0;
+        memcpy(g_defaultBackbufferLastViewport, viewport, sizeof(viewport));
+        g_defaultBackbufferLastSurfaceWidth = surfaceWidth;
+        g_defaultBackbufferLastSurfaceHeight = surfaceHeight;
+        if (surfaceValid && viewport[0] == 0 && viewport[1] == 0 &&
+            viewport[2] == surfaceWidth && viewport[3] == surfaceHeight) {
+            __sync_fetch_and_add(&g_defaultBackbufferBindMatches, 1u);
+            __sync_fetch_and_add(&g_defaultBackbufferBeginAttempts, 1u);
+            if (BeginSceneResolutionRedirectForRenderTarget(
+                    target, 0, (int)surfaceWidth, (int)surfaceHeight)) {
+                __sync_fetch_and_add(&g_defaultBackbufferBeginSuccess, 1u);
+            } else {
+                __sync_fetch_and_add(&g_defaultBackbufferBeginRejected, 1u);
+            }
+        } else {
+            __sync_fetch_and_add(&g_defaultBackbufferBeginRejected, 1u);
+        }
+    }
 
     if (candidateBind && !g_sceneRedirectActive) {
         GLint actualDrawFbo = -1;
@@ -2456,7 +2518,19 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR preset: %s (%d)\n", GetFSRPresetName(GetFSRPreset()), GetFSRPreset());
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
-    fprintf(f,"RenderWare target-based scene redirect: ENABLED (experimental; validated-target gate + native fallback)\n");
+    fprintf(f,"Scene redirect: ENABLED (validated RenderWare target + verified GTA backbuffer callsite; native fallback)\\n");
+    fprintf(f,"[Verified Default Backbuffer Redirect Trigger]\\n");
+    fprintf(f,"callsite=libGTASA.so+0x1D0FAF checks=%u matches=%u begin-attempts=%u begin-success=%u rejected=%u\\n",
+        __atomic_load_n(&g_defaultBackbufferBindChecks, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_defaultBackbufferBindMatches, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_defaultBackbufferBeginAttempts, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_defaultBackbufferBeginSuccess, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_defaultBackbufferBeginRejected, __ATOMIC_RELAXED));
+    fprintf(f,"last offset=0x%lX viewport=%d,%d %dx%d surface=%dx%d\\n",
+        (unsigned long)g_defaultBackbufferLastCallsiteOffset,
+        g_defaultBackbufferLastViewport[0], g_defaultBackbufferLastViewport[1],
+        g_defaultBackbufferLastViewport[2], g_defaultBackbufferLastViewport[3],
+        g_defaultBackbufferLastSurfaceWidth, g_defaultBackbufferLastSurfaceHeight);
     fprintf(f,"Selected RenderWare candidate: object=%p FBO=%u context=%p\n",
         (void*)g_sceneCandidateRwTarget, g_sceneCandidateFbo, (void*)g_sceneCandidateContext);
     fprintf(f,"Private scene target: FBO=%u colorTexture=%u depthRenderbuffer=%u size=%dx%d low=%dx%d\n",
