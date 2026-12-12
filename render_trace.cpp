@@ -579,59 +579,6 @@ static void EndSceneResolutionRedirect()
     frame.active = false;
 }
 
-// Camera begin/end callbacks are not on the EGL render thread on this device.
-// Bridge only the logical camera-active flag across threads; all GL work stays
-// on the thread currently executing the game's GLES commands.
-static bool IsGlobalCameraActive()
-{
-    return __atomic_load_n(&g_activeCamera, __ATOMIC_ACQUIRE) != 0;
-}
-
-static void FinishPendingCameraSceneRedirect()
-{
-    if (!g_sceneRedirectActive ||
-        !__atomic_exchange_n(&g_cameraEndPending, 0u, __ATOMIC_ACQ_REL))
-        return;
-    EndSceneResolutionRedirect();
-    __sync_fetch_and_add(&g_cameraRedirectEnds, 1u);
-}
-
-static bool TryBeginSceneResolutionRedirectFromCamera()
-{
-    if (g_sceneInternalGl || g_sceneRedirectActive || !IsGlobalCameraActive())
-        return false;
-
-    const EGLContext context = eglGetCurrentContext();
-    const EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
-    if (context == EGL_NO_CONTEXT || surface == EGL_NO_SURFACE)
-        return false;
-
-    GLint drawFbo = -1, viewport[4] = {};
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
-    glGetIntegerv(GL_VIEWPORT, viewport);
-    if (drawFbo != 0 || viewport[0] != 0 || viewport[1] != 0 ||
-        viewport[2] <= 0 || viewport[3] <= 0)
-        return false;
-
-    EGLint surfaceWidth = 0, surfaceHeight = 0;
-    EGLDisplay display = eglGetCurrentDisplay();
-    if (display == EGL_NO_DISPLAY ||
-        !eglQuerySurface(display, surface, EGL_WIDTH, &surfaceWidth) ||
-        !eglQuerySurface(display, surface, EGL_HEIGHT, &surfaceHeight) ||
-        surfaceWidth <= 0 || surfaceHeight <= 0 ||
-        viewport[2] != surfaceWidth || viewport[3] != surfaceHeight)
-        return false;
-
-    const bool started = BeginSceneResolutionRedirectForRenderTarget(
-        GL_FRAMEBUFFER, 0, surfaceWidth, surfaceHeight);
-    if (started) {
-        __sync_fetch_and_add(&g_cameraRedirectStarts, 1u);
-        logger->Info("[AML FSR] Cross-thread camera scene redirect started on EGL render thread");
-    }
-    return started;
-}
-
-
 void AbandonRenderTraceContext(EGLContext context)
 {
     if (context == EGL_NO_CONTEXT) return;
@@ -905,6 +852,60 @@ static unsigned int g_cameraCrossThreadDraws = 0;
 static unsigned int g_cameraCrossThreadFirstTid = 0;
 static unsigned int g_cameraCrossThreadLastTid = 0;
 static uintptr_t g_cameraCrossThreadLastCamera = 0;
+
+// Camera begin/end callbacks are not on the EGL render thread on this device.
+// Bridge only the logical camera-active flag across threads; all GL work stays
+// on the thread currently executing the game's GLES commands.
+static bool IsGlobalCameraActive()
+{
+    return __atomic_load_n(&g_activeCamera, __ATOMIC_ACQUIRE) != 0;
+}
+
+static void FinishPendingCameraSceneRedirect()
+{
+    if (!__atomic_exchange_n(&g_cameraEndPending, 0u, __ATOMIC_ACQ_REL))
+        return;
+    if (g_sceneRedirectActive) {
+        EndSceneResolutionRedirect();
+        __sync_fetch_and_add(&g_cameraRedirectEnds, 1u);
+    }
+}
+
+static bool TryBeginSceneResolutionRedirectFromCamera()
+{
+    if (g_sceneInternalGl || g_sceneRedirectActive || !IsGlobalCameraActive())
+        return false;
+
+    const EGLContext context = eglGetCurrentContext();
+    const EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+    if (context == EGL_NO_CONTEXT || surface == EGL_NO_SURFACE)
+        return false;
+
+    GLint drawFbo = -1, viewport[4] = {};
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    if (drawFbo != 0 || viewport[0] != 0 || viewport[1] != 0 ||
+        viewport[2] <= 0 || viewport[3] <= 0)
+        return false;
+
+    EGLint surfaceWidth = 0, surfaceHeight = 0;
+    EGLDisplay display = eglGetCurrentDisplay();
+    if (display == EGL_NO_DISPLAY ||
+        !eglQuerySurface(display, surface, EGL_WIDTH, &surfaceWidth) ||
+        !eglQuerySurface(display, surface, EGL_HEIGHT, &surfaceHeight) ||
+        surfaceWidth <= 0 || surfaceHeight <= 0 ||
+        viewport[2] != surfaceWidth || viewport[3] != surfaceHeight)
+        return false;
+
+    const bool started = BeginSceneResolutionRedirectForRenderTarget(
+        GL_FRAMEBUFFER, 0, surfaceWidth, surfaceHeight);
+    if (started) {
+        __sync_fetch_and_add(&g_cameraRedirectStarts, 1u);
+        logger->Info("[AML FSR] Cross-thread camera scene redirect started on EGL render thread");
+    }
+    return started;
+}
+
 // Cross-thread camera bridge: camera callbacks run on a worker thread while
 // GLES commands execute on the EGL render thread. Redirection is started and
 // completed only from the thread that owns the current EGL context.
@@ -1198,6 +1199,7 @@ static bool IsMatchingRenderWareSceneFramebuffer(
 SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 {
     if (g_sceneInternalGl) { GlBindFramebuffer(target, framebuffer); return; }
+    FinishPendingCameraSceneRedirect();
 
     const uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     const bool affectsDraw = target == GL_FRAMEBUFFER || target == GL_DRAW_FRAMEBUFFER;
@@ -1755,7 +1757,6 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
 SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
 {
     int result = RwOpenGLCameraBeginUpdate(self, camera, flags);
-    __atomic_store_n(&g_cameraEndPending, 0u, __ATOMIC_RELEASE);
     __atomic_store_n(&g_activeCamera, (uintptr_t)camera, __ATOMIC_RELEASE);
     g_threadActiveCamera = (uintptr_t)camera;
     if (!g_captureRenderDiagnostics) return result;
