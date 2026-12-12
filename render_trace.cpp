@@ -2607,7 +2607,10 @@ void AppendRenderTraceDiagnostic()
     const unsigned int dispatchCaptured = dispatchTotal < kRenderQueueDispatchCapacity ? dispatchTotal : kRenderQueueDispatchCapacity;
     fprintf(f,"\n[RenderQueue Command Dispatch Timeline]\n");
     fprintf(f,"ProcessCommand symbol=%p hook-attempted=%s hook-installed=%s captured=%u total-recorded=%u capacity=%u\n",
-        (void*)g_renderQueueProcessCommandSymbolAddress,\n        g_renderQueueProcessCommandHookAttempted ? "YES" : "NO",\n        g_renderQueueProcessCommandHookInstalled ? "YES" : "NO",\n        dispatchCaptured, dispatchTotal, kRenderQueueDispatchCapacity);
+        (void*)g_renderQueueProcessCommandSymbolAddress,
+        g_renderQueueProcessCommandHookAttempted ? "YES" : "NO",
+        g_renderQueueProcessCommandHookInstalled ? "YES" : "NO",
+        dispatchCaptured, dispatchTotal, kRenderQueueDispatchCapacity);
     fprintf(f,"Command counts by ID (ID/name/count):\n");
     for (unsigned int id = 0; id < 50; ++id) {
         const unsigned int count = __atomic_load_n(&g_renderQueueCommandCounts[id], __ATOMIC_RELAXED);
