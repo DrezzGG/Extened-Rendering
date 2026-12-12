@@ -1387,7 +1387,7 @@ SDECL_HOOK(void, GlClear, GLbitfield mask)
     if (!g_captureRenderDiagnostics) { GlClear(mask); return; }
     GlClear(mask);
     ++g_clearCalls;
-    if (g_activeCamera) {
+    if (g_threadActiveCamera) {
         ++g_cameraClearCalls;
         if (g_threadActiveCameraSession) ++g_threadActiveCameraSession->lastClears;
     }
