@@ -656,7 +656,7 @@ static RenderEvent g_renderEvents[kRenderEventCapacity] = {};
 static unsigned int g_renderEventHead = 0, g_renderEventCount = 0;
 static unsigned long long g_renderEventTotal = 0;
 static unsigned int g_renderEventOverwritten = 0;
-static unsigned int g_renderFrameEpoch = 0;
+static volatile unsigned int g_renderFrameEpoch = 0;
 static unsigned int g_frameDrawSampleBudget = 0;
 static const bool kEnableSceneRedirectForDiagnosticBuild = false;
 static void GetCurrentThreadName(char name[16]) { if (!name) return; memset(name, 0, 16); prctl(PR_GET_NAME, name, 0, 0, 0); }
@@ -727,7 +727,7 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
 
     RenderEvent& e = g_renderEvents[g_renderEventHead];
     memset(&e, 0, sizeof(e));
-    e.frameEpoch = g_renderFrameEpoch; GetCurrentThreadName(e.threadName);
+    e.frameEpoch = __atomic_load_n(&g_renderFrameEpoch, __ATOMIC_ACQUIRE); GetCurrentThreadName(e.threadName);
     if (info.dli_fbase) e.moduleOffset = caller - (uintptr_t)info.dli_fbase;
     e.eglContext = (uintptr_t)eglGetCurrentContext();
     e.eglSurface = (uintptr_t)eglGetCurrentSurface(EGL_DRAW);
@@ -783,8 +783,9 @@ static const unsigned int kRenderQueueCommandEventCapacity=256;
 static RenderQueueCommandEvent g_renderQueueCommandEvents[kRenderQueueCommandEventCapacity]={};
 static volatile unsigned int g_renderQueueCommandEventReserved=0;
 static void RecordRenderQueueCommandEvent(unsigned int type,uintptr_t target,uintptr_t caller){
+ if(!g_captureRenderDiagnostics)return;
  const unsigned int seq=__sync_fetch_and_add(&g_renderQueueCommandEventReserved,1u);RenderQueueCommandEvent& e=g_renderQueueCommandEvents[seq%kRenderQueueCommandEventCapacity];
- __atomic_store_n(&e.ready,0u,__ATOMIC_RELAXED);e.sequence=seq;e.eventType=type;e.frameEpoch=g_renderFrameEpoch;e.threadId=(unsigned int)syscall(__NR_gettid);e.timestampNs=GetMonotonicTimestampNs();e.target=target;
+ __atomic_store_n(&e.ready,0u,__ATOMIC_RELAXED);e.sequence=seq;e.eventType=type;e.frameEpoch=__atomic_load_n(&g_renderFrameEpoch,__ATOMIC_ACQUIRE);e.threadId=(unsigned int)syscall(__NR_gettid);e.timestampNs=GetMonotonicTimestampNs();e.target=target;
  e.context=(uintptr_t)eglGetCurrentContext();e.surface=(uintptr_t)eglGetCurrentSurface(EGL_DRAW);GetCurrentThreadName(e.threadName);Dl_info di={};e.callerOffset=0;
  if(caller&&dladdr((void*)caller,&di)!=0&&di.dli_fbase)e.callerOffset=caller-(uintptr_t)di.dli_fbase;__atomic_store_n(&e.ready,seq+1u,__ATOMIC_RELEASE);
 }
@@ -2309,7 +2310,7 @@ static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
 }
 
 void RenderTraceOnSwapBegin(EGLDisplay display,EGLSurface surface){(void)display;if(!g_captureRenderDiagnostics)return;g_frameDrawSampleBudget=24;RenderEvent& e=g_renderEvents[g_renderEventHead];memset(&e,0,sizeof(e));e.frameEpoch=g_renderFrameEpoch;GetCurrentThreadName(e.threadName);e.eglContext=(uintptr_t)eglGetCurrentContext();e.eglSurface=(uintptr_t)surface;e.threadId=(unsigned int)syscall(__NR_gettid);e.timestampNs=GetMonotonicTimestampNs();e.fbo=g_currentDrawFbo;e.program=g_currentProgram;memcpy(e.viewport,g_currentViewport,sizeof(e.viewport));e.eventType=5;g_renderEventHead=(g_renderEventHead+1)%kRenderEventCapacity;++g_renderEventTotal;if(g_renderEventCount<kRenderEventCapacity)++g_renderEventCount;else ++g_renderEventOverwritten;}
-void RenderTraceOnSwapEnd(bool success){if(success)++g_renderFrameEpoch;}
+void RenderTraceOnSwapEnd(bool success){if(success)__atomic_add_fetch(&g_renderFrameEpoch,1u,__ATOMIC_ACQ_REL);}
 
 void AppendRenderTraceDiagnostic()
 {
