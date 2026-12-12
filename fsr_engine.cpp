@@ -273,7 +273,9 @@ bool FSR_Initialize()
 // failure into a generic FBO/GL error message.
 bool FSR_RunSelfTest()
 {
-    if (!g_initialized && !FSR_Initialize()) return false;
+    // Revalidate the active EGL context even when a previous context left the
+    // global initialized flag set. GL program names are context-local.
+    if (!FSR_Initialize()) return false;
 
     const int inW = 32, inH = 32, outW = 64, outH = 64;
     GLubyte pixels[inW * inH * 4];
@@ -441,7 +443,9 @@ void FSR_AbandonContext(EGLContext context)
 bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
                  GLuint destinationFramebuffer, int outputWidth, int outputHeight)
 {
-    if (!g_initialized && !FSR_Initialize()) return false;
+    // FSR_Initialize is cheap for the owning context and rebuilds safely when
+    // a new EGL context becomes current; never carry stale GL names forward.
+    if (!FSR_Initialize()) return false;
     const EGLContext processContext = eglGetCurrentContext();
     if (processContext == EGL_NO_CONTEXT || processContext != g_initializedContext) {
         char contextMessage[192] = {};
