@@ -14,6 +14,9 @@
 #include "renderer_config.h"
 #include "fsr_engine.h"
 
+// Passive E0-E1 diagnostic builds must never redirect the game's framebuffer.
+static const bool kEnableSceneRedirectForDiagnosticBuild = false;
+
 #ifndef AML_FSR_BUILD_ID
 #define AML_FSR_BUILD_ID "UNKNOWN_BUILD"
 #endif
@@ -658,7 +661,6 @@ static unsigned long long g_renderEventTotal = 0;
 static unsigned int g_renderEventOverwritten = 0;
 static volatile unsigned int g_renderFrameEpoch = 0;
 static unsigned int g_frameDrawSampleBudget = 0;
-static const bool kEnableSceneRedirectForDiagnosticBuild = false;
 static void GetCurrentThreadName(char name[16]) { if (!name) return; memset(name, 0, 16); prctl(PR_GET_NAME, name, 0, 0, 0); }
 static unsigned long long GetMonotonicTimestampNs() { struct timespec ts = {}; if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0; return (unsigned long long)ts.tv_sec * 1000000000ULL + (unsigned long long)ts.tv_nsec; }
 
