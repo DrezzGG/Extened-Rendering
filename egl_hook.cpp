@@ -5,6 +5,9 @@
 #include <cstring>
 #include <cstdio>
 #include <cerrno>
+#include <sys/prctl.h>
+#include <sys/syscall.h>
+#include <unistd.h>
 #include "renderer_config.h"
 #include "fsr_engine.h"
 #include "render_trace.h"
@@ -358,6 +361,8 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
     EGLDisplay display, EGLSurface draw, EGLSurface read, EGLContext context)
 {
     EGLBoolean result = EglMakeCurrent(display, draw, read, context);
+    char threadName[16]={};prctl(PR_GET_NAME,threadName,0,0,0);
+    logger->Info("[AML FSR] EGL makeCurrent tid=%u thread=%s result=%s requestedContext=%p draw=%p read=%p currentContext=%p",(unsigned int)syscall(__NR_gettid),threadName,result==EGL_TRUE?"SUCCESS":"FAILED",(void*)context,(void*)draw,(void*)read,(void*)eglGetCurrentContext());
     if (result == EGL_TRUE && g_pendingDestroyedContext != EGL_NO_CONTEXT &&
         context != g_pendingDestroyedContext)
     {
@@ -511,7 +516,9 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
         else if (logger) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: live probe results");
     }
 
+    if(captureBoundary)RenderTraceOnSwapBegin(display,surface);
     EGLBoolean result = EglSwapBuffers(display, surface);
+    if(captureBoundary)RenderTraceOnSwapEnd(result==EGL_TRUE);
     if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
