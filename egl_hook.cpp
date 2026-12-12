@@ -381,7 +381,7 @@ SDECL_HOOK(EGLBoolean, EglMakeCurrent,
         snprintf(g_fsrSelfTestDetails, sizeof(g_fsrSelfTestDetails), "NOT RUN");
         // Keep the render-trace present counter and one-shot snapshot state
         // across EGL context switches. GTA may move between a bootstrap context
-        // and its game context; resetting here can prevent the 900-present
+        // and its game context; resetting here can prevent the bounded
         // diagnostic snapshot from ever being reached.
         g_liveFrameProbeAttempted = false;
         g_liveFrameProbePassed = false;
