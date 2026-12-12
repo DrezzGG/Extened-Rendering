@@ -1568,7 +1568,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
         if (!camera.firstRwTarget) camera.firstRwTarget = (uintptr_t)target;
         camera.lastRwTarget = (uintptr_t)target;
     }
-    for (unsigned int i = 0; i < 64; ++i) {
+    for (unsigned int i = 0; i < kRenderTargetCapacity; ++i) {
         RenderTargetInfo& info = g_renderTargets[i];
         if (info.used && info.object == (uintptr_t)target) {
             ++info.selectCalls;
