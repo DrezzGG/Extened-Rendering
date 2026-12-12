@@ -1424,7 +1424,7 @@ struct RenderTargetSelectContextEvent {
     unsigned int ready;
     uintptr_t selectedTarget;
     uintptr_t previousTarget;
-    bool clear;
+    bool force;
     SceneBoundarySnapshot entry, exit;
 };
 static const unsigned int kRenderTargetSelectContextCapacity = 256;
@@ -1450,10 +1450,10 @@ static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
     __atomic_store_n(&slot.ready, sequence + 1u, __ATOMIC_RELEASE);
 }
 
-// ABI: RQRenderTarget::Select is a C++ member function with signature
-// Select(RQRenderTarget* target, bool clear). On ARM32, r0 is the implicit
-// this pointer, r1 is target, and r2 is clear.
-SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
+// ABI verified against the matching RenderWare SDK: Select is STATIC, with
+// signature Select(RQRenderTarget* toSelect, bool force). ARM32 uses r0=target,
+// r1=force; there is no implicit this pointer.
+SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
 {
     const uintptr_t previousTarget = g_currentRwTarget;
     const uintptr_t previousInProgress = g_rqSelectInProgressTarget;
@@ -1479,12 +1479,12 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
     SceneBoundarySnapshot selectEntry = {};
     SceneBoundarySnapshot selectExit = {};
     if (captureContext) CaptureSceneBoundarySnapshot(&selectEntry);
-    RqRenderTargetSelect(self, target, clear);
+    RqRenderTargetSelect(target, force);
     g_rqSelectInProgressTarget = previousInProgress;
     if (captureContext) {
         CaptureSceneBoundarySnapshot(&selectExit);
         SaveRenderTargetSelectContextEvent((uintptr_t)target, previousTarget,
-            clear, selectEntry, selectExit);
+            force, selectEntry, selectExit);
     }
     ++g_rqSelectCalls;
     if (g_rqSelectCalls == 1) {
@@ -1517,7 +1517,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
         empty->caller = caller;
         empty->offset = offset;
         empty->target = (uintptr_t)target;
-        empty->clear = clear;
+        empty->force = force;
         empty->calls = 1;
         snprintf(empty->module, sizeof(empty->module), "%s", module);
     }
@@ -1525,7 +1525,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
     // A null target is a valid deselection path; it is not automatically an ABI error.
     g_lastRwTargetSelected = (uintptr_t)target;
     g_currentRwTarget = (uintptr_t)target;
-    g_lastRwTargetClear = clear;
+    g_lastRwTargetForce = force;
     if (g_activeCameraSession) {
         CameraSessionInfo& camera = *g_activeCameraSession;
         ++camera.rwTargetSelects;
@@ -1536,7 +1536,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
         RenderTargetInfo& info = g_renderTargets[i];
         if (info.used && info.object == (uintptr_t)target) {
             ++info.selectCalls;
-            if (clear) ++info.clearSelectCalls;
+            if (force) ++info.clearSelectCalls;
             break;
         }
     }
@@ -2147,9 +2147,9 @@ void AppendRenderTraceDiagnostic()
     for (unsigned int i = 0; i < 32; ++i) {
         const RqSelectCallsiteInfo& entry = g_rqSelectCallsites[i];
         if (!entry.used) continue;
-        fprintf(f,"  %s+0x%lx target=%p clear=%s calls=%u\n",
+        fprintf(f,"  %s+0x%lx target=%p force=%s calls=%u\n",
             entry.module, (unsigned long)entry.offset, (void*)entry.target,
-            entry.clear ? "YES" : "NO", entry.calls);
+            entry.force ? "YES" : "NO", entry.calls);
     }
     fprintf(f,"RQRenderTarget::Viewport calls: %u last=%d,%d %ux%u\n", g_rqViewportCalls, g_rqLastViewportX, g_rqLastViewportY, g_rqLastViewportW, g_rqLastViewportH);
     const unsigned int totalSelectEvents =
@@ -2182,7 +2182,7 @@ void AppendRenderTraceDiagnostic()
             e.exit.hasContext ? "YES" : "NO", e.exit.drawFbo,
             e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
     }
-    fprintf(f,"RQRenderTarget selected(target)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetClear ? "YES" : "NO");
+    fprintf(f,"RQRenderTarget selected(target)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetForce ? "YES" : "NO");
     RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
     if (selectedTargetInfo) {
         fprintf(f,"Selected RQRenderTarget MATCHED factory record: size=%ux%u colorType=%d %s=%p\n",
