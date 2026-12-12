@@ -64,7 +64,7 @@ static bool g_contextProbeDone = false;
 static EGLContext g_lastObservedContext = EGL_NO_CONTEXT;
 static EGLContext g_pendingDestroyedContext = EGL_NO_CONTEXT;
 static bool g_renderTraceInstalled = false;
-static const unsigned int kRenderTraceCaptureFrames = 450;
+static const unsigned int kRenderTraceCaptureFrames = 180;
 static unsigned int g_presentedFrames = 0;
 static bool g_traceSnapshotWritten = false;
 static bool g_fsrSelfTestDone = false;
@@ -478,7 +478,12 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     // finish EASU+RCAS before the EGL surface is swapped.
     EndSceneResolutionRedirectAtFrameBoundary();
     const bool captureBoundary = g_renderTraceInstalled && !g_traceSnapshotWritten;
-    if (captureBoundary)
+    // The final diagnostic needs the newest pre-swap state, not 180 identical
+    // per-frame probes. Capture only on the frame expected to finish the window;
+    // if eglSwapBuffers fails, the next attempt captures again.
+    const bool capturePresentationSnapshot = captureBoundary &&
+        (g_presentedFrames + 1 >= kRenderTraceCaptureFrames);
+    if (capturePresentationSnapshot)
         CapturePresentationBoundary(display, surface);
 
     if (false && !g_liveFrameProbeAttempted && g_fsrSelfTestPassed &&
@@ -510,9 +515,9 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (result == EGL_TRUE && captureBoundary)
     {
         ++g_presentedFrames;
-        // Capture a bounded gameplay window, then disable expensive diagnostics.
-        // 450 presents retains several hundred completed FSR frames while
-        // reducing the startup period spent in per-draw instrumentation.
+        // Capture a shorter gameplay window, then disable expensive diagnostics.
+        // 180 successful presents are enough to reveal persistent target-selection
+        // behavior while reducing the time spent in per-draw instrumentation.
         if (g_presentedFrames == kRenderTraceCaptureFrames)
             AppendRenderTraceProgressDiagnostic();
         if (g_presentedFrames >= kRenderTraceCaptureFrames && !g_traceSnapshotWritten)
