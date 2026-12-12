@@ -491,8 +491,8 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (capturePresentationSnapshot)
         CapturePresentationBoundary(display, surface);
 
-    if (false && !g_liveFrameProbeAttempted && g_fsrSelfTestPassed &&
-        g_presentedFrames >= 300)
+    if (!g_liveFrameProbeAttempted && g_fsrSelfTestPassed &&
+        g_presentedFrames >= (kRenderTraceCaptureFrames - 1))
     {
         g_liveFrameProbeAttempted = true;
         g_liveFrameProbePassed = RunLiveFrameProbe(display, surface);
