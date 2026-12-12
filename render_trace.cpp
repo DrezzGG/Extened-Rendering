@@ -744,7 +744,7 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
 }
 
 static uintptr_t g_lastRwTargetSelected = 0;
-static bool g_lastRwTargetClear = false;
+static bool g_lastRwTargetForce = false;
 
 struct RenderTargetInfo {
     uintptr_t object;
@@ -841,13 +841,13 @@ static void CaptureCameraBoundarySnapshot(CameraBoundarySnapshot* snapshot,
 }
 
 static unsigned int g_rqSelectCalls = 0;
-static unsigned int g_rqSelectNullThisCalls = 0, g_rqSelectNonNullThisCalls = 0;
+static unsigned int g_rqSelectNullTargetCalls = 0, g_rqSelectNonNullTargetCalls = 0;
 static uintptr_t g_rqSelectFirstTarget = 0;
-static bool g_rqSelectFirstClear = false;
+static bool g_rqSelectFirstForce = false;
 struct RqSelectCallsiteInfo {
     uintptr_t caller, offset, target;
     char module[64];
-    bool clear, used;
+    bool force, used;
     unsigned int calls;
 };
 static RqSelectCallsiteInfo g_rqSelectCallsites[32] = {};
@@ -1435,7 +1435,7 @@ static volatile unsigned int g_renderTargetSelectContextReserved = 0;
 // eglSwapBuffers writes the snapshot after gameplay; a ring buffer ensures
 // the recorded EGL/FBO boundary data still represents that later window.
 static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
-    uintptr_t previousTarget, bool clear,
+    uintptr_t previousTarget, bool force,
     const SceneBoundarySnapshot& entry, const SceneBoundarySnapshot& exit)
 {
     const unsigned int sequence = __sync_fetch_and_add(&g_renderTargetSelectContextReserved, 1u);
@@ -1444,7 +1444,7 @@ static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
     __atomic_store_n(&slot.ready, 0u, __ATOMIC_RELAXED);
     slot.selectedTarget = selectedTarget;
     slot.previousTarget = previousTarget;
-    slot.clear = clear;
+    slot.force = force;
     slot.entry = entry;
     slot.exit = exit;
     __atomic_store_n(&slot.ready, sequence + 1u, __ATOMIC_RELEASE);
@@ -1467,11 +1467,11 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
     }
     g_rqSelectInProgressTarget = (uintptr_t)target;
     if (!g_captureRenderDiagnostics) {
-        RqRenderTargetSelect(self, target, clear);
+        RqRenderTargetSelect(target, force);
         g_rqSelectInProgressTarget = previousInProgress;
         g_lastRwTargetSelected = (uintptr_t)target;
         g_currentRwTarget = (uintptr_t)target;
-        g_lastRwTargetClear = clear;
+        g_lastRwTargetForce = force;
         return;
     }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
@@ -1489,10 +1489,10 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
     ++g_rqSelectCalls;
     if (g_rqSelectCalls == 1) {
         g_rqSelectFirstTarget = (uintptr_t)target;
-        g_rqSelectFirstClear = clear;
+        g_rqSelectFirstForce = force;
     }
-    if (target) ++g_rqSelectNonNullThisCalls;
-    else ++g_rqSelectNullThisCalls;
+    if (target) ++g_rqSelectNonNullTargetCalls;
+    else ++g_rqSelectNullTargetCalls;
 
     Dl_info callerInfo = {};
     const char* module = "unknown";
@@ -1505,7 +1505,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
     RqSelectCallsiteInfo* empty = NULL;
     for (unsigned int i = 0; i < 32; ++i) {
         RqSelectCallsiteInfo& entry = g_rqSelectCallsites[i];
-        if (entry.used && entry.caller == caller && entry.target == (uintptr_t)target && entry.clear == clear) {
+        if (entry.used && entry.caller == caller && entry.target == (uintptr_t)target && entry.force == force) {
             ++entry.calls;
             empty = NULL;
             break;
@@ -2140,10 +2140,10 @@ void AppendRenderTraceDiagnostic()
             e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
     }
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
-    fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-clear=%s)\n",
+    fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-force=%s)\n",
         g_rqSelectCalls, g_rqSelectNullThisCalls, g_rqSelectNonNullThisCalls,
-        (void*)g_rqSelectFirstTarget, g_rqSelectFirstClear ? "YES" : "NO");
-    fprintf(f,"RQRenderTarget::Select callsites (module+offset, target, clear, calls):\n");
+        (void*)g_rqSelectFirstTarget, g_rqSelectFirstForce ? "YES" : "NO");
+    fprintf(f,"RQRenderTarget::Select callsites (module+offset, target, force, calls):\n");
     for (unsigned int i = 0; i < 32; ++i) {
         const RqSelectCallsiteInfo& entry = g_rqSelectCallsites[i];
         if (!entry.used) continue;
@@ -2172,7 +2172,7 @@ void AppendRenderTraceDiagnostic()
         const RenderTargetSelectContextEvent e = slot;
         if (__atomic_load_n(&slot.ready, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
         fprintf(f,"  #%u target=%p previous=%p clear=%s\n", sequence + 1u,
-            (void*)e.selectedTarget, (void*)e.previousTarget, e.clear ? "YES" : "NO");
+            (void*)e.selectedTarget, (void*)e.previousTarget, e.force ? "YES" : "NO");
         fprintf(f,"    ENTRY tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d\n",
             e.entry.threadId, (void*)e.entry.context, (void*)e.entry.surface,
             e.entry.hasContext ? "YES" : "NO", e.entry.drawFbo,
@@ -2182,7 +2182,7 @@ void AppendRenderTraceDiagnostic()
             e.exit.hasContext ? "YES" : "NO", e.exit.drawFbo,
             e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
     }
-    fprintf(f,"RQRenderTarget selected(this)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetClear ? "YES" : "NO");
+    fprintf(f,"RQRenderTarget selected(target)=%p current=%p clear=%s\n", (void*)g_lastRwTargetSelected, (void*)g_currentRwTarget, g_lastRwTargetClear ? "YES" : "NO");
     RenderTargetInfo* selectedTargetInfo = FindRecordedRenderTarget(g_lastRwTargetSelected);
     if (selectedTargetInfo) {
         fprintf(f,"Selected RQRenderTarget MATCHED factory record: size=%ux%u colorType=%d %s=%p\n",
