@@ -491,10 +491,18 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
     if (capturePresentationSnapshot)
         CapturePresentationBoundary(display, surface);
 
-    if (!g_liveFrameProbeAttempted && g_fsrSelfTestPassed &&
+    // Do not gate this diagnostic on the standalone self-test flag. That flag
+    // is reset whenever EGL switches contexts, while the render-trace frame
+    // counter intentionally survives those transitions. The live probe itself
+    // validates its current GL programs and reports a precise failure safely.
+    if (!g_liveFrameProbeAttempted &&
         g_presentedFrames >= (kRenderTraceCaptureFrames - 1))
     {
         g_liveFrameProbeAttempted = true;
+        logger->Info("[AML FSR] Live-frame probe trigger reached: presents=%u selfTestDone=%s selfTestPassed=%s context=%p surface=%p",
+            g_presentedFrames, g_fsrSelfTestDone ? "YES" : "NO",
+            g_fsrSelfTestPassed ? "YES" : "NO",
+            (void*)eglGetCurrentContext(), (void*)surface);
         g_liveFrameProbePassed = RunLiveFrameProbe(display, surface);
         char path[1200] = {};
         if (GetRendererFilePath("AmlFsr-Diagnostic.log", path, sizeof(path)))
@@ -502,12 +510,16 @@ SDECL_HOOK(EGLBoolean, EglSwapBuffers, EGLDisplay display, EGLSurface surface)
             FILE* file = fopen(path, "a");
             if (file)
             {
-                fprintf(file, "\n[Live GTA Frame FSR Probe]\n");
-                fprintf(file, "Attempted: YES\n");
-                fprintf(file, "Result: %s\n", g_liveFrameProbePassed ? "PASSED" : "FAILED");
-                fprintf(file, "Source: %d x %d\n", g_liveFrameWidth, g_liveFrameHeight);
-                fprintf(file, "Low resolution: %d x %d\n", g_liveLowWidth, g_liveLowHeight);
-                fprintf(file, "Details: %s\n", g_liveFrameProbeDetails);
+                fprintf(file, "\\n[Live GTA Frame FSR Probe]\\n");
+                fprintf(file, "Attempted: YES\\n");
+                fprintf(file, "Present count at trigger: %u\\n", g_presentedFrames);
+                fprintf(file, "Self-test done: %s\\n", g_fsrSelfTestDone ? "YES" : "NO");
+                fprintf(file, "Self-test passed: %s\\n", g_fsrSelfTestPassed ? "YES" : "NO");
+                fprintf(file, "EGL context: %p\\n", (void*)eglGetCurrentContext());
+                fprintf(file, "Result: %s\\n", g_liveFrameProbePassed ? "PASSED" : "FAILED");
+                fprintf(file, "Source: %d x %d\\n", g_liveFrameWidth, g_liveFrameHeight);
+                fprintf(file, "Low resolution: %d x %d\\n", g_liveLowWidth, g_liveLowHeight);
+                fprintf(file, "Details: %s\\n", g_liveFrameProbeDetails);
                 bool flushOk = fflush(file) == 0; int closeResult = fclose(file);
                 if (logger && (!flushOk || closeResult != 0)) logger->Error("[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: live probe flush=%s close=%d errno=%d", flushOk ? "OK" : "FAILED", closeResult, errno);
             }
