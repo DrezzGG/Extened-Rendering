@@ -2518,15 +2518,15 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR preset: %s (%d)\n", GetFSRPresetName(GetFSRPreset()), GetFSRPreset());
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
-    fprintf(f,"Scene redirect: ENABLED (validated RenderWare target + verified GTA backbuffer callsite; native fallback)\\n");
-    fprintf(f,"[Verified Default Backbuffer Redirect Trigger]\\n");
-    fprintf(f,"callsite=libGTASA.so+0x1D0FAF checks=%u matches=%u begin-attempts=%u begin-success=%u rejected=%u\\n",
+    fprintf(f,"Scene redirect: ENABLED (validated RenderWare target + verified GTA backbuffer callsite; native fallback)\n");
+    fprintf(f,"[Verified Default Backbuffer Redirect Trigger]\n");
+    fprintf(f,"callsite=libGTASA.so+0x1D0FAF checks=%u matches=%u begin-attempts=%u begin-success=%u rejected=%u\n",
         __atomic_load_n(&g_defaultBackbufferBindChecks, __ATOMIC_RELAXED),
         __atomic_load_n(&g_defaultBackbufferBindMatches, __ATOMIC_RELAXED),
         __atomic_load_n(&g_defaultBackbufferBeginAttempts, __ATOMIC_RELAXED),
         __atomic_load_n(&g_defaultBackbufferBeginSuccess, __ATOMIC_RELAXED),
         __atomic_load_n(&g_defaultBackbufferBeginRejected, __ATOMIC_RELAXED));
-    fprintf(f,"last offset=0x%lX viewport=%d,%d %dx%d surface=%dx%d\\n",
+    fprintf(f,"last offset=0x%lX viewport=%d,%d %dx%d surface=%dx%d\n",
         (unsigned long)g_defaultBackbufferLastCallsiteOffset,
         g_defaultBackbufferLastViewport[0], g_defaultBackbufferLastViewport[1],
         g_defaultBackbufferLastViewport[2], g_defaultBackbufferLastViewport[3],
