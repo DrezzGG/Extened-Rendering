@@ -796,6 +796,20 @@ static void RecordRenderQueueCommandEvent(unsigned int type,uintptr_t target,uin
 // ABI is RenderQueue* (r0), char* cursor (r1) -> char* next cursor (r0).
 // The command word is [flags:16 | commandId:16], followed by command payload.
 static uintptr_t g_renderQueueProcessCommandSymbolAddress = 0;
+static uintptr_t g_graphicsThreadSymbolAddress = 0;
+static bool g_graphicsThreadHookAttempted = false;
+static bool g_graphicsThreadHookInstalled = false;
+static volatile unsigned int g_graphicsThreadEntryCalls = 0;
+static volatile unsigned int g_graphicsThreadExitCalls = 0;
+static volatile unsigned int g_graphicsThreadEntryTid = 0;
+static volatile unsigned int g_graphicsThreadExitTid = 0;
+static volatile uintptr_t g_graphicsThreadEntryContext = 0;
+static volatile uintptr_t g_graphicsThreadExitContext = 0;
+static volatile uintptr_t g_graphicsThreadEntrySurface = 0;
+static volatile uintptr_t g_graphicsThreadExitSurface = 0;
+static volatile uintptr_t g_graphicsThreadEntryCaller = 0;
+static volatile uintptr_t g_graphicsThreadExitCaller = 0;
+static volatile unsigned int g_renderQueueProcessCommandEntryCalls = 0;
 static bool g_renderQueueProcessCommandHookAttempted = false;
 static bool g_renderQueueProcessCommandHookInstalled = false;
 static const unsigned int kRenderQueueDispatchCapacity = 512;
@@ -1728,6 +1742,7 @@ SDECL_HOOK(void, RqCommandTargetSelect, char** queueData)
 // Passive consumer-side command trace. No queue data or game state is modified.
 SDECL_HOOK(char*, RenderQueueProcessCommand, void* self, char* cursor)
 {
+    __sync_fetch_and_add(&g_renderQueueProcessCommandEntryCalls, 1u);
     if (!g_captureRenderDiagnostics)
         return RenderQueueProcessCommand(self, cursor);
     unsigned int header = 0;
@@ -1737,6 +1752,26 @@ SDECL_HOOK(char*, RenderQueueProcessCommand, void* self, char* cursor)
     char* next = RenderQueueProcessCommand(self, cursor);
     RecordRenderQueueDispatch(self, cursor, header, next, caller, timestampNs);
     return next;
+}
+
+ // ELF inspection identifies GraphicsThread(void*) as the actual GL consumer
+ // containing the observed rqTargetSelect callsite (+0x1D22C1). ProcessCommand
+ // is only 0x1A bytes and has no runtime entries on the device, so trace the
+ // owning thread boundary directly without changing queue data.
+SDECL_HOOK(void*, GraphicsThread, void* argument)
+{
+    __sync_fetch_and_add(&g_graphicsThreadEntryCalls, 1u);
+    __atomic_store_n(&g_graphicsThreadEntryTid, (unsigned int)syscall(__NR_gettid), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_graphicsThreadEntryContext, (uintptr_t)eglGetCurrentContext(), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_graphicsThreadEntrySurface, (uintptr_t)eglGetCurrentSurface(EGL_DRAW), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_graphicsThreadEntryCaller, (uintptr_t)__builtin_return_address(0), __ATOMIC_RELAXED);
+    void* result = GraphicsThread(argument);
+    __atomic_store_n(&g_graphicsThreadExitTid, (unsigned int)syscall(__NR_gettid), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_graphicsThreadExitContext, (uintptr_t)eglGetCurrentContext(), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_graphicsThreadExitSurface, (uintptr_t)eglGetCurrentSurface(EGL_DRAW), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_graphicsThreadExitCaller, (uintptr_t)__builtin_return_address(0), __ATOMIC_RELAXED);
+    __sync_fetch_and_add(&g_graphicsThreadExitCalls, 1u);
+    return result;
 }
 
 // ABI verified against the matching RenderWare SDK header: Select is STATIC, with
@@ -2359,6 +2394,22 @@ void InstallRenderWareTraceHooks(void* gameHandle)
         logger->Info("[AML FSR] RQ_Command_rqTargetSelect unavailable; using selected-target fallback");
     }
 
+    const char* graphicsThreadSymbol = "_Z14GraphicsThreadPv";
+    g_graphicsThreadSymbolAddress = aml->GetSym(gameHandle, graphicsThreadSymbol);
+    LogGameSymbol("GraphicsThread(void*)", g_graphicsThreadSymbolAddress);
+    if (g_graphicsThreadSymbolAddress) {
+        g_graphicsThreadHookAttempted = true;
+        g_graphicsThreadHookInstalled = aml->Hook(
+            (void*)g_graphicsThreadSymbolAddress,
+            (void*)(&HookOf_GraphicsThread),
+            (void**)(&GraphicsThread));
+        logger->Info("[AML FSR] GraphicsThread hook: %s (symbol=%p original=%p)",
+            g_graphicsThreadHookInstalled ? "INSTALLED" : "FAILED",
+            (void*)g_graphicsThreadSymbolAddress, (void*)GraphicsThread);
+    } else {
+        logger->Error("[AML FSR] GraphicsThread symbol not found");
+    }
+
     const char* processCommandSymbol = "_ZN11RenderQueue14ProcessCommandEPc";
     g_renderQueueProcessCommandSymbolAddress = aml->GetSym(gameHandle, processCommandSymbol);
     LogGameSymbol("RenderQueue::ProcessCommand(char*)", g_renderQueueProcessCommandSymbolAddress);
@@ -2611,6 +2662,24 @@ void AppendRenderTraceDiagnostic()
         g_renderQueueProcessCommandHookAttempted ? "YES" : "NO",
         g_renderQueueProcessCommandHookInstalled ? "YES" : "NO",
         dispatchCaptured, dispatchTotal, kRenderQueueDispatchCapacity);
+    fprintf(f,"ProcessCommand hook entries observed: %u\\n",
+        __atomic_load_n(&g_renderQueueProcessCommandEntryCalls, __ATOMIC_RELAXED));
+    fprintf(f,"[Graphics Thread Dispatch Boundary]\\n");
+    fprintf(f,"symbol=%p hook-attempted=%s hook-installed=%s entry=%u exit=%u\\n",
+        (void*)g_graphicsThreadSymbolAddress,
+        g_graphicsThreadHookAttempted ? "YES" : "NO",
+        g_graphicsThreadHookInstalled ? "YES" : "NO",
+        __atomic_load_n(&g_graphicsThreadEntryCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_graphicsThreadExitCalls, __ATOMIC_RELAXED));
+    fprintf(f,"entry tid=%u context=%p surface=%p caller=%p | exit tid=%u context=%p surface=%p caller=%p\\n",
+        __atomic_load_n(&g_graphicsThreadEntryTid, __ATOMIC_RELAXED),
+        (void*)__atomic_load_n(&g_graphicsThreadEntryContext, __ATOMIC_RELAXED),
+        (void*)__atomic_load_n(&g_graphicsThreadEntrySurface, __ATOMIC_RELAXED),
+        (void*)__atomic_load_n(&g_graphicsThreadEntryCaller, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_graphicsThreadExitTid, __ATOMIC_RELAXED),
+        (void*)__atomic_load_n(&g_graphicsThreadExitContext, __ATOMIC_RELAXED),
+        (void*)__atomic_load_n(&g_graphicsThreadExitSurface, __ATOMIC_RELAXED),
+        (void*)__atomic_load_n(&g_graphicsThreadExitCaller, __ATOMIC_RELAXED));
     fprintf(f,"Command counts by ID (ID/name/count):\n");
     for (unsigned int id = 0; id < 50; ++id) {
         const unsigned int count = __atomic_load_n(&g_renderQueueCommandCounts[id], __ATOMIC_RELAXED);
