@@ -775,6 +775,9 @@ static uintptr_t g_rqTargetSelectCommandSymbolAddress = 0;
 // Native GTA SA alternate-render-target telemetry. Symbol names, addresses,
 // and ABIs are confirmed against the matching ARM32 ELF and SDK source.
 static uintptr_t g_altBackTargetGlobal = 0;
+static uintptr_t g_altSetSymbolAddress = 0, g_altBindSymbolAddress = 0;
+static uintptr_t g_altFlushSymbolAddress = 0, g_altSwapSymbolAddress = 0;
+static uintptr_t g_altIsSymbolAddress = 0;
 static uintptr_t g_altNoRenderTargetGlobal = 0;
 static volatile unsigned int g_altSetCalls = 0, g_altBindCalls = 0;
 static volatile unsigned int g_altFlushCalls = 0, g_altSwapCalls = 0;
@@ -2037,27 +2040,27 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     const char* altSwapSymbol = "_Z23emu_SwapAltRenderTargetv";
     const char* altIsSymbol = "_Z21emu_IsAltRenderTargetv";
 
-    uintptr_t altSetAddress = aml->GetSym(gameHandle, altSetSymbol);
-    uintptr_t altBindAddress = aml->GetSym(gameHandle, altBindSymbol);
-    uintptr_t altFlushAddress = aml->GetSym(gameHandle, altFlushSymbol);
-    uintptr_t altSwapAddress = aml->GetSym(gameHandle, altSwapSymbol);
-    uintptr_t altIsAddress = aml->GetSym(gameHandle, altIsSymbol);
+    g_altSetSymbolAddress = aml->GetSym(gameHandle, altSetSymbol);
+    g_altBindSymbolAddress = aml->GetSym(gameHandle, altBindSymbol);
+    g_altFlushSymbolAddress = aml->GetSym(gameHandle, altFlushSymbol);
+    g_altSwapSymbolAddress = aml->GetSym(gameHandle, altSwapSymbol);
+    g_altIsSymbolAddress = aml->GetSym(gameHandle, altIsSymbol);
     g_altBackTargetGlobal = aml->GetSym(gameHandle, "backTarget");
     g_altNoRenderTargetGlobal = aml->GetSym(gameHandle, "NoRenderTarget");
 
-    LogGameSymbol("emu_SetAltRenderTarget(int,int)", altSetAddress);
-    LogGameSymbol("emu_BindAltRenderTarget()", altBindAddress);
-    LogGameSymbol("emu_FlushAltRenderTarget()", altFlushAddress);
-    LogGameSymbol("emu_SwapAltRenderTarget()", altSwapAddress);
-    LogGameSymbol("emu_IsAltRenderTarget()", altIsAddress);
+    LogGameSymbol("emu_SetAltRenderTarget(int,int)", g_altSetSymbolAddress);
+    LogGameSymbol("emu_BindAltRenderTarget()", g_altBindSymbolAddress);
+    LogGameSymbol("emu_FlushAltRenderTarget()", g_altFlushSymbolAddress);
+    LogGameSymbol("emu_SwapAltRenderTarget()", g_altSwapSymbolAddress);
+    LogGameSymbol("emu_IsAltRenderTarget()", g_altIsSymbolAddress);
     LogGameSymbol("backTarget global", g_altBackTargetGlobal);
     LogGameSymbol("NoRenderTarget global", g_altNoRenderTargetGlobal);
 
-    if (altSetAddress) HOOKSYM(EmuSetAltRenderTarget, gameHandle, altSetSymbol);
-    if (altBindAddress) HOOKSYM(EmuBindAltRenderTarget, gameHandle, altBindSymbol);
-    if (altFlushAddress) HOOKSYM(EmuFlushAltRenderTarget, gameHandle, altFlushSymbol);
-    if (altSwapAddress) HOOKSYM(EmuSwapAltRenderTarget, gameHandle, altSwapSymbol);
-    if (altIsAddress) HOOKSYM(EmuIsAltRenderTarget, gameHandle, altIsSymbol);
+    if (g_altSetSymbolAddress) HOOKSYM(EmuSetAltRenderTarget, gameHandle, altSetSymbol);
+    if (g_altBindSymbolAddress) HOOKSYM(EmuBindAltRenderTarget, gameHandle, altBindSymbol);
+    if (g_altFlushSymbolAddress) HOOKSYM(EmuFlushAltRenderTarget, gameHandle, altFlushSymbol);
+    if (g_altSwapSymbolAddress) HOOKSYM(EmuSwapAltRenderTarget, gameHandle, altSwapSymbol);
+    if (g_altIsSymbolAddress) HOOKSYM(EmuIsAltRenderTarget, gameHandle, altIsSymbol);
 
     const char* selectSymbol = "_ZN14RQRenderTarget6SelectEPS_b";
     const char* viewportSymbol = "_ZN14RQRenderTarget8ViewportEiijj";
@@ -2181,9 +2184,9 @@ void AppendRenderTraceDiagnostic()
         g_sceneTargetWidth, g_sceneTargetHeight, g_sceneTargetLowWidth, g_sceneTargetLowHeight);
     fprintf(f,"\n[Native GTA SA Alternate Render Target]\n");
     fprintf(f,"Hooks: Set=%s Bind=%s Flush=%s Swap=%s IsAlt=%s backTargetGlobal=%s NoRenderTargetGlobal=%s\n",
-        altSetAddress ? "YES" : "NO", altBindAddress ? "YES" : "NO",
-        altFlushAddress ? "YES" : "NO", altSwapAddress ? "YES" : "NO",
-        altIsAddress ? "YES" : "NO", g_altBackTargetGlobal ? "YES" : "NO",
+        g_altSetSymbolAddress ? "YES" : "NO", g_altBindSymbolAddress ? "YES" : "NO",
+        g_altFlushSymbolAddress ? "YES" : "NO", g_altSwapSymbolAddress ? "YES" : "NO",
+        g_altIsSymbolAddress ? "YES" : "NO", g_altBackTargetGlobal ? "YES" : "NO",
         g_altNoRenderTargetGlobal ? "YES" : "NO");
     fprintf(f,"Calls: Set=%u Bind=%u Flush=%u Swap=%u IsAlt=%u (true=%u false=%u)\n",
         __atomic_load_n(&g_altSetCalls, __ATOMIC_RELAXED),
