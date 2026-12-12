@@ -219,6 +219,13 @@ static volatile unsigned int g_sceneViewportSizeMismatch = 0;
 static volatile unsigned int g_sceneViewportAttachmentMismatch = 0;
 static volatile unsigned int g_sceneViewportLiveQuerySuccess = 0;
 static volatile unsigned int g_sceneViewportLiveQueryFailure = 0;
+static volatile unsigned int g_sceneViewportDefaultFramebuffer = 0;
+static volatile unsigned int g_sceneViewportNoContext = 0;
+// Bind-time counters cover the actual RenderWare candidate path. The viewport
+// fallback often runs after the game has returned to the EGL default FBO.
+static volatile unsigned int g_sceneBindCandidateChecks = 0;
+static volatile unsigned int g_sceneBindCandidateMatches = 0;
+static volatile unsigned int g_sceneBindCandidateRejects = 0;
 static GLenum g_sceneViewportLastColorType = GL_NONE, g_sceneViewportLastDepthType = GL_NONE;
 static GLuint g_sceneViewportLastColorObject = 0, g_sceneViewportLastDepthObject = 0;
 static GLsizei g_sceneViewportLastColorWidth = 0, g_sceneViewportLastColorHeight = 0;
@@ -1100,6 +1107,7 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
         GLint actualDrawFbo = -1;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &actualDrawFbo);
         if ((GLuint)actualDrawFbo == framebuffer) {
+            __sync_fetch_and_add(&g_sceneBindCandidateChecks, 1u);
             LiveFramebufferAttachment liveColor = {};
             LiveFramebufferAttachment liveDepth = {};
             const bool colorQueried = QueryLiveFramebufferAttachment(
@@ -1109,14 +1117,18 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
             if (!depthQueried)
                 depthQueried = QueryLiveFramebufferAttachment(
                     GL_DEPTH_STENCIL_ATTACHMENT, &liveDepth);
-            if (colorQueried && depthQueried &&
+            const bool attachmentsMatch = colorQueried && depthQueried &&
                 IsMatchingRenderWareSceneFramebuffer(liveColor, liveDepth,
-                    selectingInfo->width, selectingInfo->height)) {
+                    selectingInfo->width, selectingInfo->height);
+            if (attachmentsMatch) {
+                __sync_fetch_and_add(&g_sceneBindCandidateMatches, 1u);
                 g_sceneCandidateRwTarget = selectingTarget;
                 g_sceneCandidateFbo = framebuffer;
                 g_sceneCandidateContext = currentContext;
                 BeginSceneResolutionRedirectForRenderTarget(target, framebuffer,
                     (int)selectingInfo->width, (int)selectingInfo->height);
+            } else {
+                __sync_fetch_and_add(&g_sceneBindCandidateRejects, 1u);
             }
         }
     }
@@ -1178,9 +1190,14 @@ static bool TryBeginSceneResolutionRedirectFromViewport(
     const EGLContext context = eglGetCurrentContext();
     g_sceneViewportLastFbo = (GLuint)drawFbo;
     g_sceneViewportLastContext = context;
-    if (drawFbo <= 0 || context == EGL_NO_CONTEXT) {
-        __sync_fetch_and_add(&g_sceneViewportAttachmentMismatch, 1u);
-        __sync_fetch_and_add(&g_sceneViewportLiveQueryFailure, 1u);
+    if (context == EGL_NO_CONTEXT) {
+        __sync_fetch_and_add(&g_sceneViewportNoContext, 1u);
+        return false;
+    }
+    if (drawFbo <= 0) {
+        // The viewport fallback also runs for normal EGL back-buffer setup.
+        // FBO 0 is not a RenderWare attachment candidate, not a query failure.
+        __sync_fetch_and_add(&g_sceneViewportDefaultFramebuffer, 1u);
         return false;
     }
 
@@ -2041,8 +2058,13 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectInvalidScale], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectFsrInitialize], __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneRedirectRejects[kSceneRejectTargetAllocation], __ATOMIC_RELAXED));
+    fprintf(f,"[RenderWare Bind Candidate Attachment Checks]\n");
+    fprintf(f,"checks=%u attachment-matches=%u attachment-rejects=%u\n",
+        __atomic_load_n(&g_sceneBindCandidateChecks, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneBindCandidateMatches, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneBindCandidateRejects, __ATOMIC_RELAXED));
     fprintf(f,"[Viewport Trigger Candidate Counters]\n");
-    fprintf(f,"checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u live-query-success=%u live-query-failure=%u\n",
+    fprintf(f,"checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u live-query-success=%u live-query-failure=%u default-fbo=%u no-context=%u\n",
         __atomic_load_n(&g_sceneViewportChecks, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportKnownTarget, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportSizeMatches, __ATOMIC_RELAXED),
@@ -2053,7 +2075,9 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_sceneViewportSizeMismatch, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportAttachmentMismatch, __ATOMIC_RELAXED),
         __atomic_load_n(&g_sceneViewportLiveQuerySuccess, __ATOMIC_RELAXED),
-        __atomic_load_n(&g_sceneViewportLiveQueryFailure, __ATOMIC_RELAXED));
+        __atomic_load_n(&g_sceneViewportLiveQueryFailure, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportDefaultFramebuffer, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_sceneViewportNoContext, __ATOMIC_RELAXED));
     fprintf(f,"last live color: type=0x%X object=%u size=%dx%d format=0x%X\n",
         (unsigned int)g_sceneViewportLastColorType, g_sceneViewportLastColorObject,
         g_sceneViewportLastColorWidth, g_sceneViewportLastColorHeight,
