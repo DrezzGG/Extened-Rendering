@@ -777,11 +777,13 @@ static uintptr_t g_rqTargetSelectCommandSymbolAddress = 0;
 static uintptr_t g_altBackTargetGlobal = 0;
 static uintptr_t g_altSetSymbolAddress = 0, g_altBindSymbolAddress = 0;
 static uintptr_t g_altFlushSymbolAddress = 0, g_altSwapSymbolAddress = 0;
-static uintptr_t g_altIsSymbolAddress = 0;
+static uintptr_t g_altIsSymbolAddress = 0, g_altDrawingSymbolAddress = 0;
+static uintptr_t g_altRenderWidthGlobal = 0, g_altRenderHeightGlobal = 0, g_altFlushedGlobal = 0;
 static uintptr_t g_altNoRenderTargetGlobal = 0;
 static volatile unsigned int g_altSetCalls = 0, g_altBindCalls = 0;
 static volatile unsigned int g_altFlushCalls = 0, g_altSwapCalls = 0;
 static volatile unsigned int g_altIsCalls = 0, g_altIsTrueCalls = 0, g_altIsFalseCalls = 0;
+static volatile unsigned int g_altDrawingCalls = 0, g_altDrawingTrueCalls = 0, g_altDrawingFalseCalls = 0;
 static volatile uintptr_t g_altBackTargetAfterSet = 0, g_altBackTargetAfterBind = 0;
 static volatile uintptr_t g_altBackTargetAfterFlush = 0, g_altBackTargetAfterSwap = 0;
 static volatile int g_altLastWidth = 0, g_altLastHeight = 0;
@@ -795,6 +797,15 @@ static unsigned int ReadAltNoRenderTargetGlobal()
 {
     return g_altNoRenderTargetGlobal ?
         (unsigned int)(*(volatile unsigned char*)g_altNoRenderTargetGlobal) : 0xFFFFFFFFu;
+}
+static int ReadAltIntGlobal(uintptr_t address)
+{
+    return address ? *(volatile int*)address : -1;
+}
+static unsigned int ReadAltFlushedGlobal()
+{
+    return g_altFlushedGlobal ?
+        (unsigned int)(*(volatile unsigned char*)g_altFlushedGlobal) : 0xFFFFFFFFu;
 }
 
 static uintptr_t GetRenderTargetForCurrentGlThread()
@@ -1556,6 +1567,15 @@ SDECL_HOOK(int, EmuIsAltRenderTarget)
     return result;
 }
 
+SDECL_HOOK(GLboolean, EmuIsAltDrawing)
+{
+    const GLboolean result = EmuIsAltDrawing();
+    __sync_fetch_and_add(&g_altDrawingCalls, 1u);
+    if (result) __sync_fetch_and_add(&g_altDrawingTrueCalls, 1u);
+    else __sync_fetch_and_add(&g_altDrawingFalseCalls, 1u);
+    return result;
+}
+
 SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
 {
     const uintptr_t previousTarget = g_currentRwTarget;
@@ -2039,12 +2059,17 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     const char* altFlushSymbol = "_Z24emu_FlushAltRenderTargetv";
     const char* altSwapSymbol = "_Z23emu_SwapAltRenderTargetv";
     const char* altIsSymbol = "_Z21emu_IsAltRenderTargetv";
+    const char* altDrawingSymbol = "_Z16emu_IsAltDrawingv";
 
     g_altSetSymbolAddress = aml->GetSym(gameHandle, altSetSymbol);
     g_altBindSymbolAddress = aml->GetSym(gameHandle, altBindSymbol);
     g_altFlushSymbolAddress = aml->GetSym(gameHandle, altFlushSymbol);
     g_altSwapSymbolAddress = aml->GetSym(gameHandle, altSwapSymbol);
     g_altIsSymbolAddress = aml->GetSym(gameHandle, altIsSymbol);
+    g_altDrawingSymbolAddress = aml->GetSym(gameHandle, altDrawingSymbol);
+    g_altRenderWidthGlobal = aml->GetSym(gameHandle, "renderWidth");
+    g_altRenderHeightGlobal = aml->GetSym(gameHandle, "renderHeight");
+    g_altFlushedGlobal = aml->GetSym(gameHandle, "flushedSinceSwap");
     g_altBackTargetGlobal = aml->GetSym(gameHandle, "backTarget");
     g_altNoRenderTargetGlobal = aml->GetSym(gameHandle, "NoRenderTarget");
 
@@ -2053,6 +2078,10 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     LogGameSymbol("emu_FlushAltRenderTarget()", g_altFlushSymbolAddress);
     LogGameSymbol("emu_SwapAltRenderTarget()", g_altSwapSymbolAddress);
     LogGameSymbol("emu_IsAltRenderTarget()", g_altIsSymbolAddress);
+    LogGameSymbol("emu_IsAltDrawing()", g_altDrawingSymbolAddress);
+    LogGameSymbol("renderWidth global", g_altRenderWidthGlobal);
+    LogGameSymbol("renderHeight global", g_altRenderHeightGlobal);
+    LogGameSymbol("flushedSinceSwap global", g_altFlushedGlobal);
     LogGameSymbol("backTarget global", g_altBackTargetGlobal);
     LogGameSymbol("NoRenderTarget global", g_altNoRenderTargetGlobal);
 
@@ -2061,6 +2090,7 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     if (g_altFlushSymbolAddress) HOOKSYM(EmuFlushAltRenderTarget, gameHandle, altFlushSymbol);
     if (g_altSwapSymbolAddress) HOOKSYM(EmuSwapAltRenderTarget, gameHandle, altSwapSymbol);
     if (g_altIsSymbolAddress) HOOKSYM(EmuIsAltRenderTarget, gameHandle, altIsSymbol);
+    if (g_altDrawingSymbolAddress) HOOKSYM(EmuIsAltDrawing, gameHandle, altDrawingSymbol);
 
     const char* selectSymbol = "_ZN14RQRenderTarget6SelectEPS_b";
     const char* viewportSymbol = "_ZN14RQRenderTarget8ViewportEiijj";
@@ -2183,10 +2213,11 @@ void AppendRenderTraceDiagnostic()
         g_sceneTargetFbo, g_sceneTargetTexture, g_sceneTargetDepthStencil,
         g_sceneTargetWidth, g_sceneTargetHeight, g_sceneTargetLowWidth, g_sceneTargetLowHeight);
     fprintf(f,"\n[Native GTA SA Alternate Render Target]\n");
-    fprintf(f,"Hooks: Set=%s Bind=%s Flush=%s Swap=%s IsAlt=%s backTargetGlobal=%s NoRenderTargetGlobal=%s\n",
+    fprintf(f,"Hooks: Set=%s Bind=%s Flush=%s Swap=%s IsAlt=%s IsDrawing=%s backTargetGlobal=%s NoRenderTargetGlobal=%s\n",
         g_altSetSymbolAddress ? "YES" : "NO", g_altBindSymbolAddress ? "YES" : "NO",
         g_altFlushSymbolAddress ? "YES" : "NO", g_altSwapSymbolAddress ? "YES" : "NO",
-        g_altIsSymbolAddress ? "YES" : "NO", g_altBackTargetGlobal ? "YES" : "NO",
+        g_altIsSymbolAddress ? "YES" : "NO", g_altDrawingSymbolAddress ? "YES" : "NO",
+        g_altBackTargetGlobal ? "YES" : "NO",
         g_altNoRenderTargetGlobal ? "YES" : "NO");
     fprintf(f,"Calls: Set=%u Bind=%u Flush=%u Swap=%u IsAlt=%u (true=%u false=%u)\n",
         __atomic_load_n(&g_altSetCalls, __ATOMIC_RELAXED),
@@ -2196,6 +2227,13 @@ void AppendRenderTraceDiagnostic()
         __atomic_load_n(&g_altIsCalls, __ATOMIC_RELAXED),
         __atomic_load_n(&g_altIsTrueCalls, __ATOMIC_RELAXED),
         __atomic_load_n(&g_altIsFalseCalls, __ATOMIC_RELAXED));
+    fprintf(f,"IsDrawing calls=%u true=%u false=%u\n",
+        __atomic_load_n(&g_altDrawingCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altDrawingTrueCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altDrawingFalseCalls, __ATOMIC_RELAXED));
+    fprintf(f,"Native target state: renderSize=%dx%d NoRenderTarget=%u flushedSinceSwap=%u\n",
+        ReadAltIntGlobal(g_altRenderWidthGlobal), ReadAltIntGlobal(g_altRenderHeightGlobal),
+        ReadAltNoRenderTargetGlobal(), ReadAltFlushedGlobal());
     fprintf(f,"Last Set dimensions=%dx%d NoRenderTarget=%u\n",
         (int)g_altLastWidth, (int)g_altLastHeight,
         (unsigned int)g_altLastNoRenderTarget);
