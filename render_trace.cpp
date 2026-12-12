@@ -792,6 +792,103 @@ static void RecordRenderQueueCommandEvent(unsigned int type,uintptr_t target,uin
  if(caller&&dladdr((void*)caller,&di)!=0&&di.dli_fbase)e.callerOffset=caller-(uintptr_t)di.dli_fbase;__atomic_store_n(&e.ready,seq+1u,__ATOMIC_RELEASE);
 }
 
+// RenderQueue::ProcessCommand is the consumer-side dispatch point. Its ARM32
+// ABI is RenderQueue* (r0), char* cursor (r1) -> char* next cursor (r0).
+// The command word is [flags:16 | commandId:16], followed by command payload.
+static uintptr_t g_renderQueueProcessCommandSymbolAddress = 0;
+static const unsigned int kRenderQueueDispatchCapacity = 512;
+struct RenderQueueDispatchEvent {
+    unsigned int ready, sequence, commandId, flags, frameEpoch, threadId;
+    unsigned int payloadWords, payload[4], consumedBytes;
+    unsigned long long timestampNs;
+    uintptr_t queue, cursor, callerOffset, context, surface;
+    char threadName[16];
+};
+static RenderQueueDispatchEvent g_renderQueueDispatchEvents[kRenderQueueDispatchCapacity] = {};
+static volatile unsigned int g_renderQueueDispatchReserved = 0;
+static volatile unsigned int g_renderQueueCommandCounts[50] = {};
+
+static const char* GetRenderQueueCommandName(unsigned int id)
+{
+    static const char* names[50] = {
+        "rqVertexBufferSelect", "rqVertexBufferCreate", "rqVertexBufferUpdate",
+        "rqVertexBufferCPU", "rqVertexBufferDelete", "rqIndexBufferSelect",
+        "rqIndexBufferCreate", "rqIndexBufferUpdate", "rqIndexBufferCPU",
+        "rqIndexBufferDelete", "rqVertexStateCreate", "rqVertexStateApply",
+        "rqVertexStateDelete", "rqSetVertexDescription", "rqDrawIndexed",
+        "rqDrawNonIndexed", "rqBuildShader", "rqSelectShader", "rqDeleteShader",
+        "rqInitTexture", "rqTextureMipMode", "rqTextureWrap", "rqTextureMip",
+        "rqTextureAniso", "rqSelectTexture", "rqDeleteTexture", "rqTargetCreate",
+        "rqTargetSelect", "rqTargetDelete", "rqTargetViewport", "rqTargetClear",
+        "rqTargetScissor", "rqEnableDepthRead", "rqEnableDepthWrite",
+        "rqEnableBlend", "rqBlendFunc", "rqDepthFunc", "rqSetCull",
+        "rqDisableCull", "rqSetAlphaTest", "rqSetZBias", "rqSetWindingOrder",
+        "rqFree", "rqCopy", "rqInit", "rqReadPixels", "rqSwapBuffers",
+        "rqDebugMarker", "rqShutdown", "rqCleanup"
+    };
+    return id < 50 ? names[id] : "UNKNOWN";
+}
+
+static unsigned int GetRenderQueuePayloadWordCount(unsigned int id)
+{
+    switch (id) {
+        case 14: case 15: return 3;
+        case 26: case 27: case 28: return 1;
+        case 29: case 31: return 4;
+        case 30: return 4;
+        case 32: case 33: case 34: case 36: case 37: case 38:
+        case 40: case 41: return 1;
+        case 35: case 39: return 2;
+        case 45: return 4;
+        default: return 0;
+    }
+}
+
+static bool ShouldRecordRenderQueueCommand(unsigned int id)
+{
+    return (id >= 14 && id <= 15) || (id >= 26 && id <= 41) ||
+           id == 45 || id == 46 || id == 47;
+}
+
+static void RecordRenderQueueDispatch(void* queue, char* cursor,
+    unsigned int header, char* next, uintptr_t caller, unsigned long long timestampNs)
+{
+    if (!g_captureRenderDiagnostics) return;
+    const unsigned int id = header & 0xFFFFu;
+    const unsigned int flags = header >> 16;
+    if (id < 50) __sync_fetch_and_add(&g_renderQueueCommandCounts[id], 1u);
+    if (!ShouldRecordRenderQueueCommand(id)) return;
+
+    const unsigned int sequence = __sync_fetch_and_add(&g_renderQueueDispatchReserved, 1u);
+    RenderQueueDispatchEvent& event = g_renderQueueDispatchEvents[sequence % kRenderQueueDispatchCapacity];
+    __atomic_store_n(&event.ready, 0u, __ATOMIC_RELAXED);
+    event.sequence = sequence;
+    event.commandId = id;
+    event.flags = flags;
+    event.frameEpoch = __atomic_load_n(&g_renderFrameEpoch, __ATOMIC_ACQUIRE);
+    event.threadId = (unsigned int)syscall(__NR_gettid);
+    event.timestampNs = timestampNs;
+    event.queue = (uintptr_t)queue;
+    event.cursor = (uintptr_t)cursor;
+    event.context = (uintptr_t)eglGetCurrentContext();
+    event.surface = (uintptr_t)eglGetCurrentSurface(EGL_DRAW);
+    event.consumedBytes = next && cursor && (uintptr_t)next >= (uintptr_t)cursor
+        ? (unsigned int)((uintptr_t)next - (uintptr_t)cursor) : 0u;
+    event.payloadWords = GetRenderQueuePayloadWordCount(id);
+    memset(event.payload, 0, sizeof(event.payload));
+    if (cursor && event.payloadWords) {
+        for (unsigned int i = 0; i < event.payloadWords; ++i)
+            memcpy(&event.payload[i], cursor + sizeof(unsigned int) + i * sizeof(unsigned int),
+                   sizeof(unsigned int));
+    }
+    GetCurrentThreadName(event.threadName);
+    Dl_info callerInfo = {};
+    event.callerOffset = 0;
+    if (caller && dladdr((void*)caller, &callerInfo) != 0 && callerInfo.dli_fbase)
+        event.callerOffset = caller - (uintptr_t)callerInfo.dli_fbase;
+    __atomic_store_n(&event.ready, sequence + 1u, __ATOMIC_RELEASE);
+}
+
 // Native GTA SA alternate-render-target telemetry. Symbol names, addresses,
 // and ABIs are confirmed against the matching ARM32 ELF and SDK source.
 static uintptr_t g_altBackTargetGlobal = 0;
@@ -1626,6 +1723,20 @@ SDECL_HOOK(void, RqCommandTargetSelect, char** queueData)
     RqCommandTargetSelect(queueData);
 }
 
+// Passive consumer-side command trace. No queue data or game state is modified.
+SDECL_HOOK(char*, RenderQueueProcessCommand, void* self, char* cursor)
+{
+    if (!g_captureRenderDiagnostics)
+        return RenderQueueProcessCommand(self, cursor);
+    unsigned int header = 0;
+    if (cursor) memcpy(&header, cursor, sizeof(header));
+    const uintptr_t caller = (uintptr_t)__builtin_return_address(0);
+    const unsigned long long timestampNs = GetMonotonicTimestampNs();
+    char* next = RenderQueueProcessCommand(self, cursor);
+    RecordRenderQueueDispatch(self, cursor, header, next, caller, timestampNs);
+    return next;
+}
+
 // ABI verified against the matching RenderWare SDK header: Select is STATIC, with
 // signature Select(RQRenderTarget* toSelect, bool force). ARM32 uses r0=target,
 // r1=force; there is no implicit this pointer.
@@ -2246,6 +2357,15 @@ void InstallRenderWareTraceHooks(void* gameHandle)
         logger->Info("[AML FSR] RQ_Command_rqTargetSelect unavailable; using selected-target fallback");
     }
 
+    const char* processCommandSymbol = "_ZN11RenderQueue14ProcessCommandEPc";
+    g_renderQueueProcessCommandSymbolAddress = aml->GetSym(gameHandle, processCommandSymbol);
+    LogGameSymbol("RenderQueue::ProcessCommand(char*)", g_renderQueueProcessCommandSymbolAddress);
+    if (g_renderQueueProcessCommandSymbolAddress) {
+        HOOKSYM(RenderQueueProcessCommand, gameHandle, processCommandSymbol);
+    } else {
+        logger->Error("[AML FSR] RenderQueue::ProcessCommand symbol not found; command dispatch trace unavailable");
+    }
+
     const char* createSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType";
     const char* createDepthSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_";
     if (aml->GetSym(gameHandle, createSymbol)) {
@@ -2473,6 +2593,27 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"RenderQueue/camera timeline records=%u total=%u capacity=%u (type 1=RQ target command, 2=camera begin, 3=camera end)\n",rqCaptured,rqTotal,kRenderQueueCommandEventCapacity);
     for(unsigned int n=0;n<rqCaptured;++n){const unsigned int seq=rqTotal-rqCaptured+n;const RenderQueueCommandEvent& e=g_renderQueueCommandEvents[seq%kRenderQueueCommandEventCapacity];if(__atomic_load_n(&e.ready,__ATOMIC_ACQUIRE)!=seq+1u)continue;
       fprintf(f,"  event#%u type=%u epoch=%u tid=%u thread=%s mono_ns=%llu context=%p surface=%p object=%p caller+0x%lx\n",e.sequence,e.eventType,e.frameEpoch,e.threadId,e.threadName,e.timestampNs,(void*)e.context,(void*)e.surface,(void*)e.target,(unsigned long)e.callerOffset);}
+    const unsigned int dispatchTotal = __atomic_load_n(&g_renderQueueDispatchReserved, __ATOMIC_ACQUIRE);
+    const unsigned int dispatchCaptured = dispatchTotal < kRenderQueueDispatchCapacity ? dispatchTotal : kRenderQueueDispatchCapacity;
+    fprintf(f,"\n[RenderQueue Command Dispatch Timeline]\n");
+    fprintf(f,"ProcessCommand symbol=%p captured=%u total-recorded=%u capacity=%u\n",
+        (void*)g_renderQueueProcessCommandSymbolAddress, dispatchCaptured, dispatchTotal, kRenderQueueDispatchCapacity);
+    fprintf(f,"Command counts by ID (ID/name/count):\n");
+    for (unsigned int id = 0; id < 50; ++id) {
+        const unsigned int count = __atomic_load_n(&g_renderQueueCommandCounts[id], __ATOMIC_RELAXED);
+        if (count) fprintf(f,"  %u/%s: %u\n", id, GetRenderQueueCommandName(id), count);
+    }
+    const unsigned int firstDispatchSequence = dispatchTotal - dispatchCaptured;
+    for (unsigned int sequence = firstDispatchSequence; sequence < dispatchTotal; ++sequence) {
+        const RenderQueueDispatchEvent& event = g_renderQueueDispatchEvents[sequence % kRenderQueueDispatchCapacity];
+        if (__atomic_load_n(&event.ready, __ATOMIC_ACQUIRE) != sequence + 1u) continue;
+        fprintf(f,"  cmd#%u epoch=%u tid=%u thread=%s id=%u(%s) flags=0x%X payload=%08X,%08X,%08X,%08X words=%u consumed=%u caller+0x%lx context=%p surface=%p\n",
+            event.sequence, event.frameEpoch, event.threadId, event.threadName,
+            event.commandId, GetRenderQueueCommandName(event.commandId), event.flags,
+            event.payload[0], event.payload[1], event.payload[2], event.payload[3],
+            event.payloadWords, event.consumedBytes, (unsigned long)event.callerOffset,
+            (void*)event.context, (void*)event.surface);
+    }
     fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-force=%s)\n",
         g_rqSelectCalls, g_rqSelectNullTargetCalls, g_rqSelectNonNullTargetCalls,
         (void*)g_rqSelectFirstTarget, g_rqSelectFirstForce ? "YES" : "NO");
