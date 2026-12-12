@@ -10,6 +10,7 @@
 #include <sys/syscall.h>
 #include <unistd.h>
 #include <time.h>
+#include <sys/prctl.h>
 #include "renderer_config.h"
 #include "fsr_engine.h"
 
@@ -391,6 +392,7 @@ static bool EnsureSceneRedirectTarget(EGLContext context, int width, int height,
 static bool BeginSceneResolutionRedirectForRenderTarget(GLenum bindTarget,
     GLuint destinationFramebuffer, int width, int height)
 {
+    if (!kEnableSceneRedirectForDiagnosticBuild) return false;
     __sync_fetch_and_add(&g_sceneRedirectAttempts, 1u);
     if (bindTarget != GL_FRAMEBUFFER && bindTarget != GL_DRAW_FRAMEBUFFER) {
         RecordSceneRedirectRejection(kSceneRejectFramebufferState);
@@ -632,6 +634,8 @@ static GLint g_currentViewport[4] = {};
 static uintptr_t g_currentRwTarget = 0;
 // Chronological ring buffer of GTASA-owned render-state transitions.
 struct RenderEvent {
+    unsigned int frameEpoch;
+    char threadName[16];
     uintptr_t moduleOffset;
     uintptr_t eglContext, eglSurface;
     unsigned int threadId;
@@ -652,6 +656,11 @@ static RenderEvent g_renderEvents[kRenderEventCapacity] = {};
 static unsigned int g_renderEventHead = 0, g_renderEventCount = 0;
 static unsigned long long g_renderEventTotal = 0;
 static unsigned int g_renderEventOverwritten = 0;
+static unsigned int g_renderFrameEpoch = 0;
+static unsigned int g_frameDrawSampleBudget = 0;
+static const bool kEnableSceneRedirectForDiagnosticBuild = false;
+static void GetCurrentThreadName(char name[16]) { if (!name) return; memset(name, 0, 16); prctl(PR_GET_NAME, name, 0, 0, 0); }
+static unsigned long long GetMonotonicTimestampNs() { struct timespec ts = {}; if (clock_gettime(CLOCK_MONOTONIC, &ts) != 0) return 0; return (unsigned long long)ts.tv_sec * 1000000000ULL + (unsigned long long)ts.tv_nsec; }
 
 // Capture game-owned framebuffer blits in chronological order. This lets the
 // final trace distinguish scene-target upscaling from the game's later
@@ -711,20 +720,19 @@ static void RecordRenderEvent(uintptr_t caller, GLenum eventType,
     if (eventType == 1 || eventType == 2 || eventType == 3)
         g_transitionDrawBudget = 8;
     else if (eventType == 4) {
-        if (g_transitionDrawBudget == 0) return;
-        --g_transitionDrawBudget;
+        if (g_transitionDrawBudget > 0) --g_transitionDrawBudget;
+        else if (g_frameDrawSampleBudget > 0) --g_frameDrawSampleBudget;
+        else return;
     } else return;
 
     RenderEvent& e = g_renderEvents[g_renderEventHead];
     memset(&e, 0, sizeof(e));
+    e.frameEpoch = g_renderFrameEpoch; GetCurrentThreadName(e.threadName);
     if (info.dli_fbase) e.moduleOffset = caller - (uintptr_t)info.dli_fbase;
     e.eglContext = (uintptr_t)eglGetCurrentContext();
     e.eglSurface = (uintptr_t)eglGetCurrentSurface(EGL_DRAW);
     e.threadId = (unsigned int)syscall(SYS_gettid);
-    struct timespec eventTime = {};
-    if (clock_gettime(CLOCK_MONOTONIC, &eventTime) == 0)
-        e.timestampNs = (unsigned long long)eventTime.tv_sec * 1000000000ULL +
-                        (unsigned long long)eventTime.tv_nsec;
+    e.timestampNs = GetMonotonicTimestampNs();
     e.fbo = g_currentDrawFbo; e.program = g_currentProgram;
     memcpy(e.viewport, g_currentViewport, sizeof(e.viewport));
     e.eventType = eventType; e.mode = mode; e.count = count;
@@ -770,6 +778,16 @@ static thread_local bool g_renderThreadTargetKnown = false;
 static volatile unsigned int g_renderThreadTargetSelectCommandCalls = 0;
 static volatile uintptr_t g_renderThreadLastSelectedTarget = 0;
 static uintptr_t g_rqTargetSelectCommandSymbolAddress = 0;
+struct RenderQueueCommandEvent { unsigned int ready, sequence, eventType, frameEpoch, threadId; unsigned long long timestampNs; uintptr_t target, callerOffset, context, surface; char threadName[16]; };
+static const unsigned int kRenderQueueCommandEventCapacity=256;
+static RenderQueueCommandEvent g_renderQueueCommandEvents[kRenderQueueCommandEventCapacity]={};
+static volatile unsigned int g_renderQueueCommandEventReserved=0;
+static void RecordRenderQueueCommandEvent(unsigned int type,uintptr_t target,uintptr_t caller){
+ const unsigned int seq=__sync_fetch_and_add(&g_renderQueueCommandEventReserved,1u);RenderQueueCommandEvent& e=g_renderQueueCommandEvents[seq%kRenderQueueCommandEventCapacity];
+ __atomic_store_n(&e.ready,0u,__ATOMIC_RELAXED);e.sequence=seq;e.eventType=type;e.frameEpoch=g_renderFrameEpoch;e.threadId=(unsigned int)syscall(__NR_gettid);e.timestampNs=GetMonotonicTimestampNs();e.target=target;
+ e.context=(uintptr_t)eglGetCurrentContext();e.surface=(uintptr_t)eglGetCurrentSurface(EGL_DRAW);GetCurrentThreadName(e.threadName);Dl_info di={};e.callerOffset=0;
+ if(caller&&dladdr((void*)caller,&di)!=0&&di.dli_fbase)e.callerOffset=caller-(uintptr_t)di.dli_fbase;__atomic_store_n(&e.ready,seq+1u,__ATOMIC_RELEASE);
+}
 
 // Native GTA SA alternate-render-target telemetry. Symbol names, addresses,
 // and ABIs are confirmed against the matching ARM32 ELF and SDK source.
@@ -853,9 +871,10 @@ static unsigned int g_cameraCrossThreadFirstTid = 0;
 static unsigned int g_cameraCrossThreadLastTid = 0;
 static uintptr_t g_cameraCrossThreadLastCamera = 0;
 
-// Camera begin/end callbacks are not on the EGL render thread on this device.
-// Bridge only the logical camera-active flag across threads; all GL work stays
-// on the thread currently executing the game's GLES commands.
+// Camera callbacks are telemetry only during passive E0-E1 diagnosis.
+static volatile unsigned int g_cameraEndPending = 0;
+static volatile unsigned int g_cameraRedirectStarts = 0;
+static volatile unsigned int g_cameraRedirectEnds = 0;
 static bool IsGlobalCameraActive()
 {
     return __atomic_load_n(&g_activeCamera, __ATOMIC_ACQUIRE) != 0;
@@ -873,7 +892,7 @@ static void FinishPendingCameraSceneRedirect()
 
 static bool TryBeginSceneResolutionRedirectFromCamera()
 {
-    if (g_sceneInternalGl || g_sceneRedirectActive || !IsGlobalCameraActive())
+    if (!kEnableSceneRedirectForDiagnosticBuild || g_sceneInternalGl || g_sceneRedirectActive || !IsGlobalCameraActive())
         return false;
 
     const EGLContext context = eglGetCurrentContext();
@@ -906,13 +925,7 @@ static bool TryBeginSceneResolutionRedirectFromCamera()
     return started;
 }
 
-// Cross-thread camera bridge: camera callbacks run on a worker thread while
-// GLES commands execute on the EGL render thread. Redirection is started and
-// completed only from the thread that owns the current EGL context.
-static volatile unsigned int g_cameraEndPending = 0;
-static volatile unsigned int g_cameraRedirectStarts = 0;
-static volatile unsigned int g_cameraRedirectEnds = 0;
-
+// Camera callback state retained for diagnostics only.
 static CameraSessionInfo* FindCameraSession(uintptr_t camera, bool create)
 {
     if (!camera) return NULL;
@@ -1283,7 +1296,7 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
 static bool TryBeginSceneResolutionRedirectFromViewport(
     GLint x, GLint y, GLsizei width, GLsizei height)
 {
-    if (g_sceneInternalGl || g_sceneRedirectActive ||
+    if (!kEnableSceneRedirectForDiagnosticBuild || g_sceneInternalGl || g_sceneRedirectActive ||
         x != 0 || y != 0 || width <= 0 || height <= 0)
         return false;
 
@@ -1604,6 +1617,7 @@ SDECL_HOOK(void, RqCommandTargetSelect, char** queueData)
         memcpy(&target, *queueData, sizeof(target));
     g_renderThreadCurrentRwTarget = (uintptr_t)target;
     g_renderThreadTargetKnown = true;
+    RecordRenderQueueCommandEvent(1u,(uintptr_t)target,(uintptr_t)__builtin_return_address(0));
     __sync_fetch_and_add(&g_renderThreadTargetSelectCommandCalls, 1u);
     __atomic_store_n(&g_renderThreadLastSelectedTarget, (uintptr_t)target, __ATOMIC_RELAXED);
     RqCommandTargetSelect(queueData);
@@ -1757,6 +1771,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
 SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
 {
     int result = RwOpenGLCameraBeginUpdate(self, camera, flags);
+    RecordRenderQueueCommandEvent(2u,(uintptr_t)camera,(uintptr_t)__builtin_return_address(0));
     __atomic_store_n(&g_activeCamera, (uintptr_t)camera, __ATOMIC_RELEASE);
     g_threadActiveCamera = (uintptr_t)camera;
     if (!g_captureRenderDiagnostics) return result;
@@ -1813,6 +1828,7 @@ SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
         else ++c.sessionsWithoutDraws;
     }
     int result = RwOpenGLCameraEndUpdate(self, camera, flags);
+    RecordRenderQueueCommandEvent(3u,(uintptr_t)camera,(uintptr_t)__builtin_return_address(0));
     if (eglGetCurrentContext() != EGL_NO_CONTEXT) {
         GLint fboAfter = 0;
         glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fboAfter);
@@ -2292,6 +2308,9 @@ static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object)
     return NULL;
 }
 
+void RenderTraceOnSwapBegin(EGLDisplay display,EGLSurface surface){(void)display;if(!g_captureRenderDiagnostics)return;g_frameDrawSampleBudget=24;RenderEvent& e=g_renderEvents[g_renderEventHead];memset(&e,0,sizeof(e));e.frameEpoch=g_renderFrameEpoch;GetCurrentThreadName(e.threadName);e.eglContext=(uintptr_t)eglGetCurrentContext();e.eglSurface=(uintptr_t)surface;e.threadId=(unsigned int)syscall(__NR_gettid);e.timestampNs=GetMonotonicTimestampNs();e.fbo=g_currentDrawFbo;e.program=g_currentProgram;memcpy(e.viewport,g_currentViewport,sizeof(e.viewport));e.eventType=5;g_renderEventHead=(g_renderEventHead+1)%kRenderEventCapacity;++g_renderEventTotal;if(g_renderEventCount<kRenderEventCapacity)++g_renderEventCount;else ++g_renderEventOverwritten;}
+void RenderTraceOnSwapEnd(bool success){if(success)++g_renderFrameEpoch;}
+
 void AppendRenderTraceDiagnostic()
 {
     char path[1200]={};
@@ -2446,6 +2465,11 @@ void AppendRenderTraceDiagnostic()
         (void*)g_rqTargetSelectCommandSymbolAddress,
         __atomic_load_n(&g_renderThreadTargetSelectCommandCalls, __ATOMIC_RELAXED),
         (void*)__atomic_load_n(&g_renderThreadLastSelectedTarget, __ATOMIC_RELAXED));
+    const unsigned int rqTotal=__atomic_load_n(&g_renderQueueCommandEventReserved,__ATOMIC_ACQUIRE);
+    const unsigned int rqCaptured=rqTotal<kRenderQueueCommandEventCapacity?rqTotal:kRenderQueueCommandEventCapacity;
+    fprintf(f,"RenderQueue/camera timeline records=%u total=%u capacity=%u (type 1=RQ target command, 2=camera begin, 3=camera end)\n",rqCaptured,rqTotal,kRenderQueueCommandEventCapacity);
+    for(unsigned int n=0;n<rqCaptured;++n){const unsigned int seq=rqTotal-rqCaptured+n;const RenderQueueCommandEvent& e=g_renderQueueCommandEvents[seq%kRenderQueueCommandEventCapacity];if(__atomic_load_n(&e.ready,__ATOMIC_ACQUIRE)!=seq+1u)continue;
+      fprintf(f,"  event#%u type=%u epoch=%u tid=%u thread=%s mono_ns=%llu context=%p surface=%p object=%p caller+0x%lx\n",e.sequence,e.eventType,e.frameEpoch,e.threadId,e.threadName,e.timestampNs,(void*)e.context,(void*)e.surface,(void*)e.target,(unsigned long)e.callerOffset);}
     fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-force=%s)\n",
         g_rqSelectCalls, g_rqSelectNullTargetCalls, g_rqSelectNonNullTargetCalls,
         (void*)g_rqSelectFirstTarget, g_rqSelectFirstForce ? "YES" : "NO");
@@ -2721,13 +2745,14 @@ void AppendRenderTraceDiagnostic()
         }
     }
     fprintf(f,"\n[GTASA Ordered Render Events - transition-focused chronological trace]\n");
-    fprintf(f,"type=1 bind-FBO, 2 viewport, 3 clear, 4 draw; each state transition retains up to 2 following draws; offsets are module-relative.\n");
+    fprintf(f,"type=1 bind-FBO, 2 viewport, 3 clear, 4 draw, 5 eglSwapBuffers boundary; frameEpoch groups events between successful swaps.\n");
+    fprintf(f,"Passive E0-E1 mode: scene redirect enabled=%s; first 24 draws per frame plus transition-focused draws.\n",kEnableSceneRedirectForDiagnosticBuild?"YES":"NO");
     const unsigned int eventStart = (g_renderEventHead + kRenderEventCapacity - g_renderEventCount) % kRenderEventCapacity;
     for (unsigned int n = 0; n < g_renderEventCount; ++n) {
         const RenderEvent& e = g_renderEvents[(eventStart + n) % kRenderEventCapacity];
-        fprintf(f,"  #%u type=%u caller=libGTASA.so+0x%lx EGL=%p surface=%p tid=%u mono_ns=%llu FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\n",
-            n + 1, (unsigned int)e.eventType, (unsigned long)e.moduleOffset,
-            (void*)e.eglContext, (void*)e.eglSurface, e.threadId, e.timestampNs,
+        fprintf(f,"  #%u epoch=%u type=%u caller=%s+0x%lx EGL=%p surface=%p tid=%u thread=%s mono_ns=%llu FBO=%u VP=%d,%d %dx%d program=%u mode=0x%X count=%d clear=0x%X\n",
+            n+1,e.frameEpoch,(unsigned int)e.eventType,e.eventType==5?"EGL":"libGTASA.so",(unsigned long)e.moduleOffset,
+            (void*)e.eglContext,(void*)e.eglSurface,e.threadId,e.threadName,e.timestampNs,
             e.fbo, e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
             e.program, (unsigned int)e.mode, e.count, (unsigned int)e.clearMask);
         if (e.stateQueryValid)
@@ -2735,7 +2760,7 @@ void AppendRenderTraceDiagnostic()
                 e.queriedViewport[0], e.queriedViewport[1],
                 e.queriedViewport[2], e.queriedViewport[3]);
     }
-    fprintf(f,"Trace note: GL calls are observed from the game process; this is not yet proof of the final post-processed scene target.\n");
+    fprintf(f,"Trace note: frameEpoch groups GL events between successful swaps; camera/RQ epochs are observational correlation only. This is not proof of final scene target.\n");
     bool flushOk = fflush(f) == 0; int closeResult = fclose(f);
     if (logger && (!flushOk || closeResult != 0))
         logger->Error("[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: render trace flush=%s close=%d errno=%d path=%s", flushOk ? "OK" : "FAILED", closeResult, errno, path);
