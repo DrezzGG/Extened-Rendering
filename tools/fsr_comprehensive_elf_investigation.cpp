@@ -54,7 +54,7 @@ struct ELF {
         machine=u16(b,18); type=u16(b,16); entry=u32(b,24);
         if(machine!=EM_ARM){ error="ELF machine is not ARM32"; return false; }
         uint32_t phoff=u32(b,28), shoff=u32(b,32);
-        uint16_t phents=u16(b,42), phnum=u16(b,44), shents=u16(b,46), shnum=u16(b,48), shstr=u16(b,50);
+        uint16_t phents=u16(b,42), phnum=u16(b,44), shents=u16(b,46), shnum=u16(b,48);
         if(phents>=sizeof(Elf32_Phdr) && phoff<b.size()) {
             for(unsigned i=0;i<phnum && phoff+(i+1)*phents<=b.size();++i){
                 size_t q=phoff+i*phents; if(u32(b,q)!=PT_LOAD) continue;
@@ -270,13 +270,13 @@ static void analyze(FILE* out,const ELF& e,bool isGame){
         analyzeCallers(out,e,renderTerms);
         printDisasmWindow(out,e,renderTerms);
         scanGLSymbols(out,e);
-        scanStrings(out,{"RenderWare","RenderQueue","RenderScene","AltRenderTarget","Framebuffer","framebuffer","camera","FSR","EASU","RCAS"});
+        scanStrings(out,e,{"RenderWare","RenderQueue","RenderScene","AltRenderTarget","Framebuffer","framebuffer","camera","FSR","EASU","RCAS"});
     } else {
         printTargets(out,e,fsrTerms);
         analyzeCallers(out,e,fsrTerms);
         printDisasmWindow(out,e,fsrTerms);
         scanGLSymbols(out,e);
-        scanStrings(out,{"FSR","EASU","RCAS","shader","compute","framebuffer","viewport","render","fallback","context"});
+        scanStrings(out,e,{"FSR","EASU","RCAS","shader","compute","framebuffer","viewport","render","fallback","context"});
     }
 }
 int main(){
