@@ -1536,7 +1536,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
         RenderTargetInfo& info = g_renderTargets[i];
         if (info.used && info.object == (uintptr_t)target) {
             ++info.selectCalls;
-            if (force) ++info.clearSelectCalls;
+            if (force) ++info.forceSelectCalls;
             break;
         }
     }
@@ -2141,7 +2141,7 @@ void AppendRenderTraceDiagnostic()
     }
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
     fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-force=%s)\n",
-        g_rqSelectCalls, g_rqSelectNullThisCalls, g_rqSelectNonNullThisCalls,
+        g_rqSelectCalls, g_rqSelectNullTargetCalls, g_rqSelectNonNullTargetCalls,
         (void*)g_rqSelectFirstTarget, g_rqSelectFirstForce ? "YES" : "NO");
     fprintf(f,"RQRenderTarget::Select callsites (module+offset, target, force, calls):\n");
     for (unsigned int i = 0; i < 32; ++i) {
@@ -2223,10 +2223,10 @@ void AppendRenderTraceDiagnostic()
         if (best < 0) break;
         targetPrinted[best] = true;
         RenderTargetInfo& rt = g_renderTargets[best];
-        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p selectCalls=%u clearSelects=%u cameraDrawCalls=%u totalDrawCalls=%u\n",
+        fprintf(f,"  RT=%p size=%ux%u colorType=%d %s=%p selectCalls=%u forceSelects=%u cameraDrawCalls=%u totalDrawCalls=%u\n",
             (void*)rt.object, rt.width, rt.height, rt.colorType,
             rt.externalDepth ? "depthTarget" : "depthType", (void*)rt.auxiliary,
-            rt.selectCalls, rt.clearSelectCalls, targetCameraDrawCalls[best], targetDrawCalls[best]);
+            rt.selectCalls, rt.forceSelectCalls, targetCameraDrawCalls[best], targetDrawCalls[best]);
     }
     fprintf(f,"RwCameraBeginUpdate calls: %u last camera=%p\n", g_cameraBeginCalls, (void*)g_lastCameraBegin);
     fprintf(f,"RwCameraEndUpdate calls: %u last camera=%p\n", g_cameraEndCalls, (void*)g_lastCameraEnd);
