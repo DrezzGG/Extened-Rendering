@@ -14,8 +14,9 @@
 #include "renderer_config.h"
 #include "fsr_engine.h"
 
-// Passive E0-E1 diagnostic builds must never redirect the game's framebuffer.
-static const bool kEnableSceneRedirectForDiagnosticBuild = false;
+// Experimental E2 integration build: enable guarded RenderWare scene redirection.
+// Redirect only a validated matching scene target; all failed checks retain the native framebuffer.
+static const bool kEnableSceneRedirectForDiagnosticBuild = true;
 
 #ifndef AML_FSR_BUILD_ID
 #define AML_FSR_BUILD_ID "UNKNOWN_BUILD"
@@ -2510,7 +2511,7 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"FSR preset: %s (%d)\n", GetFSRPresetName(GetFSRPreset()), GetFSRPreset());
     fprintf(f,"FSR render scale target: %d%%\n", GetFSRScalePercent());
     fprintf(f,"FSR RCAS sharpness: %d%%\n", GetFSRSharpnessPercent());
-    fprintf(f,"RenderWare target-based scene redirect: IMPLEMENTED / RUNTIME NOT VERIFIED\n");
+    fprintf(f,"RenderWare target-based scene redirect: ENABLED (experimental; validated-target gate + native fallback)\n");
     fprintf(f,"Selected RenderWare candidate: object=%p FBO=%u context=%p\n",
         (void*)g_sceneCandidateRwTarget, g_sceneCandidateFbo, (void*)g_sceneCandidateContext);
     fprintf(f,"Private scene target: FBO=%u colorTexture=%u depthRenderbuffer=%u size=%dx%d low=%dx%d\n",
