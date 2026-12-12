@@ -796,6 +796,8 @@ static void RecordRenderQueueCommandEvent(unsigned int type,uintptr_t target,uin
 // ABI is RenderQueue* (r0), char* cursor (r1) -> char* next cursor (r0).
 // The command word is [flags:16 | commandId:16], followed by command payload.
 static uintptr_t g_renderQueueProcessCommandSymbolAddress = 0;
+static bool g_renderQueueProcessCommandHookAttempted = false;
+static bool g_renderQueueProcessCommandHookInstalled = false;
 static const unsigned int kRenderQueueDispatchCapacity = 512;
 struct RenderQueueDispatchEvent {
     unsigned int ready, sequence, commandId, flags, frameEpoch, threadId;
@@ -2361,7 +2363,15 @@ void InstallRenderWareTraceHooks(void* gameHandle)
     g_renderQueueProcessCommandSymbolAddress = aml->GetSym(gameHandle, processCommandSymbol);
     LogGameSymbol("RenderQueue::ProcessCommand(char*)", g_renderQueueProcessCommandSymbolAddress);
     if (g_renderQueueProcessCommandSymbolAddress) {
-        HOOKSYM(RenderQueueProcessCommand, gameHandle, processCommandSymbol);
+        g_renderQueueProcessCommandHookAttempted = true;
+        g_renderQueueProcessCommandHookInstalled = aml->Hook(
+            (void*)g_renderQueueProcessCommandSymbolAddress,
+            (void*)(&HookOf_RenderQueueProcessCommand),
+            (void**)(&RenderQueueProcessCommand));
+        logger->Info("[AML FSR] RenderQueue::ProcessCommand hook: %s (symbol=%p original=%p)",
+            g_renderQueueProcessCommandHookInstalled ? "INSTALLED" : "FAILED",
+            (void*)g_renderQueueProcessCommandSymbolAddress,
+            (void*)RenderQueueProcessCommand);
     } else {
         logger->Error("[AML FSR] RenderQueue::ProcessCommand symbol not found; command dispatch trace unavailable");
     }
@@ -2596,8 +2606,8 @@ void AppendRenderTraceDiagnostic()
     const unsigned int dispatchTotal = __atomic_load_n(&g_renderQueueDispatchReserved, __ATOMIC_ACQUIRE);
     const unsigned int dispatchCaptured = dispatchTotal < kRenderQueueDispatchCapacity ? dispatchTotal : kRenderQueueDispatchCapacity;
     fprintf(f,"\n[RenderQueue Command Dispatch Timeline]\n");
-    fprintf(f,"ProcessCommand symbol=%p captured=%u total-recorded=%u capacity=%u\n",
-        (void*)g_renderQueueProcessCommandSymbolAddress, dispatchCaptured, dispatchTotal, kRenderQueueDispatchCapacity);
+    fprintf(f,"ProcessCommand symbol=%p hook-attempted=%s hook-installed=%s captured=%u total-recorded=%u capacity=%u\n",
+        (void*)g_renderQueueProcessCommandSymbolAddress,\n        g_renderQueueProcessCommandHookAttempted ? "YES" : "NO",\n        g_renderQueueProcessCommandHookInstalled ? "YES" : "NO",\n        dispatchCaptured, dispatchTotal, kRenderQueueDispatchCapacity);
     fprintf(f,"Command counts by ID (ID/name/count):\n");
     for (unsigned int id = 0; id < 50; ++id) {
         const unsigned int count = __atomic_load_n(&g_renderQueueCommandCounts[id], __ATOMIC_RELAXED);
