@@ -2245,7 +2245,7 @@ void AppendRenderTraceDiagnostic()
     }
     fprintf(f,"RQRenderTarget Create calls: %u; Create-with-depth calls: %u\n",
         g_renderTargetCreateCalls, g_renderTargetCreateWithDepthCalls);
-    fprintf(f,"RQRenderTarget metadata: capacity=%u recorded=%u updated=%u overflow=%u\\n",
+    fprintf(f,"RQRenderTarget metadata: capacity=%u recorded=%u updated=%u overflow=%u\n",
         kRenderTargetCapacity, g_renderTargetMetadataRecorded,
         g_renderTargetMetadataUpdated, g_renderTargetMetadataOverflow);
     fprintf(f,"Created RQRenderTarget objects ranked by scene draw usage (up to 64):\n");
