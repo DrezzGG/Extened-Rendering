@@ -579,6 +579,58 @@ static void EndSceneResolutionRedirect()
     frame.active = false;
 }
 
+// Camera begin/end callbacks are not on the EGL render thread on this device.
+// Bridge only the logical camera-active flag across threads; all GL work stays
+// on the thread currently executing the game's GLES commands.
+static bool IsGlobalCameraActive()
+{
+    return __atomic_load_n(&g_activeCamera, __ATOMIC_ACQUIRE) != 0;
+}
+
+static void FinishPendingCameraSceneRedirect()
+{
+    if (!g_sceneRedirectActive ||
+        !__atomic_exchange_n(&g_cameraEndPending, 0u, __ATOMIC_ACQ_REL))
+        return;
+    EndSceneResolutionRedirect();
+    __sync_fetch_and_add(&g_cameraRedirectEnds, 1u);
+}
+
+static bool TryBeginSceneResolutionRedirectFromCamera()
+{
+    if (g_sceneInternalGl || g_sceneRedirectActive || !IsGlobalCameraActive())
+        return false;
+
+    const EGLContext context = eglGetCurrentContext();
+    const EGLSurface surface = eglGetCurrentSurface(EGL_DRAW);
+    if (context == EGL_NO_CONTEXT || surface == EGL_NO_SURFACE)
+        return false;
+
+    GLint drawFbo = -1, viewport[4] = {};
+    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &drawFbo);
+    glGetIntegerv(GL_VIEWPORT, viewport);
+    if (drawFbo != 0 || viewport[0] != 0 || viewport[1] != 0 ||
+        viewport[2] <= 0 || viewport[3] <= 0)
+        return false;
+
+    EGLint surfaceWidth = 0, surfaceHeight = 0;
+    EGLDisplay display = eglGetCurrentDisplay();
+    if (display == EGL_NO_DISPLAY ||
+        !eglQuerySurface(display, surface, EGL_WIDTH, &surfaceWidth) ||
+        !eglQuerySurface(display, surface, EGL_HEIGHT, &surfaceHeight) ||
+        surfaceWidth <= 0 || surfaceHeight <= 0 ||
+        viewport[2] != surfaceWidth || viewport[3] != surfaceHeight)
+        return false;
+
+    const bool started = BeginSceneResolutionRedirectForRenderTarget(
+        GL_FRAMEBUFFER, 0, surfaceWidth, surfaceHeight);
+    if (started) {
+        __sync_fetch_and_add(&g_cameraRedirectStarts, 1u);
+        logger->Info("[AML FSR] Cross-thread camera scene redirect started on EGL render thread");
+    }
+    return started;
+}
+
 
 void AbandonRenderTraceContext(EGLContext context)
 {
@@ -853,6 +905,12 @@ static unsigned int g_cameraCrossThreadDraws = 0;
 static unsigned int g_cameraCrossThreadFirstTid = 0;
 static unsigned int g_cameraCrossThreadLastTid = 0;
 static uintptr_t g_cameraCrossThreadLastCamera = 0;
+// Cross-thread camera bridge: camera callbacks run on a worker thread while
+// GLES commands execute on the EGL render thread. Redirection is started and
+// completed only from the thread that owns the current EGL context.
+static volatile unsigned int g_cameraEndPending = 0;
+static volatile unsigned int g_cameraRedirectStarts = 0;
+static volatile unsigned int g_cameraRedirectEnds = 0;
 
 static CameraSessionInfo* FindCameraSession(uintptr_t camera, bool create)
 {
@@ -960,12 +1018,14 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
     GLuint fbo=g_currentDrawFbo, program=g_currentProgram;
     uintptr_t rwTarget=GetRenderTargetForCurrentGlThread();
     uintptr_t camera=g_threadActiveCamera;
-    if (!camera && g_activeCamera) {
+    const uintptr_t globalCamera = __atomic_load_n(&g_activeCamera, __ATOMIC_ACQUIRE);
+    if (!camera && globalCamera) {
         const unsigned int tid = (unsigned int)syscall(__NR_gettid);
-        ++g_cameraCrossThreadDraws;
+        __sync_fetch_and_add(&g_cameraCrossThreadDraws, 1u);
         if (!g_cameraCrossThreadFirstTid) g_cameraCrossThreadFirstTid = tid;
         g_cameraCrossThreadLastTid = tid;
-        g_cameraCrossThreadLastCamera = g_activeCamera;
+        g_cameraCrossThreadLastCamera = globalCamera;
+        camera = globalCamera;
     }
     GLuint sampled[8];
     memcpy(sampled,g_boundTexture2D,sizeof(sampled));
@@ -1309,6 +1369,7 @@ static bool TryBeginSceneResolutionRedirectFromViewport(
 SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
 {
     if (g_sceneInternalGl) { GlViewport(x, y, width, height); return; }
+    FinishPendingCameraSceneRedirect();
     if (g_sceneRedirectActive && g_sceneRedirectTargetBound) {
         const float sx = (float)g_sceneFrame.lowWidth / (float)g_sceneFrame.width;
         const float sy = (float)g_sceneFrame.lowHeight / (float)g_sceneFrame.height;
@@ -1337,6 +1398,7 @@ SDECL_HOOK(void, GlViewport, GLint x, GLint y, GLsizei width, GLsizei height)
                    sizeof(g_threadActiveCameraSession->lastViewport));
         }
     }
+    TryBeginSceneResolutionRedirectFromCamera();
     TryBeginSceneResolutionRedirectFromViewport(x, y, width, height);
 }
 SDECL_HOOK(void, GlActiveTexture, GLenum texture)
@@ -1384,6 +1446,9 @@ SDECL_HOOK(void, GlDeleteTextures, GLsizei count, const GLuint* textures)
 
 SDECL_HOOK(void, GlClear, GLbitfield mask)
 {
+    if (g_sceneInternalGl) { GlClear(mask); return; }
+    FinishPendingCameraSceneRedirect();
+    TryBeginSceneResolutionRedirectFromCamera();
     if (!g_captureRenderDiagnostics) { GlClear(mask); return; }
     GlClear(mask);
     ++g_clearCalls;
@@ -1421,6 +1486,9 @@ SDECL_HOOK(void, GlUseProgram, GLuint program)
 
 SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 {
+    if (g_sceneInternalGl) { GlDrawArrays(mode, first, count); return; }
+    FinishPendingCameraSceneRedirect();
+    TryBeginSceneResolutionRedirectFromCamera();
     if (!g_captureRenderDiagnostics) { GlDrawArrays(mode, first, count); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlDrawArrays(mode, first, count);
@@ -1431,6 +1499,9 @@ SDECL_HOOK(void, GlDrawArrays, GLenum mode, GLint first, GLsizei count)
 }
 SDECL_HOOK(void, GlDrawElements, GLenum mode, GLsizei count, GLenum type, const void* indices)
 {
+    if (g_sceneInternalGl) { GlDrawElements(mode, count, type, indices); return; }
+    FinishPendingCameraSceneRedirect();
+    TryBeginSceneResolutionRedirectFromCamera();
     if (!g_captureRenderDiagnostics) { GlDrawElements(mode, count, type, indices); return; }
     uintptr_t caller = (uintptr_t)__builtin_return_address(0);
     GlDrawElements(mode, count, type, indices);
@@ -1683,13 +1754,14 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
 // Trace the actual GLES camera boundary: this, camera, flags.
 SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
 {
-    if (!g_captureRenderDiagnostics) return RwOpenGLCameraBeginUpdate(self, camera, flags);
     int result = RwOpenGLCameraBeginUpdate(self, camera, flags);
+    __atomic_store_n(&g_cameraEndPending, 0u, __ATOMIC_RELEASE);
+    __atomic_store_n(&g_activeCamera, (uintptr_t)camera, __ATOMIC_RELEASE);
+    g_threadActiveCamera = (uintptr_t)camera;
+    if (!g_captureRenderDiagnostics) return result;
     ++g_cameraBeginCalls;
     g_lastCameraBegin = (uintptr_t)camera;
-    g_activeCamera = (uintptr_t)camera;
-    g_threadActiveCamera = (uintptr_t)camera;
-    g_threadActiveCameraSession = FindCameraSession(g_activeCamera, true);
+    g_threadActiveCameraSession = FindCameraSession((uintptr_t)camera, true);
     if (g_threadActiveCameraSession) {
         g_threadActiveCameraSession->lastDraws = 0;
         g_threadActiveCameraSession->lastClears = 0;
@@ -1717,7 +1789,16 @@ SDECL_HOOK(int, RwOpenGLCameraBeginUpdate, void* self, void* camera, int flags)
 
 SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
 {
-    if (!g_captureRenderDiagnostics) return RwOpenGLCameraEndUpdate(self, camera, flags);
+    if (!g_captureRenderDiagnostics) {
+        int result = RwOpenGLCameraEndUpdate(self, camera, flags);
+        uintptr_t expected = (uintptr_t)camera;
+        if (__atomic_compare_exchange_n(&g_activeCamera, &expected, (uintptr_t)0,
+                false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+            __atomic_store_n(&g_cameraEndPending, 1u, __ATOMIC_RELEASE);
+        if (g_threadActiveCamera == (uintptr_t)camera) g_threadActiveCamera = 0;
+        g_threadActiveCameraSession = NULL;
+        return result;
+    }
     CameraBoundarySnapshot snapshot = {};
     CaptureCameraBoundarySnapshot(&snapshot, g_cameraEndViewportBefore);
     g_cameraEndFboBefore = snapshot.drawFbo;
@@ -1731,17 +1812,20 @@ SDECL_HOOK(int, RwOpenGLCameraEndUpdate, void* self, void* camera, int flags)
         else ++c.sessionsWithoutDraws;
     }
     int result = RwOpenGLCameraEndUpdate(self, camera, flags);
-    GLint fboAfter = 0;
-    glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fboAfter);
-    glGetIntegerv(GL_VIEWPORT, g_cameraEndViewportAfter);
-    g_cameraEndFboAfter = (GLuint)fboAfter;
+    if (eglGetCurrentContext() != EGL_NO_CONTEXT) {
+        GLint fboAfter = 0;
+        glGetIntegerv(GL_DRAW_FRAMEBUFFER_BINDING, &fboAfter);
+        glGetIntegerv(GL_VIEWPORT, g_cameraEndViewportAfter);
+        g_cameraEndFboAfter = (GLuint)fboAfter;
+    }
     ++g_cameraEndCalls;
     g_lastCameraEnd = (uintptr_t)camera;
-    if (g_threadActiveCamera == (uintptr_t)camera) {
-        g_threadActiveCamera = 0;
-        g_activeCamera = 0;
-        g_threadActiveCameraSession = NULL;
-    }
+    uintptr_t expected = (uintptr_t)camera;
+    if (__atomic_compare_exchange_n(&g_activeCamera, &expected, (uintptr_t)0,
+            false, __ATOMIC_ACQ_REL, __ATOMIC_ACQUIRE))
+        __atomic_store_n(&g_cameraEndPending, 1u, __ATOMIC_RELEASE);
+    if (g_threadActiveCamera == (uintptr_t)camera) g_threadActiveCamera = 0;
+    g_threadActiveCameraSession = NULL;
     return result;
 }
 
@@ -2460,6 +2544,10 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Cross-thread GL draws while another thread has active camera: %u firstTid=%u lastTid=%u camera=%p\n",
         g_cameraCrossThreadDraws, g_cameraCrossThreadFirstTid,
         g_cameraCrossThreadLastTid, (void*)g_cameraCrossThreadLastCamera);
+    fprintf(f,"Cross-thread camera redirect: starts=%u ends=%u pending=%u active=%s\n",
+        g_cameraRedirectStarts, g_cameraRedirectEnds,
+        __atomic_load_n(&g_cameraEndPending, __ATOMIC_ACQUIRE),
+        IsGlobalCameraActive() ? "YES" : "NO");
     fprintf(f,"Camera GL state changes: framebuffer binds=%u viewport changes=%u clears=%u\n",
         g_cameraFramebufferBinds, g_cameraViewportChanges, g_cameraClearCalls);
     fprintf(f,"Camera begin: FBO=%u viewport=%d,%d %dx%d\n", g_cameraBeginFbo,
