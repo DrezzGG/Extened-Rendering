@@ -772,6 +772,28 @@ static volatile unsigned int g_renderThreadTargetSelectCommandCalls = 0;
 static volatile uintptr_t g_renderThreadLastSelectedTarget = 0;
 static uintptr_t g_rqTargetSelectCommandSymbolAddress = 0;
 
+// Native GTA SA alternate-render-target telemetry. Symbol names, addresses,
+// and ABIs are confirmed against the matching ARM32 ELF and SDK source.
+static uintptr_t g_altBackTargetGlobal = 0;
+static uintptr_t g_altNoRenderTargetGlobal = 0;
+static volatile unsigned int g_altSetCalls = 0, g_altBindCalls = 0;
+static volatile unsigned int g_altFlushCalls = 0, g_altSwapCalls = 0;
+static volatile unsigned int g_altIsCalls = 0, g_altIsTrueCalls = 0, g_altIsFalseCalls = 0;
+static volatile uintptr_t g_altBackTargetAfterSet = 0, g_altBackTargetAfterBind = 0;
+static volatile uintptr_t g_altBackTargetAfterFlush = 0, g_altBackTargetAfterSwap = 0;
+static volatile int g_altLastWidth = 0, g_altLastHeight = 0;
+static volatile unsigned int g_altLastNoRenderTarget = 0;
+
+static uintptr_t ReadAltBackTargetGlobal()
+{
+    return g_altBackTargetGlobal ? *(volatile uintptr_t*)g_altBackTargetGlobal : 0;
+}
+static unsigned int ReadAltNoRenderTargetGlobal()
+{
+    return g_altNoRenderTargetGlobal ?
+        (unsigned int)(*(volatile unsigned char*)g_altNoRenderTargetGlobal) : 0xFFFFFFFFu;
+}
+
 static uintptr_t GetRenderTargetForCurrentGlThread()
 {
     if (g_renderThreadTargetKnown) return g_renderThreadCurrentRwTarget;
@@ -1489,6 +1511,48 @@ SDECL_HOOK(void, RqCommandTargetSelect, char** queueData)
 // ABI verified against the matching RenderWare SDK header: Select is STATIC, with
 // signature Select(RQRenderTarget* toSelect, bool force). ARM32 uses r0=target,
 // r1=force; there is no implicit this pointer.
+SDECL_HOOK(void, EmuSetAltRenderTarget, int width, int height)
+{
+    EmuSetAltRenderTarget(width, height);
+    __sync_fetch_and_add(&g_altSetCalls, 1u);
+    g_altLastWidth = width; g_altLastHeight = height;
+    g_altBackTargetAfterSet = ReadAltBackTargetGlobal();
+    g_altLastNoRenderTarget = ReadAltNoRenderTargetGlobal();
+}
+
+SDECL_HOOK(void, EmuBindAltRenderTarget)
+{
+    EmuBindAltRenderTarget();
+    __sync_fetch_and_add(&g_altBindCalls, 1u);
+    g_altBackTargetAfterBind = ReadAltBackTargetGlobal();
+    g_altLastNoRenderTarget = ReadAltNoRenderTargetGlobal();
+}
+
+SDECL_HOOK(void, EmuFlushAltRenderTarget)
+{
+    EmuFlushAltRenderTarget();
+    __sync_fetch_and_add(&g_altFlushCalls, 1u);
+    g_altBackTargetAfterFlush = ReadAltBackTargetGlobal();
+    g_altLastNoRenderTarget = ReadAltNoRenderTargetGlobal();
+}
+
+SDECL_HOOK(void, EmuSwapAltRenderTarget)
+{
+    EmuSwapAltRenderTarget();
+    __sync_fetch_and_add(&g_altSwapCalls, 1u);
+    g_altBackTargetAfterSwap = ReadAltBackTargetGlobal();
+    g_altLastNoRenderTarget = ReadAltNoRenderTargetGlobal();
+}
+
+SDECL_HOOK(int, EmuIsAltRenderTarget)
+{
+    const int result = EmuIsAltRenderTarget();
+    __sync_fetch_and_add(&g_altIsCalls, 1u);
+    if (result) __sync_fetch_and_add(&g_altIsTrueCalls, 1u);
+    else __sync_fetch_and_add(&g_altIsFalseCalls, 1u);
+    return result;
+}
+
 SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool force)
 {
     const uintptr_t previousTarget = g_currentRwTarget;
@@ -1967,6 +2031,34 @@ void InstallRenderWareTraceHooks(void* gameHandle)
         return;
     }
 
+    const char* altSetSymbol = "_Z22emu_SetAltRenderTargetii";
+    const char* altBindSymbol = "_Z23emu_BindAltRenderTargetv";
+    const char* altFlushSymbol = "_Z24emu_FlushAltRenderTargetv";
+    const char* altSwapSymbol = "_Z23emu_SwapAltRenderTargetv";
+    const char* altIsSymbol = "_Z21emu_IsAltRenderTargetv";
+
+    uintptr_t altSetAddress = aml->GetSym(gameHandle, altSetSymbol);
+    uintptr_t altBindAddress = aml->GetSym(gameHandle, altBindSymbol);
+    uintptr_t altFlushAddress = aml->GetSym(gameHandle, altFlushSymbol);
+    uintptr_t altSwapAddress = aml->GetSym(gameHandle, altSwapSymbol);
+    uintptr_t altIsAddress = aml->GetSym(gameHandle, altIsSymbol);
+    g_altBackTargetGlobal = aml->GetSym(gameHandle, "backTarget");
+    g_altNoRenderTargetGlobal = aml->GetSym(gameHandle, "NoRenderTarget");
+
+    LogGameSymbol("emu_SetAltRenderTarget(int,int)", altSetAddress);
+    LogGameSymbol("emu_BindAltRenderTarget()", altBindAddress);
+    LogGameSymbol("emu_FlushAltRenderTarget()", altFlushAddress);
+    LogGameSymbol("emu_SwapAltRenderTarget()", altSwapAddress);
+    LogGameSymbol("emu_IsAltRenderTarget()", altIsAddress);
+    LogGameSymbol("backTarget global", g_altBackTargetGlobal);
+    LogGameSymbol("NoRenderTarget global", g_altNoRenderTargetGlobal);
+
+    if (altSetAddress) HOOKSYM(EmuSetAltRenderTarget, gameHandle, altSetSymbol);
+    if (altBindAddress) HOOKSYM(EmuBindAltRenderTarget, gameHandle, altBindSymbol);
+    if (altFlushAddress) HOOKSYM(EmuFlushAltRenderTarget, gameHandle, altFlushSymbol);
+    if (altSwapAddress) HOOKSYM(EmuSwapAltRenderTarget, gameHandle, altSwapSymbol);
+    if (altIsAddress) HOOKSYM(EmuIsAltRenderTarget, gameHandle, altIsSymbol);
+
     const char* selectSymbol = "_ZN14RQRenderTarget6SelectEPS_b";
     const char* viewportSymbol = "_ZN14RQRenderTarget8ViewportEiijj";
     const char* cameraBeginSymbol = "_Z26_rwOpenGLCameraBeginUpdatePvS_i";
@@ -2087,6 +2179,27 @@ void AppendRenderTraceDiagnostic()
     fprintf(f,"Private scene target: FBO=%u colorTexture=%u depthRenderbuffer=%u size=%dx%d low=%dx%d\n",
         g_sceneTargetFbo, g_sceneTargetTexture, g_sceneTargetDepthStencil,
         g_sceneTargetWidth, g_sceneTargetHeight, g_sceneTargetLowWidth, g_sceneTargetLowHeight);
+    fprintf(f,"\n[Native GTA SA Alternate Render Target]\n");
+    fprintf(f,"Hooks: Set=%s Bind=%s Flush=%s Swap=%s IsAlt=%s backTargetGlobal=%s NoRenderTargetGlobal=%s\n",
+        altSetAddress ? "YES" : "NO", altBindAddress ? "YES" : "NO",
+        altFlushAddress ? "YES" : "NO", altSwapAddress ? "YES" : "NO",
+        altIsAddress ? "YES" : "NO", g_altBackTargetGlobal ? "YES" : "NO",
+        g_altNoRenderTargetGlobal ? "YES" : "NO");
+    fprintf(f,"Calls: Set=%u Bind=%u Flush=%u Swap=%u IsAlt=%u (true=%u false=%u)\n",
+        __atomic_load_n(&g_altSetCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altBindCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altFlushCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altSwapCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altIsCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altIsTrueCalls, __ATOMIC_RELAXED),
+        __atomic_load_n(&g_altIsFalseCalls, __ATOMIC_RELAXED));
+    fprintf(f,"Last Set dimensions=%dx%d NoRenderTarget=%u\n",
+        (int)g_altLastWidth, (int)g_altLastHeight,
+        (unsigned int)g_altLastNoRenderTarget);
+    fprintf(f,"backTarget snapshots: afterSet=%p afterBind=%p afterFlush=%p afterSwap=%p current=%p\n",
+        (void*)g_altBackTargetAfterSet, (void*)g_altBackTargetAfterBind,
+        (void*)g_altBackTargetAfterFlush, (void*)g_altBackTargetAfterSwap,
+        (void*)ReadAltBackTargetGlobal());
     fprintf(f,"\n[Scene Resolution Redirect Runtime Counters]\n");
     fprintf(f,"RenderWare redirect attempts=%u activated=%u FSR completed=%u FSR failed=%u linear fallback attempts=%u\n",
         __atomic_load_n(&g_sceneRedirectAttempts, __ATOMIC_RELAXED),
