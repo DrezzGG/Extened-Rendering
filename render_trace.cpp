@@ -1450,9 +1450,10 @@ static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
     __atomic_store_n(&slot.ready, sequence + 1u, __ATOMIC_RELEASE);
 }
 
-// ABI: RQRenderTarget::Select receives two ARM32 arguments in r0/r1.
-// Keep argument 0 named 'target' (not C++ this) so null selections are explicit.
-SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
+// ABI: RQRenderTarget::Select is a C++ member function with signature
+// Select(RQRenderTarget* target, bool clear). On ARM32, r0 is the implicit
+// this pointer, r1 is target, and r2 is clear.
+SDECL_HOOK(void, RqRenderTargetSelect, void* self, void* target, bool clear)
 {
     const uintptr_t previousTarget = g_currentRwTarget;
     const uintptr_t previousInProgress = g_rqSelectInProgressTarget;
@@ -1466,7 +1467,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
     }
     g_rqSelectInProgressTarget = (uintptr_t)target;
     if (!g_captureRenderDiagnostics) {
-        RqRenderTargetSelect(target, clear);
+        RqRenderTargetSelect(self, target, clear);
         g_rqSelectInProgressTarget = previousInProgress;
         g_lastRwTargetSelected = (uintptr_t)target;
         g_currentRwTarget = (uintptr_t)target;
@@ -1478,7 +1479,7 @@ SDECL_HOOK(void, RqRenderTargetSelect, void* target, bool clear)
     SceneBoundarySnapshot selectEntry = {};
     SceneBoundarySnapshot selectExit = {};
     if (captureContext) CaptureSceneBoundarySnapshot(&selectEntry);
-    RqRenderTargetSelect(target, clear);
+    RqRenderTargetSelect(self, target, clear);
     g_rqSelectInProgressTarget = previousInProgress;
     if (captureContext) {
         CaptureSceneBoundarySnapshot(&selectExit);
