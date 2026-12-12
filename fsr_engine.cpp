@@ -472,6 +472,12 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
         return false;
     }
 
+    // Allocate the internal output framebuffer before comparing object names.
+    // At first use g_outputFramebuffer is 0, which is also the valid EGL
+    // default framebuffer passed by the live presentation probe. Comparing
+    // before allocation falsely reports an alias and rejects every first frame.
+    if (!EnsureOutputTargets(outputWidth, outputHeight)) return false;
+
     if (sourceTexture == g_intermediateTexture || sourceTexture == g_outputTexture)
     {
         SetError("FSR source texture aliases an internal pipeline texture");
@@ -482,7 +488,6 @@ bool FSR_Process(GLuint sourceTexture, int sourceWidth, int sourceHeight,
         SetError("Destination framebuffer aliases the FSR output framebuffer");
         return false;
     }
-    if (!EnsureOutputTargets(outputWidth, outputHeight)) return false;
 
     // Validate both programs before touching caller GL state. A stale or
     // context-invalid object must never reach glDispatchCompute.
