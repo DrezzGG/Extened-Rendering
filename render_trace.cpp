@@ -2481,7 +2481,7 @@ void AppendRenderTraceDiagnostic()
     g_currentDrawFbo=g_currentReadFbo=g_currentProgram=0;
     g_currentRwTarget=0;
     g_lastRwTargetSelected=0;
-    g_lastRwTargetClear=false;
+    g_lastRwTargetForce=false;
     g_renderTargetCreateCalls=0;
     g_renderTargetCreateWithDepthCalls=0;
     g_activeCamera=0;
