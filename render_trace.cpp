@@ -764,6 +764,9 @@ static uintptr_t g_rqSelectInProgressTarget = 0;
 // most recently queued target, which can already have advanced.
 static thread_local uintptr_t g_renderThreadCurrentRwTarget = 0;
 static thread_local bool g_renderThreadTargetKnown = false;
+static volatile unsigned int g_renderThreadTargetSelectCommandCalls = 0;
+static volatile uintptr_t g_renderThreadLastSelectedTarget = 0;
+static uintptr_t g_rqTargetSelectCommandSymbolAddress = 0;
 
 static uintptr_t GetRenderTargetForCurrentGlThread()
 {
@@ -1470,6 +1473,8 @@ SDECL_HOOK(void, RqCommandTargetSelect, char** queueData)
         memcpy(&target, *queueData, sizeof(target));
     g_renderThreadCurrentRwTarget = (uintptr_t)target;
     g_renderThreadTargetKnown = true;
+    __sync_fetch_and_add(&g_renderThreadTargetSelectCommandCalls, 1u);
+    __atomic_store_n(&g_renderThreadLastSelectedTarget, (uintptr_t)target, __ATOMIC_RELAXED);
     RqCommandTargetSelect(queueData);
 }
 
@@ -1980,6 +1985,7 @@ void InstallRenderWareTraceHooks(void* gameHandle)
 
     const char* targetSelectCommandSymbol = "_Z25RQ_Command_rqTargetSelectRPc";
     uintptr_t targetSelectCommandAddress = aml->GetSym(gameHandle, targetSelectCommandSymbol);
+    g_rqTargetSelectCommandSymbolAddress = targetSelectCommandAddress;
     LogGameSymbol("RQ_Command_rqTargetSelect", targetSelectCommandAddress);
     if (targetSelectCommandAddress) {
         HOOKSYM(RqCommandTargetSelect, gameHandle, targetSelectCommandSymbol);
@@ -2172,6 +2178,11 @@ void AppendRenderTraceDiagnostic()
             e.exit.viewport[0], e.exit.viewport[1], e.exit.viewport[2], e.exit.viewport[3]);
     }
     fprintf(f,"\n[GTASA RenderWare Trace]\n");
+    fprintf(f,"[RenderQueue Target Selection Trace]\n");
+    fprintf(f,"command symbol=%p calls=%u last-target=%p\n",
+        (void*)g_rqTargetSelectCommandSymbolAddress,
+        __atomic_load_n(&g_renderThreadTargetSelectCommandCalls, __ATOMIC_RELAXED),
+        (void*)__atomic_load_n(&g_renderThreadLastSelectedTarget, __ATOMIC_RELAXED));
     fprintf(f,"RQRenderTarget::Select calls: %u (null-target=%u nonnull-target=%u first-target=%p first-force=%s)\n",
         g_rqSelectCalls, g_rqSelectNullTargetCalls, g_rqSelectNonNullTargetCalls,
         (void*)g_rqSelectFirstTarget, g_rqSelectFirstForce ? "YES" : "NO");
