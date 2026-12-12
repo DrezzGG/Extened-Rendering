@@ -2662,16 +2662,16 @@ void AppendRenderTraceDiagnostic()
         g_renderQueueProcessCommandHookAttempted ? "YES" : "NO",
         g_renderQueueProcessCommandHookInstalled ? "YES" : "NO",
         dispatchCaptured, dispatchTotal, kRenderQueueDispatchCapacity);
-    fprintf(f,"ProcessCommand hook entries observed: %u\\n",
+    fprintf(f,"ProcessCommand hook entries observed: %u\n",
         __atomic_load_n(&g_renderQueueProcessCommandEntryCalls, __ATOMIC_RELAXED));
-    fprintf(f,"[Graphics Thread Dispatch Boundary]\\n");
-    fprintf(f,"symbol=%p hook-attempted=%s hook-installed=%s entry=%u exit=%u\\n",
+    fprintf(f,"[Graphics Thread Dispatch Boundary]\n");
+    fprintf(f,"symbol=%p hook-attempted=%s hook-installed=%s entry=%u exit=%u\n",
         (void*)g_graphicsThreadSymbolAddress,
         g_graphicsThreadHookAttempted ? "YES" : "NO",
         g_graphicsThreadHookInstalled ? "YES" : "NO",
         __atomic_load_n(&g_graphicsThreadEntryCalls, __ATOMIC_RELAXED),
         __atomic_load_n(&g_graphicsThreadExitCalls, __ATOMIC_RELAXED));
-    fprintf(f,"entry tid=%u context=%p surface=%p caller=%p | exit tid=%u context=%p surface=%p caller=%p\\n",
+    fprintf(f,"entry tid=%u context=%p surface=%p caller=%p | exit tid=%u context=%p surface=%p caller=%p\n",
         __atomic_load_n(&g_graphicsThreadEntryTid, __ATOMIC_RELAXED),
         (void*)__atomic_load_n(&g_graphicsThreadEntryContext, __ATOMIC_RELAXED),
         (void*)__atomic_load_n(&g_graphicsThreadEntrySurface, __ATOMIC_RELAXED),
@@ -2982,7 +2982,7 @@ void AppendRenderTraceDiagnostic()
             e.fbo, e.viewport[0], e.viewport[1], e.viewport[2], e.viewport[3],
             e.program, (unsigned int)e.mode, e.count, (unsigned int)e.clearMask);
         if (e.stateQueryValid)
-            fprintf(f,"      LIVE-QUERY FBO=%u VP=%d,%d %dx%d\\n", e.queriedFbo,
+            fprintf(f,"      LIVE-QUERY FBO=%u VP=%d,%d %dx%d\n", e.queriedFbo,
                 e.queriedViewport[0], e.queriedViewport[1],
                 e.queriedViewport[2], e.queriedViewport[3]);
     }
