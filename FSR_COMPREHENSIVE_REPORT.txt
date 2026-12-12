@@ -1,0 +1,824 @@
+AML FSR — COMPREHENSIVE TWO-ELF INVESTIGATION
+Read-only analysis. No binary modification.
+C++17 self-contained scanner.
+Purpose: map GTA SA RenderWare/RenderQueue/alternate-target path and compare FSR plugin symbols/GL path.
+
+===== libGTASA.so =====
+Path: /storage/emulated/0/libGTASA.so
+Size: 11707712 bytes
+ELF32 LE ARM: YES
+Type: 3 Entry: 0x1A1800
+LOAD segments: 6 | symbols: 22029
+  VA=0x0 OFF=0x0 FILE=0x65C714 MEM=0x65C714 FLAGS=0x5 EXEC
+  VA=0x6604B0 OFF=0x6604B0 FILE=0x528D5 MEM=0x438B40 FLAGS=0x6
+  VA=0xAA0000 OFF=0x6B8000 FILE=0x160 MEM=0x160 FLAGS=0x4
+  VA=0xAA8000 OFF=0x6C0000 FILE=0x300000 MEM=0x300000 FLAGS=0x5 EXEC
+  VA=0xDA8000 OFF=0x9C0000 FILE=0x34 MEM=0x34 FLAGS=0x5 EXEC
+  VA=0xDB0000 OFF=0x9C8000 FILE=0x1620E0 MEM=0x1620E0 FLAGS=0x6
+
+===== TARGET SYMBOL INVENTORY =====
+  glBindFramebuffer
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glFramebufferTexture2D
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glViewport
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  _Z14emu_glViewportiiii
+    value=0x1BB7B4 (raw=0x1BB7B5) size=192 type=2 bind=1 THUMB fileoff=0x1BB7B4
+    bytes: F0 B5 03 AF 2D E9 00 07 04 46 29 48 98 46 15 46 78 44 0E 46 00 68 00 78 F0 BB 24 48 78 44 00 68 00 68 C8 B3 23 48 78 44 00 68 00 78 00 28 1C BF
+  _Z21emu_IsAltRenderTargetv
+    value=0x1BB874 (raw=0x1BB875) size=44 type=2 bind=1 THUMB fileoff=0x1BB874
+    bytes: 08 48 00 22 08 49 78 44 79 44 00 68 09 68 00 78 09 68 00 28 08 BF 01 22 00 29 18 BF 01 21 02 EA 01 00 70 47 8A BF 4B 00 3C C4 4B 00
+  _Z22emu_SetAltRenderTargetii
+    value=0x1BB94C (raw=0x1BB94D) size=444 type=2 bind=1 THUMB fileoff=0x1BB94C
+    bytes: F0 B5 03 AF 4D F8 04 BD 84 B0 05 46 53 48 0C 46 78 44 00 68 00 68 A8 42 06 D1 4F 48 78 44 00 68 00 68 A0 42 00 F0 93 80 4D 48 78 44 00 68 00 68
+  _Z23emu_BindAltRenderTargetv
+    value=0x1BC230 (raw=0x1BC231) size=92 type=2 bind=1 THUMB fileoff=0x1BC230
+    bytes: 80 B5 6F 46 84 B0 11 48 78 44 00 68 00 7B 98 B1 0F 48 00 21 78 44 00 68 00 68 D9 F7 A6 E9 0D 48 69 46 4F F0 7E 52 00 23 78 44 60 F9 CF 0A 01 20
+  _Z24emu_FlushAltRenderTargetv
+    value=0x1BC28C (raw=0x1BC28D) size=1504 type=2 bind=1 THUMB fileoff=0x1BC28C
+    bytes: DF F8 6C 05 78 44 00 68 00 78 00 28 40 F0 AC 82 DF F8 58 05 78 44 00 68 00 68 00 28 08 BF 70 47 F0 B5 03 AF 2D E9 00 0B 00 20 01 21 D9 F7 6E E9
+  _Z23emu_DropAltRenderTargetv
+    value=0x1BC9BC (raw=0x1BC9BD) size=56 type=2 bind=1 THUMB fileoff=0x1BC9BC
+    bytes: 80 B5 6F 46 84 B0 0B 48 01 21 78 44 00 68 01 70 00 20 01 21 D8 F7 E2 ED C0 EF 50 00 69 46 02 20 4F F0 7E 52 00 23 41 F9 CF 0A DB F7 26 EE 04 B0
+  _Z23emu_SwapAltRenderTargetv
+    value=0x1BC9F4 (raw=0x1BC9F5) size=44 type=2 bind=1 THUMB fileoff=0x1BC9F4
+    bytes: 08 48 78 44 00 68 00 78 28 B9 80 B5 6F 46 DA F7 92 E8 BD E8 80 40 04 48 00 21 78 44 00 68 01 70 70 47 00 BF 4E BD 4B 00 36 BD 4B 00
+  _Z26emu_BindShadowRenderTargetv
+    value=0x1BCA20 (raw=0x1BCA21) size=152 type=2 bind=1 THUMB fileoff=0x1BCA20
+    bytes: 80 B5 6F 46 84 B0 1C 48 1C 49 78 44 79 44 00 68 09 68 00 68 09 78 51 B1 48 B9 10 20 10 21 00 22 00 23 DF F7 66 EF 16 49 79 44 09 68 08 60 90 B9
+  _Z18GetES2TargetFormatP14RQRenderTarget
+    value=0x1D000C (raw=0x1D000D) size=12 type=2 bind=1 THUMB fileoff=0x1D000C
+    bytes: 41 68 00 20 00 29 08 BF 02 20 70 47
+  _ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType
+    value=0x1D0790 (raw=0x1D0791) size=296 type=2 bind=1 THUMB fileoff=0x1D0790
+    bytes: F0 B5 03 AF 2D E9 00 0B 81 46 1C 20 1E 46 15 46 88 46 C8 F7 66 E9 C0 EF 50 00 04 46 04 F1 0C 00 C4 E9 01 56 40 F9 8F 0A 2C 20 C8 F7 5A E9 3C 49
+  _ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_
+    value=0x1D08C0 (raw=0x1D08C1) size=280 type=2 bind=1 THUMB fileoff=0x1D08C0
+    bytes: F0 B5 03 AF 2D E9 00 07 81 46 1C 20 1D 46 92 46 88 46 C8 F7 CE E8 04 46 A8 68 00 26 C4 E9 01 A0 2C 20 C4 E9 03 56 C4 E9 05 66 C8 F7 C2 E8 38 49
+  _ZN14RQRenderTarget6SelectEPS_b
+    value=0x1D09D8 (raw=0x1D09D9) size=472 type=2 bind=1 THUMB fileoff=0x1D09D8
+    bytes: B0 B5 02 AF 04 46 6F 48 78 44 00 68 00 68 A0 42 02 D1 01 29 00 D0 B0 BD 6B 48 1B 23 6B 49 78 44 79 44 00 68 09 68 02 68 0C 60 D2 F8 74 12 C2 F8
+  _ZN14RQRenderTarget6DeleteEPS_
+    value=0x1D0BB0 (raw=0x1D0BB1) size=352 type=2 bind=1 THUMB fileoff=0x1D0BB0
+    bytes: B0 B5 02 AF 04 46 52 48 78 44 00 68 00 68 A0 42 50 D1 50 48 1B 23 78 44 00 68 01 68 D1 F8 74 22 C1 F8 78 32 13 60 00 23 D1 F8 74 22 04 32 C1 F8
+  _Z25RQ_Command_rqTargetSelectRPc
+    value=0x1D0F50 (raw=0x1D0F51) size=132 type=2 bind=1 THUMB fileoff=0x1D0F50
+    bytes: D0 B5 02 AF 82 B0 01 68 1B 4A 51 F8 04 4B 7A 44 01 60 00 2C 14 60 0E D0 A1 69 48 F6 40 50 BF F7 8E EE 20 68 00 21 D0 E9 01 23 00 20 02 B0 BD E8
+  _Z14GraphicsThreadPv
+    value=0x1D21FC (raw=0x1D21FD) size=740 type=2 bind=1 THUMB fileoff=0x1D21FC
+    bytes: F0 B5 03 AF 2D E9 00 0F 8D B0 BB F7 A8 EA A8 48 78 44 00 68 00 68 CE F7 A8 EA A6 48 78 44 00 68 00 78 00 28 40 F0 3D 81 A3 48 0A AC AB 49 0D F1
+  _ZN14RQRenderTarget8ViewportEiijj
+    value=0x1D3BB8 (raw=0x1D3BB9) size=236 type=2 bind=1 THUMB fileoff=0x1D3BB8
+    bytes: B0 B5 02 AF 38 4C 1D 25 7C 44 D4 F8 00 C0 DC F8 00 40 D4 F8 74 E2 C4 F8 78 52 CE F8 00 50 D4 F8 74 52 04 35 C4 F8 74 52 DC F8 00 50 D5 F8 74 42
+  _ZN14RQRenderTarget5ClearEjPffi
+    value=0x1D3CA4 (raw=0x1D3CA5) size=252 type=2 bind=1 THUMB fileoff=0x1D3CA4
+    bytes: B0 B5 02 AF 84 B0 3C 4C 1E 25 7C 44 D4 F8 00 C0 DC F8 00 40 D4 F8 74 E2 C4 F8 78 52 CE F8 00 50 D4 F8 74 52 04 35 C4 F8 74 52 DC F8 00 50 D5 F8
+  _Z17RwCameraEndUpdateP8RwCamera
+    value=0x1D5A94 (raw=0x1D5A95) size=4 type=2 bind=1 THUMB fileoff=0x1D5A94
+    bytes: C1 69 08 47
+  _Z19RwCameraBeginUpdateP8RwCamera
+    value=0x1D5A98 (raw=0x1D5A99) size=4 type=2 bind=1 THUMB fileoff=0x1D5A98
+    bytes: 81 69 08 47
+  _Z18RwCameraShowRasterP8RwCameraPvj
+    value=0x1D5D94 (raw=0x1D5D95) size=20 type=2 bind=1 THUMB fileoff=0x1D5D94
+    bytes: D0 B5 02 AF 04 46 20 6E B5 F7 18 EA 00 28 18 BF 20 46 D0 BD
+  _ZN12SelectScreen13MenuSelection10DeselectedEv
+    value=0x2A3A42 (raw=0x2A3A43) size=2 type=2 bind=2 THUMB fileoff=0x2A3A42
+    bytes: 70 47
+  _ZN12SelectScreen16SettingSelection10DeselectedEv
+    value=0x2A489C (raw=0x2A489D) size=52 type=2 bind=2 THUMB fileoff=0x2A489C
+    bytes: 01 7E 00 29 08 BF 70 47 80 B5 6F 46 00 21 01 76 F4 F6 62 E9 00 28 BD E8 80 40 00 D0 70 47 04 48 01 21 00 22 4F F0 7E 53 78 44 00 68 EB F6 7E BA
+  _Z17NewTileRendererCBP8RwCameraiiPv
+    value=0x3F5BCC (raw=0x3F5BCD) size=1136 type=2 bind=1 THUMB fileoff=0x3F5BCC
+    bytes: F0 B5 03 AF 2D E9 00 07 2D ED 06 8B 86 B0 81 46 DF F8 C8 03 92 46 78 44 06 68 D6 F8 04 80 C6 F8 04 90 98 F5 CA EE D6 E9 00 01 A1 F5 22 EC 70 68
+  _Z11RenderSceneb
+    value=0x3F609C (raw=0x3F609D) size=672 type=2 bind=1 THUMB fileoff=0x3F609C
+    bytes: D0 B5 02 AF 2D ED 06 8B 01 28 0A D1 8C 48 78 44 01 68 4A 69 02 F1 30 00 00 2A 08 BF 08 1D 9A F5 4A ED 88 48 88 49 78 44 79 44 04 68 09 68 60 68
+  _Z19psCameraBeginUpdateP8RwCamera
+    value=0x5E4D94 (raw=0x5E4D95) size=44 type=2 bind=1 THUMB fileoff=0x5E4D94
+    bytes: D0 B5 02 AF 08 48 78 44 00 68 40 68 B4 F7 98 E2 00 28 1E BF 01 24 20 46 D0 BD 26 20 00 21 00 24 AC F7 78 E1 20 46 D0 BD BA 3B 09 00
+  _Z18psCameraShowRasterP8RwCamera
+    value=0x5E4DC0 (raw=0x5E4DC1) size=8 type=2 bind=1 THUMB fileoff=0x5E4DC0
+    bytes: 00 21 00 22 A8 F7 44 B0
+  _ZN15ES2RenderTarget10backBufferE
+    value=0x67A3C8 (raw=0x67A3C8) size=4 type=1 bind=1  fileoff=0x67A3C8
+    bytes: FF FF FF FF
+  NoRenderTarget
+    value=0x6B4054 (raw=0x6B4054) size=1 type=1 bind=1 
+  GraphicsThreadHandle
+    value=0x6BCC44 (raw=0x6BCC44) size=4 type=1 bind=1 
+  KillGraphicsThread
+    value=0x6BCC50 (raw=0x6BCC50) size=1 type=1 bind=1 
+  _ZN9RQTexture8selectedE
+    value=0x6BCCF0 (raw=0x6BCCF0) size=16 type=1 bind=1 
+  _ZN14RQRenderTarget8selectedE
+    value=0x6BCD00 (raw=0x6BCD00) size=4 type=1 bind=1 
+  _ZN17CVehicleRecording15pPlaybackBufferE
+    value=0x7B4DE4 (raw=0x7B4DE4) size=64 type=1 bind=1 
+  _ZN17CVehicleRecording18PlaybackBufferSizeE
+    value=0x7B4E64 (raw=0x7B4E64) size=64 type=1 bind=1 
+  _ZN9CLightFxs13backBufferRasE
+    value=0xA59E8C (raw=0xA59E8C) size=4 type=1 bind=1 
+
+===== CALLER CROSS-REFERENCES (validated encoding candidates) =====
+Branch candidates found: 0
+NOTE: branch decoding is candidate-level; inspect surrounding bytes before treating a hit as a proven call edge.
+
+===== TARGET FUNCTION WINDOWS =====
+
+_Z14emu_glViewportiiii @ 0x1BB7B4 size=192 (first 160 bytes)
+  0x1BB7B4 : F0 B5 03 AF 2D E9 00 07 04 46 29 48 98 46 15 46
+  0x1BB7C4 : 78 44 0E 46 00 68 00 78 F0 BB 24 48 78 44 00 68
+  0x1BB7D4 : 00 68 C8 B3 23 48 78 44 00 68 00 78 00 28 1C BF
+  0x1BB7E4 : BD E8 00 07 F0 BD 20 48 78 44 D0 F8 00 90 D9 F8
+  0x1BB7F4 : 00 00 44 43 E3 F7 02 ED 01 46 20 46 E2 F7 80 EF
+  0x1BB804 : 04 46 1A 48 78 44 D0 F8 00 A0 DA F8 00 00 46 43
+  0x1BB814 : E0 F7 68 EC 01 46 30 46 E2 F7 72 EF 06 46 D9 F8
+  0x1BB824 : 00 00 45 43 E3 F7 EA EC 01 46 28 46 E2 F7 68 EF
+  0x1BB834 : 05 46 DA F8 00 00 00 FB 08 F8 E0 F7 54 EC 01 46
+  0x1BB844 : 40 46 E2 F7 5E EF 80 46 20 46 31 46 2A 46 43 46
+
+_Z21emu_IsAltRenderTargetv @ 0x1BB874 size=44 (first 44 bytes)
+  0x1BB874 : 08 48 00 22 08 49 78 44 79 44 00 68 09 68 00 78
+  0x1BB884 : 09 68 00 28 08 BF 01 22 00 29 18 BF 01 21 02 EA
+  0x1BB894 : 01 00 70 47 8A BF 4B 00 3C C4 4B 00
+
+_Z22emu_SetAltRenderTargetii @ 0x1BB94C size=444 (first 160 bytes)
+  0x1BB94C : F0 B5 03 AF 4D F8 04 BD 84 B0 05 46 53 48 0C 46
+  0x1BB95C : 78 44 00 68 00 68 A8 42 06 D1 4F 48 78 44 00 68
+  0x1BB96C : 00 68 A0 42 00 F0 93 80 4D 48 78 44 00 68 00 68
+  0x1BB97C : F8 B1 DF F7 74 EB 4B 48 00 2D 78 44 00 68 00 68
+  0x1BB98C : 18 BF 00 2C 57 D1 30 B1 DF F7 68 EB 47 48 00 21
+  0x1BB99C : 78 44 00 68 01 60 46 48 00 23 46 49 46 4A 78 44
+  0x1BB9AC : 79 44 7A 44 00 68 09 68 12 68 03 60 0B 60 13 60
+  0x1BB9BC : 6D E0 42 48 78 44 00 68 68 BB 41 48 41 49 78 44
+  0x1BB9CC : 79 44 06 68 08 68 31 68 00 68 DF F7 B2 ED 3E 49
+  0x1BB9DC : 3E 4B 79 44 7B 44 0A 68 31 68 18 60 12 68 10 46
+
+_Z23emu_BindAltRenderTargetv @ 0x1BC230 size=92 (first 92 bytes)
+  0x1BC230 : 80 B5 6F 46 84 B0 11 48 78 44 00 68 00 7B 98 B1
+  0x1BC240 : 0F 48 00 21 78 44 00 68 00 68 D9 F7 A6 E9 0D 48
+  0x1BC250 : 69 46 4F F0 7E 52 00 23 78 44 60 F9 CF 0A 01 20
+  0x1BC260 : 41 F9 CF 0A DC F7 E6 E9 07 48 00 21 78 44 00 68
+  0x1BC270 : 00 68 D9 F7 92 E9 04 B0 80 BD 00 BF D0 AC 4B 00
+  0x1BC280 : 34 D6 4B 00 7C C5 42 00 4C BA 4B 00
+
+_Z24emu_FlushAltRenderTargetv @ 0x1BC28C size=1504 (first 160 bytes)
+  0x1BC28C : DF F8 6C 05 78 44 00 68 00 78 00 28 40 F0 AC 82
+  0x1BC29C : DF F8 58 05 78 44 00 68 00 68 00 28 08 BF 70 47
+  0x1BC2AC : F0 B5 03 AF 2D E9 00 0B 00 20 01 21 D9 F7 6E E9
+  0x1BC2BC : DF F8 40 05 DF F8 40 15 DF F8 40 25 78 44 79 44
+  0x1BC2CC : 7A 44 00 68 09 68 12 68 05 68 91 F8 00 80 10 78
+  0x1BC2DC : 60 B3 DF F8 2C 05 DF F8 2C 15 78 44 DF F8 28 25
+  0x1BC2EC : 79 44 00 68 7A 44 90 ED 00 0A B5 EE 40 0A F1 EE
+  0x1BC2FC : 10 FA 08 BF 0A 46 14 68 20 46 DB F7 60 EF DF F8
+  0x1BC30C : 0C 35 20 46 14 21 04 22 7B 44 DC F7 0C E8 DF F8
+  0x1BC31C : 00 35 20 46 15 21 04 22 7B 44 DC F7 04 E8 DF F8
+
+_Z23emu_DropAltRenderTargetv @ 0x1BC9BC size=56 (first 56 bytes)
+  0x1BC9BC : 80 B5 6F 46 84 B0 0B 48 01 21 78 44 00 68 01 70
+  0x1BC9CC : 00 20 01 21 D8 F7 E2 ED C0 EF 50 00 69 46 02 20
+  0x1BC9DC : 4F F0 7E 52 00 23 41 F9 CF 0A DB F7 26 EE 04 B0
+  0x1BC9EC : 80 BD 00 BF 7E BD 4B 00
+
+_Z23emu_SwapAltRenderTargetv @ 0x1BC9F4 size=44 (first 44 bytes)
+  0x1BC9F4 : 08 48 78 44 00 68 00 78 28 B9 80 B5 6F 46 DA F7
+  0x1BCA04 : 92 E8 BD E8 80 40 04 48 00 21 78 44 00 68 01 70
+  0x1BCA14 : 70 47 00 BF 4E BD 4B 00 36 BD 4B 00
+
+_Z26emu_BindShadowRenderTargetv @ 0x1BCA20 size=152 (first 152 bytes)
+  0x1BCA20 : 80 B5 6F 46 84 B0 1C 48 1C 49 78 44 79 44 00 68
+  0x1BCA30 : 09 68 00 68 09 78 51 B1 48 B9 10 20 10 21 00 22
+  0x1BCA40 : 00 23 DF F7 66 EF 16 49 79 44 09 68 08 60 90 B9
+  0x1BCA50 : 14 48 15 49 15 4A 78 44 79 44 7A 44 00 68 09 68
+  0x1BCA60 : 12 68 03 68 09 68 10 68 00 22 D0 F7 44 EC 10 49
+  0x1BCA70 : 79 44 09 68 08 60 00 21 D8 F7 8E ED 0D 48 69 46
+  0x1BCA80 : 00 22 00 23 78 44 60 F9 CF 0A 01 20 41 F9 CF 0A
+  0x1BCA90 : DB F7 D0 ED 04 B0 80 BD 66 CC 4B 00 D8 AD 4B 00
+  0x1BCAA0 : 48 CC 4B 00 62 B2 4B 00 DC B7 4B 00 F2 BD 4B 00
+  0x1BCAB0 : 20 CC 4B 00 70 BD 42 00
+
+_Z18GetES2TargetFormatP14RQRenderTarget @ 0x1D000C size=12 (first 12 bytes)
+  0x1D000C : 41 68 00 20 00 29 08 BF 02 20 70 47
+
+_ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType @ 0x1D0790 size=296 (first 160 bytes)
+  0x1D0790 : F0 B5 03 AF 2D E9 00 0B 81 46 1C 20 1E 46 15 46
+  0x1D07A0 : 88 46 C8 F7 66 E9 C0 EF 50 00 04 46 04 F1 0C 00
+  0x1D07B0 : C4 E9 01 56 40 F9 8F 0A 2C 20 C8 F7 5A E9 3C 49
+  0x1D07C0 : 37 A3 3C 4A 00 2D 79 44 63 F9 EF 0A 7A 44 4F F0
+  0x1D07D0 : 00 03 09 68 4F F0 00 06 12 68 03 73 08 BF 02 26
+  0x1D07E0 : 06 61 08 32 C0 E9 00 29 00 F1 14 02 C0 F8 08 80
+  0x1D07F0 : C0 E9 09 43 1A 23 20 60 08 68 42 F9 8F 0A D0 F8
+  0x1D0800 : 74 22 C0 F8 78 32 13 60 D0 F8 74 22 04 32 C0 F8
+  0x1D0810 : 74 22 08 68 D0 F8 74 22 14 60 D0 F8 74 22 04 32
+  0x1D0820 : C0 F8 74 22 0D 68 95 F8 59 02 00 28 1C BF D5 F8
+
+_ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_ @ 0x1D08C0 size=280 (first 160 bytes)
+  0x1D08C0 : F0 B5 03 AF 2D E9 00 07 81 46 1C 20 1D 46 92 46
+  0x1D08D0 : 88 46 C8 F7 CE E8 04 46 A8 68 00 26 C4 E9 01 A0
+  0x1D08E0 : 2C 20 C4 E9 03 56 C4 E9 05 66 C8 F7 C2 E8 38 49
+  0x1D08F0 : 33 A3 38 4A BA F1 00 0F 79 44 63 F9 EF 0A 7A 44
+  0x1D0900 : 4F F0 00 03 09 68 12 68 06 73 08 BF 02 23 03 61
+  0x1D0910 : 08 32 C0 E9 00 29 00 F1 14 02 C0 F8 08 80 1A 23
+  0x1D0920 : C0 E9 09 46 20 60 08 68 42 F9 8F 0A D0 F8 74 22
+  0x1D0930 : C0 F8 78 32 13 60 D0 F8 74 22 04 32 C0 F8 74 22
+  0x1D0940 : 08 68 D0 F8 74 22 14 60 D0 F8 74 22 04 32 C0 F8
+  0x1D0950 : 74 22 0D 68 95 F8 59 02 00 28 1C BF D5 F8 5C 02
+
+_ZN14RQRenderTarget6SelectEPS_b @ 0x1D09D8 size=472 (first 160 bytes)
+  0x1D09D8 : B0 B5 02 AF 04 46 6F 48 78 44 00 68 00 68 A0 42
+  0x1D09E8 : 02 D1 01 29 00 D0 B0 BD 6B 48 1B 23 6B 49 78 44
+  0x1D09F8 : 79 44 00 68 09 68 02 68 0C 60 D2 F8 74 12 C2 F8
+  0x1D0A08 : 78 32 0B 60 D2 F8 74 12 04 31 C2 F8 74 12 01 68
+  0x1D0A18 : D1 F8 74 22 14 60 D1 F8 74 22 04 32 C1 F8 74 22
+  0x1D0A28 : 05 68 95 F8 59 02 00 28 1C BF D5 F8 5C 02 BD F7
+  0x1D0A38 : DE EB D5 E9 9C 12 05 F5 1C 70 BF F3 5B 8F 51 1A
+  0x1D0A48 : 50 E8 00 2F 0A 44 40 E8 00 23 00 2B F8 D1 BF F3
+  0x1D0A58 : 5B 8F 95 F8 59 02 00 28 1C BF D5 F8 5C 02 BC F7
+  0x1D0A68 : 6C EA 95 F8 58 02 00 28 04 BF 28 46 C9 F7 E0 EE
+
+_ZN14RQRenderTarget6DeleteEPS_ @ 0x1D0BB0 size=352 (first 160 bytes)
+  0x1D0BB0 : B0 B5 02 AF 04 46 52 48 78 44 00 68 00 68 A0 42
+  0x1D0BC0 : 50 D1 50 48 1B 23 78 44 00 68 01 68 D1 F8 74 22
+  0x1D0BD0 : C1 F8 78 32 13 60 00 23 D1 F8 74 22 04 32 C1 F8
+  0x1D0BE0 : 74 22 01 68 D1 F8 74 22 13 60 D1 F8 74 22 04 32
+  0x1D0BF0 : C1 F8 74 22 05 68 95 F8 59 02 00 28 1C BF D5 F8
+  0x1D0C00 : 5C 02 BD F7 F8 EA D5 E9 9C 12 05 F5 1C 70 BF F3
+  0x1D0C10 : 5B 8F 51 1A 50 E8 00 2F 0A 44 40 E8 00 23 00 2B
+  0x1D0C20 : F8 D1 BF F3 5B 8F 95 F8 59 02 00 28 1C BF D5 F8
+  0x1D0C30 : 5C 02 BC F7 86 E9 95 F8 58 02 00 28 04 BF 28 46
+  0x1D0C40 : C9 F7 FA ED D5 F8 70 12 D5 F8 64 02 01 F5 80 61
+
+_Z25RQ_Command_rqTargetSelectRPc @ 0x1D0F50 size=132 (first 132 bytes)
+  0x1D0F50 : D0 B5 02 AF 82 B0 01 68 1B 4A 51 F8 04 4B 7A 44
+  0x1D0F60 : 01 60 00 2C 14 60 0E D0 A1 69 48 F6 40 50 BF F7
+  0x1D0F70 : 8E EE 20 68 00 21 D0 E9 01 23 00 20 02 B0 BD E8
+  0x1D0F80 : D0 40 CC F7 2B BB 11 48 78 44 00 68 01 68 48 1C
+  0x1D0F90 : 09 D1 01 A9 48 F6 A6 40 C5 F7 20 E9 0C 48 01 99
+  0x1D0FA0 : 78 44 00 68 01 60 48 F6 40 50 BF F7 70 EE CE F7
+  0x1D0FB0 : 28 E9 04 46 CB F7 98 E8 03 46 00 20 00 21 22 46
+  0x1D0FC0 : CC F7 0E EB 02 B0 D0 BD C2 BC 4E 00 78 5F 4A 00
+  0x1D0FD0 : 60 5F 4A 00
+
+_Z14GraphicsThreadPv @ 0x1D21FC size=740 (first 160 bytes)
+  0x1D21FC : F0 B5 03 AF 2D E9 00 0F 8D B0 BB F7 A8 EA A8 48
+  0x1D220C : 78 44 00 68 00 68 CE F7 A8 EA A6 48 78 44 00 68
+  0x1D221C : 00 78 00 28 40 F0 3D 81 A3 48 0A AC AB 49 0D F1
+  0x1D222C : 30 08 78 44 0B AE 79 44 00 68 09 90 A1 48 78 44
+  0x1D223C : 00 68 08 90 A0 48 78 44 00 68 07 90 A4 48 78 44
+  0x1D224C : 00 68 06 90 A0 48 78 44 00 68 05 90 08 68 04 90
+  0x1D225C : 9A 48 9C 49 78 44 79 44 00 68 03 90 98 48 78 44
+  0x1D226C : 00 68 02 90 08 68 01 90 90 48 78 44 00 68 00 90
+  0x1D227C : 8F 48 78 44 D0 F8 00 90 09 98 00 68 70 B1 C2 F7
+  0x1D228C : 8A EC 00 98 00 68 38 B1 42 F2 10 70 C1 F7 16 E9
+
+_ZN14RQRenderTarget8ViewportEiijj @ 0x1D3BB8 size=236 (first 160 bytes)
+  0x1D3BB8 : B0 B5 02 AF 38 4C 1D 25 7C 44 D4 F8 00 C0 DC F8
+  0x1D3BC8 : 00 40 D4 F8 74 E2 C4 F8 78 52 CE F8 00 50 D4 F8
+  0x1D3BD8 : 74 52 04 35 C4 F8 74 52 DC F8 00 50 D5 F8 74 42
+  0x1D3BE8 : 20 60 D5 F8 74 02 04 30 C5 F8 74 02 DC F8 00 00
+  0x1D3BF8 : D0 F8 74 52 29 60 D0 F8 74 12 04 31 C0 F8 74 12
+  0x1D3C08 : DC F8 00 00 D0 F8 74 12 0A 60 D0 F8 74 12 04 31
+  0x1D3C18 : C0 F8 74 12 DC F8 00 00 D0 F8 74 12 0B 60 D0 F8
+  0x1D3C28 : 74 12 04 31 C0 F8 74 12 DC F8 00 40 94 F8 59 02
+  0x1D3C38 : 00 28 1C BF D4 F8 5C 02 BA F7 D8 EA D4 E9 9C 12
+  0x1D3C48 : 04 F5 1C 70 BF F3 5B 8F 51 1A 50 E8 00 2F 0A 44
+
+_ZN14RQRenderTarget5ClearEjPffi @ 0x1D3CA4 size=252 (first 160 bytes)
+  0x1D3CA4 : B0 B5 02 AF 84 B0 3C 4C 1E 25 7C 44 D4 F8 00 C0
+  0x1D3CB4 : DC F8 00 40 D4 F8 74 E2 C4 F8 78 52 CE F8 00 50
+  0x1D3CC4 : D4 F8 74 52 04 35 C4 F8 74 52 DC F8 00 50 D5 F8
+  0x1D3CD4 : 74 42 20 60 D5 F8 74 02 04 30 C5 F8 74 02 61 F9
+  0x1D3CE4 : 8F 0A 69 46 DC F8 00 00 41 F9 CF 0A D0 F8 74 12
+  0x1D3CF4 : 41 F9 0F 0A D0 F8 74 12 10 31 C0 F8 74 12 DC F8
+  0x1D3D04 : 00 00 D0 F8 74 12 0A 60 D0 F8 74 12 04 31 C0 F8
+  0x1D3D14 : 74 12 DC F8 00 00 D0 F8 74 12 0B 60 D0 F8 74 12
+  0x1D3D24 : 04 31 C0 F8 74 12 DC F8 00 40 94 F8 59 02 00 28
+  0x1D3D34 : 1C BF D4 F8 5C 02 BA F7 5C EA D4 E9 9C 12 04 F5
+
+_Z17RwCameraEndUpdateP8RwCamera @ 0x1D5A94 size=4 (first 4 bytes)
+  0x1D5A94 : C1 69 08 47
+
+_Z19RwCameraBeginUpdateP8RwCamera @ 0x1D5A98 size=4 (first 4 bytes)
+  0x1D5A98 : 81 69 08 47
+
+_Z18RwCameraShowRasterP8RwCameraPvj @ 0x1D5D94 size=20 (first 20 bytes)
+  0x1D5D94 : D0 B5 02 AF 04 46 20 6E B5 F7 18 EA 00 28 18 BF
+  0x1D5DA4 : 20 46 D0 BD
+
+_ZN12SelectScreen13MenuSelection10DeselectedEv @ 0x2A3A42 size=2 (first 2 bytes)
+  0x2A3A42 : 70 47
+
+_ZN12SelectScreen16SettingSelection10DeselectedEv @ 0x2A489C size=52 (first 52 bytes)
+  0x2A489C : 01 7E 00 29 08 BF 70 47 80 B5 6F 46 00 21 01 76
+  0x2A48AC : F4 F6 62 E9 00 28 BD E8 80 40 00 D0 70 47 04 48
+  0x2A48BC : 01 21 00 22 4F F0 7E 53 78 44 00 68 EB F6 7E BA
+  0x2A48CC : AC 16 3D 00
+
+_Z17NewTileRendererCBP8RwCameraiiPv @ 0x3F5BCC size=1136 (first 160 bytes)
+  0x3F5BCC : F0 B5 03 AF 2D E9 00 07 2D ED 06 8B 86 B0 81 46
+  0x3F5BDC : DF F8 C8 03 92 46 78 44 06 68 D6 F8 04 80 C6 F8
+  0x3F5BEC : 04 90 98 F5 CA EE D6 E9 00 01 A1 F5 22 EC 70 68
+  0x3F5BFC : 9C F5 F0 EC DF F8 A8 03 02 22 78 44 01 68 70 68
+  0x3F5C0C : 9B F5 44 E8 70 68 A3 F5 40 E9 E6 48 78 44 06 68
+  0x3F5C1C : A2 F5 08 EF 00 EE 10 0A 30 60 B5 EE C0 0A F1 EE
+  0x3F5C2C : 10 FA 2E DA DF F8 CC 23 FF 24 DF F8 C0 03 DF F8
+  0x3F5C3C : C0 13 7A 44 DF F8 C0 63 78 44 12 68 79 44 7E 44
+  0x3F5C4C : 00 68 0B 68 31 68 92 ED 01 0A 92 ED 02 1A 90 F8
+  0x3F5C5C : 2A 60 90 F8 2C 50 90 F8 2E 00 DC 70 CC 70 1E 70
+
+_Z11RenderSceneb @ 0x3F609C size=672 (first 160 bytes)
+  0x3F609C : D0 B5 02 AF 2D ED 06 8B 01 28 0A D1 8C 48 78 44
+  0x3F60AC : 01 68 4A 69 02 F1 30 00 00 2A 08 BF 08 1D 9A F5
+  0x3F60BC : 4A ED 88 48 88 49 78 44 79 44 04 68 09 68 60 68
+  0x3F60CC : 91 ED 00 8A 90 ED 20 9A 90 ED 21 AA A7 F5 2E EF
+  0x3F60DC : 3A EE 49 0A 9F ED 81 1A 60 68 20 EE 01 0A 39 EE
+  0x3F60EC : 00 0A 10 EE 10 1A 9B F5 E6 EB 60 68 A3 F5 EC E8
+  0x3F60FC : 01 20 00 21 9C F5 C4 EB 06 20 00 21 9C F5 C0 EB
+  0x3F610C : 08 20 00 21 9C F5 BC EB 0C 20 00 21 9C F5 B8 EB
+  0x3F611C : 73 48 78 44 00 68 00 68 18 B9 A2 F5 E6 EA A2 F5
+  0x3F612C : AA EA 06 20 01 21 9C F5 AC EB 08 20 01 21 9C F5
+
+_Z19psCameraBeginUpdateP8RwCamera @ 0x5E4D94 size=44 (first 44 bytes)
+  0x5E4D94 : D0 B5 02 AF 08 48 78 44 00 68 40 68 B4 F7 98 E2
+  0x5E4DA4 : 00 28 1E BF 01 24 20 46 D0 BD 26 20 00 21 00 24
+  0x5E4DB4 : AC F7 78 E1 20 46 D0 BD BA 3B 09 00
+
+_Z18psCameraShowRasterP8RwCamera @ 0x5E4DC0 size=8 (first 8 bytes)
+  0x5E4DC0 : 00 21 00 22 A8 F7 44 B0
+
+===== OPENGL / EGL SYMBOLS =====
+  glDrawArrays
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glCheckFramebufferStatus
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glBindFramebuffer
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glBindTexture
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glGenFramebuffers
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glTexImage2D
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glUseProgram
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glDeleteFramebuffers
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glViewport
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glDrawElements
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glFramebufferTexture2D
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  _Z14emu_glViewportiiii
+    value=0x1BB7B4 (raw=0x1BB7B5) size=192 type=2 bind=1 THUMB fileoff=0x1BB7B4
+    bytes: F0 B5 03 AF 2D E9 00 07 04 46 29 48 98 46 15 46 78 44 0E 46 00 68 00 78 F0 BB 24 48 78 44 00 68 00 68 C8 B3 23 48 78 44 00 68 00 78 00 28 1C BF
+
+===== RELEVANT ASCII STRINGS =====
+  fileoff=0x7C901 "_ZN11RenderQueue5FlushEv"
+  fileoff=0x7C91A "_ZN11RenderQueue7ProcessEv"
+  fileoff=0x7D417 "_Z21emu_IsAltRenderTargetv"
+  fileoff=0x7D4A0 "_Z23emu_BindAltRenderTargetv"
+  fileoff=0x7D4BD "_Z23emu_SwapAltRenderTargetv"
+  fileoff=0x7D526 "_ZN11RenderQueue6FinishEv"
+  fileoff=0x7DAB6 "_Z24emu_FlushAltRenderTargetv"
+  fileoff=0x7EB2B "_Z22emu_SetAltRenderTargetii"
+  fileoff=0x7EB48 "_Z23emu_DropAltRenderTargetv"
+  fileoff=0x7EB9F "_Z24emu_ClearAltRenderTargetfff"
+  fileoff=0x7EBFF "_Z27emu_ShutdownAltRenderTargetv"
+  fileoff=0x7F46A "emu_cameraPosition"
+  fileoff=0x7F47D "emu_cameraPositionDirty"
+  fileoff=0x841DD "glBindFramebuffer"
+  fileoff=0x84210 "glCheckFramebufferStatus"
+  fileoff=0x8425B "glDeleteFramebuffers"
+  fileoff=0x84297 "glFramebufferRenderbuffer"
+  fileoff=0x842B1 "glFramebufferTexture2D"
+  fileoff=0x842C8 "glGenFramebuffers"
+  fileoff=0x8450E "_ZN11RenderQueue10InitializeEv"
+  fileoff=0x8452D "_ZN11RenderQueue14ProcessCommandEPc"
+  fileoff=0x84551 "_ZN11RenderQueue4KillEv"
+  fileoff=0x84569 "_ZN11RenderQueue5ResetEv"
+  fileoff=0x84582 "_ZN11RenderQueueC1Ev"
+  fileoff=0x84597 "_ZN11RenderQueueC2Ev"
+  fileoff=0x845AC "_ZN11RenderQueueD1Ev"
+  fileoff=0x845C1 "_ZN11RenderQueueD2Ev"
+  fileoff=0x84B7F "cameraTKList"
+  fileoff=0xEBB5A "_ZN5CGame18ShutdownRenderWareEv"
+  fileoff=0xEC901 "_Z11RenderSceneb"
+  fileoff=0xECE67 "_ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera"
+  fileoff=0xED6DA "MI_HANGING_CARCASS"
+  fileoff=0xFC7CD "_ZN5CGame20InitialiseRenderWareEv"
+  fileoff=0x140759 "_ZN7CClouds13ms_cameraRollE"
+  fileoff=0x1D2550 "RenderQueue"
+  fileoff=0x2B6CA8 "hud_camera"
+  fileoff=0x437A80 "cameraCrosshair"
+  fileoff=0x60E31B "widget_explicit_camera_zoom_in"
+  fileoff=0x60E33A "widget_explicit_camera_zoom_out"
+  fileoff=0x60E465 "widget_camera"
+  fileoff=0x61BBC4 "camerapickup"
+  fileoff=0x9C8EF9 "_ZN11RenderQueue5FlushEv"
+  fileoff=0x9C8F12 "_ZN11RenderQueue7ProcessEv"
+  fileoff=0x9C9A0F "_Z21emu_IsAltRenderTargetv"
+  fileoff=0x9C9A98 "_Z23emu_BindAltRenderTargetv"
+  fileoff=0x9C9AB5 "_Z23emu_SwapAltRenderTargetv"
+  fileoff=0x9C9B1E "_ZN11RenderQueue6FinishEv"
+  fileoff=0x9CA0AE "_Z24emu_FlushAltRenderTargetv"
+  fileoff=0x9CB123 "_Z22emu_SetAltRenderTargetii"
+  fileoff=0x9CB140 "_Z23emu_DropAltRenderTargetv"
+  fileoff=0x9CB197 "_Z24emu_ClearAltRenderTargetfff"
+  fileoff=0x9CB1F7 "_Z27emu_ShutdownAltRenderTargetv"
+  fileoff=0x9CBA62 "emu_cameraPosition"
+  fileoff=0x9CBA75 "emu_cameraPositionDirty"
+  fileoff=0x9D07D5 "glBindFramebuffer"
+  fileoff=0x9D0808 "glCheckFramebufferStatus"
+  fileoff=0x9D0853 "glDeleteFramebuffers"
+  fileoff=0x9D088F "glFramebufferRenderbuffer"
+  fileoff=0x9D08A9 "glFramebufferTexture2D"
+  fileoff=0x9D08C0 "glGenFramebuffers"
+  fileoff=0x9D0B06 "_ZN11RenderQueue10InitializeEv"
+  fileoff=0x9D0B25 "_ZN11RenderQueue14ProcessCommandEPc"
+  fileoff=0x9D0B49 "_ZN11RenderQueue4KillEv"
+  fileoff=0x9D0B61 "_ZN11RenderQueue5ResetEv"
+  fileoff=0x9D0B7A "_ZN11RenderQueueC1Ev"
+  fileoff=0x9D0B8F "_ZN11RenderQueueC2Ev"
+  fileoff=0x9D0BA4 "_ZN11RenderQueueD1Ev"
+  fileoff=0x9D0BB9 "_ZN11RenderQueueD2Ev"
+  fileoff=0x9D1177 "cameraTKList"
+  fileoff=0xA38152 "_ZN5CGame18ShutdownRenderWareEv"
+  fileoff=0xA38EF9 "_Z11RenderSceneb"
+  fileoff=0xA3945F "_ZN18CVisibilityPlugins19SetRenderWareCameraEP8RwCamera"
+  fileoff=0xA39CD2 "MI_HANGING_CARCASS"
+  fileoff=0xA48DC5 "_ZN5CGame20InitialiseRenderWareEv"
+  fileoff=0xA8CD51 "_ZN7CClouds13ms_cameraRollE"
+
+===== libSaFsr32.so =====
+Path: /storage/emulated/0/libSaFsr32.so
+Size: 715880 bytes
+ELF32 LE ARM: YES
+Type: 3 Entry: 0x0
+LOAD segments: 3 | symbols: 423
+  VA=0x0 OFF=0x0 FILE=0xABFA0 MEM=0xABFA0 FLAGS=0x5 EXEC
+  VA=0xACFA0 OFF=0xABFA0 FILE=0x2068 MEM=0x3060 FLAGS=0x6
+  VA=0xB0008 OFF=0xAE008 FILE=0x610 MEM=0x7B195 FLAGS=0x6
+
+===== TARGET SYMBOL INVENTORY =====
+  glBindFramebuffer
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glViewport
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glBindRenderbuffer
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glGetRenderbufferParameteriv
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glDeleteRenderbuffers
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glGenTextures
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glTexImage2D
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glGenRenderbuffers
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glRenderbufferStorage
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glFramebufferTexture2D
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glFramebufferRenderbuffer
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glCreateShader
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glShaderSource
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glCompileShader
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glCreateProgram
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glUseProgram
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+
+===== CALLER CROSS-REFERENCES (validated encoding candidates) =====
+Branch candidates found: 0
+NOTE: branch decoding is candidate-level; inspect surrounding bytes before treating a hit as a proven call edge.
+
+===== TARGET FUNCTION WINDOWS =====
+  No sized target functions mapped.
+
+===== OPENGL / EGL SYMBOLS =====
+  glBindFramebuffer
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glViewport
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glBindTexture
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glCheckFramebufferStatus
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glDeleteFramebuffers
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glTexImage2D
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glGenFramebuffers
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glFramebufferTexture2D
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+  glUseProgram
+    value=0x0 (raw=0x0) size=0 type=2 bind=1  fileoff=0x0
+    bytes: 7F 45 4C 46 01 01 01 00 00 00 00 00 00 00 00 00 03 00 28 00 01 00 00 00
+
+===== RELEVANT ASCII STRINGS =====
+  fileoff=0xA1D8 "FSR Setting"
+  fileoff=0xA1F1 "FSRPreset"
+  fileoff=0xA1FB "[AML FSR] Saved: mode=%d preset=%s scale=%d%% sharpness=%d%%"
+  fileoff=0xA259 "[AML FSR] Refusing FSR initialization: runtime is not OpenGL ES 3.2"
+  fileoff=0xA29D "FSR initialization error: %s"
+  fileoff=0xA2BB "[AML FSR] Cannot close scene redirect at present: EGL context changed; native target will be restored on the next matching bind"
+  fileoff=0xA382 "checks=%u known-target=%u size-match=%u attachment-match=%u begin-attempts=%u begin-success=%u no-target=%u size-mismatch=%u attachment-mismatch=%u live-query-success=%u live-query-failure=%u default-fbo=%u no-context=%u"
+  fileoff=0xA4F7 "Tracked framebuffer attachments (up to 128):"
+  fileoff=0xA53E "FSR_INITIALIZE_FAILED"
+  fileoff=0xA554 "[FSR] Program objects created in EGL context %p (EASU=%u RCAS=%u)"
+  fileoff=0xA596 "[FSR] %s"
+  fileoff=0xA698 "; AML FSR configuration; render integration is a separate runtime stage."
+  fileoff=0xA6FE "[AML FSR] libGTASA handle unavailable; RenderWare trace skipped"
+  fileoff=0xA755 "[AML FSR] NewTileRendererCB symbol absent"
+  fileoff=0xA7D1 "EASU glMemoryBarrier"
+  fileoff=0xA858 "FSR render scale target: %.0f%%"
+  fileoff=0xA879 "FSR RCAS sharpness: %d%%"
+  fileoff=0xA893 "[AML FSR] Current game GL context: %s | %s | %s"
+  fileoff=0xA8D0 "[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: self-test flush=%s close=%d errno=%d"
+  fileoff=0xAA11 "glGenFramebuffers calls: %u; generated framebuffer ownership:"
+  fileoff=0xAA7A "[AML FSR] Scene target unavailable: FBO status=0x%X; native rendering retained"
+  fileoff=0xAAC9 "EGL context mismatch before FSR_Process (initialized=%p current=%p)"
+  fileoff=0xAB3F "final framebuffer blit"
+  fileoff=0xABAE "[AML FSR] DIAGNOSTIC_WRITE_OK: %s"
+  fileoff=0xABD0 "[AML FSR] Passive eglMakeCurrent/eglDestroyContext/eglSwapBuffers observers installed"
+  fileoff=0xAC30 "[AML FSR] RQRenderTarget::Create(width,height,color,depthTarget) absent"
+  fileoff=0xAC78 "[AML FSR] glBlitFramebuffer unavailable; scene depth remains native target data"
+  fileoff=0xADDF "[AML FSR] Failed to save %s; change remains active until restart"
+  fileoff=0xAE27 "[FSR Render Trace Progress]"
+  fileoff=0xAE8A "Draw target groups (FBO + viewport + program): overflow=%u capacity=512; top 32 by draw count"
+  fileoff=0xAFB5 "[AML FSR] Invalid FSR mode: %d"
+  fileoff=0xAFDC "FSREnabled"
+  fileoff=0xAFE7 "[AML FSR] libEGL.so unavailable; runtime GL probe not installed"
+  fileoff=0xB027 "[AML FSR] Render trace progress write failed: flush=%s close=%d errno=%d"
+  fileoff=0xB147 "Scene-target hint: prioritize frequently sampled textures with valid dimensions near the active viewport; sampling frequency alone does not prove a texture is the final scene."
+  fileoff=0xB285 "[AML FSR] DIAGNOSTIC_APPEND_OK: full GL/RenderWare trace saved to %s"
+  fileoff=0xB38C "[AML FSR] Migrated legacy config into Configs directory: %s"
+  fileoff=0xB3F4 "[FSR Settings At Render Trace Snapshot]"
+  fileoff=0xB41D "last candidate: RW=%p FBO=%u EGL=%p viewport=%d,%d %dx%d"
+  fileoff=0xB512 "[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: render trace flush=%s close=%d errno=%d path=%s"
+  fileoff=0xB58A "EASU"
+  fileoff=0xB5AB "EASU + RCAS completed: %dx%d -> %dx%d"
+  fileoff=0xB636 "[AML FSR] Cannot create config: %s (errno=%d)"
+  fileoff=0xB685 "; Credits : AML, RusJJ, OpenAI ChatGPT, AMD FidelityFX FSR"
+  fileoff=0xB6C0 "; AML FSR configuration; render integration is a separate runtime stage."
+  fileoff=0xB714 "FSREnabled=1"
+  fileoff=0xB721 "FSRPreset=1"
+  fileoff=0xB72D "FSRSharpness=10"
+  fileoff=0xB73D "FSRScale=75"
+  fileoff=0xB752 "[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: presentation flush=%s close=%d errno=%d"
+  fileoff=0xB853 "Could not create complete RGBA16F FSR output targets"
+  fileoff=0xB8D9 "[AML FSR] %s saved automatically"
+  fileoff=0xB90A "[AML FSR] Standalone EASU/RCAS GPU self-test: %s%s"
+  fileoff=0xB96A "[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: RenderWare/GL trace"
+  fileoff=0xB9B7 "[AML FSR] RenderWare scene target redirected: %dx%d -> %dx%d (destination FBO=%u)"
+  fileoff=0xBA0E "EASU bind output image"
+  fileoff=0xBB3A "RCAS Sharpness"
+  fileoff=0xBB68 "[AML FSR] Cannot open config after migration: %s (errno=%d)"
+  fileoff=0xBBB8 "; Credits : AML, RusJJ, OpenAI ChatGPT, AMD FidelityFX FSR"
+  fileoff=0xBC18 "[AML FSR] RQRenderTarget::Create(width,height,color,depthType) absent"
+  fileoff=0xBC5E "[AML FSR] RenderScene(bool) symbol absent"
+  fileoff=0xBC88 "Selected RenderWare candidate: object=%p FBO=%u context=%p"
+  fileoff=0xBCC4 "    EXIT  tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d"
+  fileoff=0xBD47 "Camera begin: FBO=%u viewport=%d,%d %dx%d"
+  fileoff=0xBD95 "[FSR] EGL context changed (%p -> %p); abandoning old context objects"
+  fileoff=0xBDDA "Could not allocate FSR uniform buffer"
+  fileoff=0xBE04 "FSR dimensions exceed GL_MAX_TEXTURE_SIZE"
+  fileoff=0xBE94 "[AML FSR] Simplified FSR Setting tab registered; changes auto-save"
+  fileoff=0xBED7 "FSR preset"
+  fileoff=0xBEEA "FSR runtime: GPU PIPELINE VERIFIED; RENDERWARE SCENE REDIRECTION ENABLED; FINAL PRESENTATION PATH VALIDATION PENDING"
+  fileoff=0xBF88 "    ENTRY tid=%u EGL=%p surface=%p context=%s FBO=%d VP=%d,%d %dx%d"
+  fileoff=0xC009 "  DRAW RW_TARGET=%p CAMERA=%p FBO=%u viewport=%d,%d %dx%d program=%u calls=%u lastMode=0x%X lastCount=%d firstCaller=%s+0x%lx"
+  fileoff=0xC0C8 "OpenGL ES 3.2 is required; compute pipeline was not initialized"
+  fileoff=0xC108 "[FSR] Abandoning GL objects for destroyed EGL context %p"
+  fileoff=0xC1D4 "[AML FSR] Could not add author/credits header to existing config"
+  fileoff=0xC246 "FSR program validation rejected before GL state changes: EASU=%u valid=%s linked=%s GL=0x%X/0x%X RCAS=%u valid=%s linked=%s GL=0x%X/0x%X context=%p"
+  fileoff=0xC2DA "OpenGL error at %s: 0x%X (EASU id=%u initContext=%p currentContext=%p)"
+  fileoff=0xC40A "[AML FSR] GAME_DIRECTORY_ERROR: cannot create config directory %s (errno=%d)"
+  fileoff=0xC466 "FSRSharpness=%d"
+  fileoff=0xC4D6 "[AML FSR] RenderScene(bool) hook: %s (symbol=%p original=%p)"
+  fileoff=0xC5C4 "FSREnabled=%d"
+  fileoff=0xC62D "[AML FSR] libGTASA symbol %s: absolute=%p (module base unavailable)"
+  fileoff=0xC671 "FSR_Initialize called without a current EGL context"
+  fileoff=0xC765 "[AML FSR] eglDestroyContext succeeded for context=%p current=%p"
+  fileoff=0xC7A5 "GPU self-test passed: EASU + RCAS executed and readback verified"
+  fileoff=0xC921 "FSRPreset=%d"
+  fileoff=0xC93D "[AML FSR] FSR compute shader initialization: %s%s"
+  fileoff=0xC977 "FSR compute shader initialization: %s"
+  fileoff=0xC99E "[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: presentation boundary"
+  fileoff=0xCA42 "    FIRST draw FBO=%u viewport=%d,%d %dx%d program=%u TEX0=%u TEX5=%u"
+  fileoff=0xCAD2 "RCAS dispatch and barrier"
+  fileoff=0xCB84 "%s/configs/renderer.ini"
+  fileoff=0xCB9C "[AML FSR] RQRenderTarget::Select symbol not found"
+  fileoff=0xCBCE "[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: render trace %s errno=%d"
+  fileoff=0xCC0F "FSR preset: %s (%d)"
+  fileoff=0xCC24 "Rejected: draw=false=%u FSR-disabled=%u already-active=%u no-context=%u no-surface=%u surface-query=%u framebuffer-state=%u invalid-scale=%u FSR-init=%u target-allocation=%u"
+  fileoff=0xCCD3 "Last gate=%s drawFBO=%d readFBO=%d viewport=%d,%d %dx%d surface=%dx%d low=%dx%d"
+  fileoff=0xCE91 "FSR Preset"
+  fileoff=0xCE9C "[AML FSR] EGL current-context transition: previous=%p current=%p"
+  fileoff=0xCEDD "[AML FSR] libGLESv2.so unavailable; render-target trace not installed"
+  fileoff=0xCF23 "[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: runtime capabilities"
+  fileoff=0xCF81 "    BEGIN context=%p surface=%p tid=%u FBO=%u colorType=0x%X colorObject=%d"
+  fileoff=0xCFF2 "Last renderbuffer id: %u"
+  fileoff=0xD01B "FSR source texture aliases an internal pipeline texture"
+  fileoff=0xD0DE "FSRSharpness"
+  fileoff=0xD0EB "[AML FSR] DIAGNOSTIC_PATH_ERROR: AmlFsr.log path resolution failed at stage %s"
+  fileoff=0xD13A "EGL context: %s"
+  fileoff=0xD2CE "FSR_DISABLED"
+  fileoff=0xD2F9 "EASU glUseProgram"
+  fileoff=0xD30B "EASU program bind verification"
+  fileoff=0xD32A "[FSR] Allocated two %dx%d RGBA16F compute targets"
+  fileoff=0xD37B "out/llvm-project/libcxxabi/src/fallback_malloc.cpp"
+  fileoff=0xD3CC "[AML FSR] DIAGNOSTIC_OPEN_ERROR: cannot open %s (errno=%d)"
+  fileoff=0xD43D "[AML FSR] RQ_Command_rqTargetSelect unavailable; using selected-target fallback"
+  fileoff=0xD50C "Camera GL state changes: framebuffer binds=%u viewport changes=%u clears=%u"
+  fileoff=0xD559 "Last draw target: FBO=%u viewport=%d,%d %dx%d program=%u"
+  fileoff=0xD5CD "[AML FSR] Scene target ready: %dx%d -> %dx%d (RGBA8 + DEPTH_COMPONENT24)"
+  fileoff=0xD739 "RCAS sharpness"
+  fileoff=0xD748 "[AML FSR] GAME_DIRECTORY_ERROR: path too long (root=%s item=%s)"
+  fileoff=0xD7B4 "[GLES3.2] Render trace hooks requested: FBO, viewport, texture units, clear/scissor, draws and allocations"
+  fileoff=0xD866 "    END-PRE context=%p surface=%p tid=%u FBO=%u colorType=0x%X colorObject=%d"
+  fileoff=0xD98D "[AML FSR] libGTASA symbol %s: %s + 0x%X (absolute=%p)"
+  fileoff=0xD9C3 "EASU bind source texture"
+  fileoff=0xDA25 "[AML FSR] GAME_DIRECTORY_ERROR: AML GetAndroidDataPath returned NULL/empty"
+  fileoff=0xDABD "[AML FSR] _rwOpenGLCameraEndUpdate symbol absent"
+  fileoff=0xDB25 "Draw framebuffer at sample: %d"
+  fileoff=0xDB44 "Read framebuffer at sample: %d"
+  fileoff=0xDBEE "AML FSR"
+  fileoff=0xDBF6 "[AML FSR] Plugin loaded; FSR Setting tab is separate from GTA Display settings."
+  fileoff=0xDC54 "[AML FSR] Created config with Quality preset: %s"
+  fileoff=0xDC9F "GL renderer: %s"
+  fileoff=0xDCB0 "FSR preset: %s"
+  fileoff=0xDD39 "[AML FSR] RQRenderTarget::Viewport symbol absent"
+  fileoff=0xDEDA "FSR_Process"
+  fileoff=0xDEE6 "[FSR] GPU self-test PASSED: synthetic %dx%d -> %dx%d through EASU + RCAS; R=[%.3f,%.3f] G=[%.3f,%.3f]"
+  fileoff=0xE004 "[AML FSR] Cannot reopen config after header check"
+  fileoff=0xE164 "    LAST  draw FBO=%u viewport=%d,%d %dx%d program=%u TEX0=%u TEX5=%u"
+  fileoff=0xE253 "[AML FSR] GAME_DIRECTORY_ERROR: invalid relative path or AML interface"
+  fileoff=0xE29A "[AML FSR] Package directory resolved from AML GetAndroidDataPath: %s"
+  fileoff=0xE2E8 "FSRScale=%d"
+  fileoff=0xE30F "[AML FSR] Passive GL texture/FBO trace hooks installed"
+  fileoff=0xE402 "Camera end before original: FBO=%u viewport=%d,%d %dx%d"
+  fileoff=0xE443 "Captured game blits=%u (retained=%u); plugin FSR blits use a separate direct entry point"
+  fileoff=0xE5DA "[AML FSR] Cannot resolve shared mod config path"
+  fileoff=0xE60A "FSRScale"
+  fileoff=0xE613 "[AML FSR] Config loaded: mode=%d preset=%s scale=%d%% sharpness=%d%%"
+  fileoff=0xE6BE "[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: self-test %s errno=%d"
+  fileoff=0xE738 "FSR render scale target: %d%%"
+  fileoff=0xE832 "[AML FSR] Scene depth upscale blit failed: GL=0x%X; color FSR will continue"
+  fileoff=0xE87E "[AML FSR] libGTASA symbol %s: NOT FOUND"
+  fileoff=0xE8A6 "Invalid FSR source or output dimensions; output must be larger than input"
+  fileoff=0xE969 "[AML FSR] GAME_DIRECTORY_ERROR: cannot resolve package directory from %s"
+  fileoff=0xE9B2 "FSR compute initialization attempted: %s"
+  fileoff=0xEA36 "[AML FSR] _rwOpenGLCameraBeginUpdate symbol absent"
+  fileoff=0xEA69 "RenderWare redirect attempts=%u activated=%u FSR completed=%u FSR failed=%u linear fallback attempts=%u"
+  fileoff=0xEB61 "event=%u module=%s offset=0x%X target=0x%X fbo=%u viewport=%d,%d %dx%d calls=%u"
+  fileoff=0xEC00 "RCAS"
+  fileoff=0xEC05 "Previous EGL context destroyed; pipeline will reinitialize"
+  fileoff=0xEC40 "EASU bind check failed after prevalidation: id=%u current=%d GL=0x%X"
+  fileoff=0xED0F "[AML FSR] SAUtils interface unavailable; FSR Setting tab not registered"
+  fileoff=0xED7E "========== AML FSR diagnostic session =========="
+  fileoff=0xEDBF "[AML FSR] DIAGNOSTIC_WRITE_ERROR: flush=%s close=%d path=%s errno=%d"
+  fileoff=0xEF2F "[AML FSR] Scene upscaling failed; linear framebuffer fallback %s: %s"
+  fileoff=0xEF80 "EASU glDispatchCompute"
+  fileoff=0xEFA8 "%s shader compile failed: %s"
+  fileoff=0xF034 "[AML FSR] Invalid RCAS sharpness option: %d"
+  fileoff=0xF06C "FSR enabled: %s"
+  fileoff=0xF093 "[AML FSR] DIAGNOSTIC_APPEND_PATH_ERROR: self-test results"
+  fileoff=0xF0CD "[AML FSR] Gameplay-window render trace and pre-swap boundary snapshot written after %u successful presents"
+  fileoff=0xF163 "type=1 bind-FBO, 2 viewport, 3 clear, 4 draw; each state transition retains up to 2 following draws; offsets are module-relative."
+  fileoff=0xF1E6 "[AML FSR] Scene depth returned to native target with GL_NEAREST"
+  fileoff=0xF2A4 "[FSR GPU Self-Test]"
+  fileoff=0xF2B9 "[AML FSR] DIAGNOSTIC_APPEND_OPEN_ERROR: %s errno=%d"
+  fileoff=0xF350 "[AML FSR] NewTileRendererCB hook: %s (symbol=%p original=%p)"
+  fileoff=0xF596 "Destination framebuffer aliases the FSR output framebuffer"
+  fileoff=0xF6A7 "[AML FSR] GAME_DIRECTORY_ERROR: AML path too long"
+  fileoff=0xF70E "[AML FSR] DIAGNOSTIC_APPEND_WRITE_ERROR: capabilities flush=%s close=%d errno=%d"
+  fileoff=0xF75F "[GLES3.2] Trace state seeded: drawFBO=%d readFBO=%d viewport=%dx%d activeTexture=0x%X program=%d"
+  fileoff=0xF7C0 "Camera end after original: FBO=%u viewport=%d,%d %dx%d"
+  fileoff=0xF7F8 "  CAMERA=%p sessions=%u withDraws=%u withoutDraws=%u lastDraws=%u clears=%u viewportCalls=%u beginFBO=%u endFBO=%u"
+  fileoff=0xF8A0 "[FSR] EASU and RCAS compute programs compiled for OpenGL ES %d.%d"
+  fileoff=0xFA38 "#define SAMPLE_EASU 1"
+  fileoff=0xFA4E "#define FSR_EASU_F 1"
+  fileoff=0xFA63 "#define SAMPLE_RCAS 0"
+  fileoff=0x10658 "// Common central point for high-level shading language and C portability for various shader headers."
+  fileoff=0x1A5BA "   #extension GL_EXT_shader_16bit_storage:require"
+  fileoff=0x1A5EC "   #extension GL_EXT_shader_explicit_arithmetic_types:require "
+  fileoff=0x1A6C5 "   #extension GL_ARB_gpu_shader_int64:require"
+  fileoff=0x1A6F3 "   #extension GL_NV_shader_atomic_int64:require"
+  fileoff=0x1A7BD "   #extension GL_KHR_shader_subgroup_arithmetic:require"
+  fileoff=0x1A7F5 "   #extension GL_KHR_shader_subgroup_ballot:require"
+  fileoff=0x1A829 "   #extension GL_KHR_shader_subgroup_quad:require"
+  fileoff=0x1A85B "   #extension GL_KHR_shader_subgroup_shuffle:require"
+  fileoff=0x33AC3 "// The AToSrgbF1() function is useful for stores for compute shaders for GPUs without hardware linear->sRGB store conversion."
+  fileoff=0x33FF1 "// Main usage case of the sRGB code is to do the linear->sRGB converstion in a compute shader before store."
+  fileoff=0x3C237 "//                    AMD FidelityFX SUPER RESOLUTION [FSR 1] ::: SPATIAL SCALING & EXTRAS - v1.20210629"
+  fileoff=0x3CB5C "// FSR is a collection of algorithms relating to generating a higher resolution image."
+  fileoff=0x3CC16 "// The core functions are EASU and RCAS:"
+  fileoff=0x3CC3F "//  [EASU] Edge Adaptive Spatial Upsampling ....... 1x to 4x area range spatial scaling, clamped adaptive elliptical filter."
+  fileoff=0x3CCBC "//  [RCAS] Robust Contrast Adaptive Sharpening .... A non-scaling variation on CAS."
+  fileoff=0x3CD10 "// RCAS needs to be applied after EASU as a separate pass."
+  fileoff=0x3D5E4 "//                                        FSR - [EASU] EDGE ADAPTIVE SPATIAL UPSAMPLING"
+  fileoff=0x3D6C0 "// EASU provides a high quality spatial-only scaling at relatively low cost."
+  fileoff=0x3D70D "// Meaning EASU is appropiate for laptops and other low-end GPUs."
+  fileoff=0x3D858 "// EASU runs in a single pass, so it applies a directionally and anisotropically adaptive radial lanczos."
+  fileoff=0x3DD8E "// Best to apply EASU at the end of the frame after tonemapping "
+  fileoff=0x3DF0D "//  #define FSR_EASU_H 1"
+  fileoff=0x3DF26 "//  #define FSR_RCAS_H 1"
+  fileoff=0x3E00A "//  #define FSR_EASU_H 1"
+  fileoff=0x3E023 "//  #define FSR_RCAS_H 1"
+  fileoff=0x3E13F "//  #define FSR_EASU_H 1"
+  fileoff=0x3E158 "//  #define FSR_RCAS_H 1"
+  fileoff=0x3E253 "//  EASU uses gather4 to reduce position computation logic and for free Arrays of Structures to Structures of Arrays conversion."
+  fileoff=0x3E41F "//  The difference in viewport and input image size is there to support Dynamic Resolution Scaling."
+  fileoff=0x3EA2D "// This the rendered image resolution being upscaled"
+  fileoff=0x3EBAB " // Output integer position to a pixel position in viewport."
+  fileoff=0x3F1DB "    // This the rendered image resolution being upscaled"
+  fileoff=0x3F898 "#if defined(A_GPU)&&defined(FSR_EASU_F)"
+  fileoff=0x3F8C0 " // Input callback prototypes, need to be implemented by calling shader"
+  fileoff=0x41C1D "#if defined(A_GPU)&&defined(A_HALF)&&defined(FSR_EASU_H)"
+  fileoff=0x41C56 "// Input callback prototypes, need to be implemented by calling shader"
+  fileoff=0x436E4 "//                                      FSR - [RCAS] ROBUST CONTRAST ADAPTIVE SHARPENING"
+  fileoff=0x43823 "// RCAS uses a more exact mechanism, solving for the maximum local sharpness possible before clipping."
+  fileoff=0x4388A "// RCAS also has a built in process to limit sharpening of what it detects as possible noise."
+  fileoff=0x438E8 "// RCAS sharper does not support scaling, as it should be applied after EASU scaling."
+  fileoff=0x4393E "// Pass EASU output straight into RCAS, no color conversions necessary."
+  fileoff=0x43A07 "// RCAS is based on the following logic."
+  fileoff=0x43A30 "// RCAS uses a 5 tap filter in a cross pattern (same as CAS),"
+  fileoff=0x43B0B "// RCAS solves for 'w' by seeing where the signal might clip out of the {0 to 1} input range,"
+  fileoff=0x43CB1 "// So RCAS uses 4x the maximum and 4x the minimum (depending on equation)in place of the individual taps."
+  fileoff=0x43D92 "// This stabilizes RCAS."
+  fileoff=0x43DAB "// RCAS does a simple highpass which is normalized against the local contrast then shaped,"
+  fileoff=0x43E35 "// This is used as a noise detection filter, to reduce the effect of RCAS on grain, and focus on real edges."
+  fileoff=0x4411F "// RCAS sharpening supports a CAS-like pass-through alpha via,"
+  fileoff=0x4415E "//  #define FSR_RCAS_PASSTHROUGH_ALPHA 1"
+  fileoff=0x44187 "// RCAS also supports a define to enable a more expensive path to avoid some sharpening of noise."
+  fileoff=0x441E9 "// Would suggest it is better to apply film grain after RCAS sharpening (and after scaling) instead of using this define,"
+  fileoff=0x44263 "//  #define FSR_RCAS_DENOISE 1"
+  fileoff=0x4434E "#define FSR_RCAS_LIMIT (0.25-(1.0/16.0))"
+  fileoff=0x44AD4 "#if defined(A_GPU)&&defined(FSR_RCAS_F)"
+  fileoff=0x44AFC " // Input callback prototypes that need to be implemented by calling shader"
+  fileoff=0x44CB0 " #ifdef FSR_RCAS_PASSTHROUGH_ALPHA"
+  fileoff=0x44E07 "  #ifdef FSR_RCAS_PASSTHROUGH_ALPHA"
+  fileoff=0x45597 "  AF1 lobe=max(AF1_(-FSR_RCAS_LIMIT),min(AMax3F1(lobeR,lobeG,lobeB),AF1_(0.0)))*AF1_AU1(con.x);"
+  fileoff=0x45611 "  #ifdef FSR_RCAS_DENOISE"
+  fileoff=0x45A54 "#if defined(A_GPU)&&defined(A_HALF)&&defined(FSR_RCAS_H)"
+  fileoff=0x45A8D " // Input callback prototypes that need to be implemented by calling shader"
+  fileoff=0x45C41 " #ifdef FSR_RCAS_PASSTHROUGH_ALPHA"
+  fileoff=0x45DA3 "  #ifdef FSR_RCAS_PASSTHROUGH_ALPHA"
+  fileoff=0x46533 "  AH1 lobe=max(AH1_(-FSR_RCAS_LIMIT),min(AMax3H1(lobeR,lobeG,lobeB),AH1_(0.0)))*AH2_AU1(con.y).x;"
+
+===== COMBINED INTERPRETATION CHECKLIST =====
+1. Check whether RQRenderTarget::Select has callers with non-null target paths; null-only runtime traces must not be mistaken for private scene FBO use.
+2. Compare emu_* alternate-target functions with RenderWare camera entry points and GraphicsThread command queue.
+3. Compare GL/EGL symbols and call-site candidates in both binaries; a symbol import alone does not prove runtime execution.
+4. A viable FSR scene hook must identify the actual scene color source, dimensions, format, lifetime, and final presentation consumer.
+5. This tool does not emulate full ARM/Thumb disassembly, recover indirect calls, or prove runtime execution. It reports encoded branch candidates and raw bytes for manual verification.
+
+RESULT: Both ELF files parsed successfully.
