@@ -759,6 +759,18 @@ struct RenderTargetInfo {
 static RenderTargetInfo g_renderTargets[64] = {};
 static RenderTargetInfo* FindRecordedRenderTarget(uintptr_t object);
 static uintptr_t g_rqSelectInProgressTarget = 0;
+// RenderQueue executes target-select commands on its dedicated GL thread.
+// Track that thread's actual selected target instead of the producer thread's
+// most recently queued target, which can already have advanced.
+static thread_local uintptr_t g_renderThreadCurrentRwTarget = 0;
+static thread_local bool g_renderThreadTargetKnown = false;
+
+static uintptr_t GetRenderTargetForCurrentGlThread()
+{
+    if (g_renderThreadTargetKnown) return g_renderThreadCurrentRwTarget;
+    if (g_rqSelectInProgressTarget) return g_rqSelectInProgressTarget;
+    return g_currentRwTarget;
+}
 static unsigned int g_renderTargetCreateCalls = 0;
 static unsigned int g_renderTargetCreateWithDepthCalls = 0;
 static uintptr_t g_activeCamera = 0;
@@ -896,7 +908,7 @@ static void RecordDrawTarget(GLenum mode, GLsizei count, uintptr_t caller)
 {
     GLint* vp=g_currentViewport;
     GLuint fbo=g_currentDrawFbo, program=g_currentProgram;
-    uintptr_t rwTarget=g_currentRwTarget;
+    uintptr_t rwTarget=GetRenderTargetForCurrentGlThread();
     uintptr_t camera=g_activeCamera;
     GLuint sampled[8];
     memcpy(sampled,g_boundTexture2D,sizeof(sampled));
@@ -1089,8 +1101,7 @@ SDECL_HOOK(void, GlBindFramebuffer, GLenum target, GLuint framebuffer)
             framebuffer = g_sceneTargetFbo;
     }
 
-    const uintptr_t selectingTarget = g_rqSelectInProgressTarget ?
-        g_rqSelectInProgressTarget : g_currentRwTarget;
+    const uintptr_t selectingTarget = GetRenderTargetForCurrentGlThread();
     RenderTargetInfo* selectingInfo = FindRecordedRenderTarget(selectingTarget);
     const EGLContext currentContext = eglGetCurrentContext();
     const bool candidateBind = !g_sceneRedirectActive && affectsDraw &&
@@ -1159,8 +1170,7 @@ static bool TryBeginSceneResolutionRedirectFromViewport(
 
     __sync_fetch_and_add(&g_sceneViewportChecks, 1u);
 
-    const uintptr_t selectedTarget = g_rqSelectInProgressTarget ?
-        g_rqSelectInProgressTarget : g_currentRwTarget;
+    const uintptr_t selectedTarget = GetRenderTargetForCurrentGlThread();
     g_sceneViewportLastRwTarget = selectedTarget;
     g_sceneViewportLastRect[0] = x;
     g_sceneViewportLastRect[1] = y;
@@ -1448,6 +1458,19 @@ static void SaveRenderTargetSelectContextEvent(uintptr_t selectedTarget,
     slot.entry = entry;
     slot.exit = exit;
     __atomic_store_n(&slot.ready, sequence + 1u, __ATOMIC_RELEASE);
+}
+
+// RenderQueue dispatches rqTargetSelect on its dedicated GL thread. The
+// command payload starts with the exact RQRenderTarget pointer, synchronizing
+// target identity with the FBO bind/viewport operations that follow.
+SDECL_HOOK(void, RqCommandTargetSelect, char** queueData)
+{
+    void* target = NULL;
+    if (queueData && *queueData)
+        memcpy(&target, *queueData, sizeof(target));
+    g_renderThreadCurrentRwTarget = (uintptr_t)target;
+    g_renderThreadTargetKnown = true;
+    RqCommandTargetSelect(queueData);
 }
 
 // ABI verified against the matching RenderWare SDK header: Select is STATIC, with
@@ -1954,6 +1977,15 @@ void InstallRenderWareTraceHooks(void* gameHandle)
 
     if (selectAddress) { HOOKSYM(RqRenderTargetSelect, gameHandle, selectSymbol); }
     else logger->Error("[AML FSR] RQRenderTarget::Select symbol not found");
+
+    const char* targetSelectCommandSymbol = "_Z25RQ_Command_rqTargetSelectRPc";
+    uintptr_t targetSelectCommandAddress = aml->GetSym(gameHandle, targetSelectCommandSymbol);
+    LogGameSymbol("RQ_Command_rqTargetSelect", targetSelectCommandAddress);
+    if (targetSelectCommandAddress) {
+        HOOKSYM(RqCommandTargetSelect, gameHandle, targetSelectCommandSymbol);
+    } else {
+        logger->Info("[AML FSR] RQ_Command_rqTargetSelect unavailable; using selected-target fallback");
+    }
 
     const char* createSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorType17RQTargetDepthType";
     const char* createDepthSymbol = "_ZN14RQRenderTarget6CreateEjj17RQTargetColorTypePS_";
